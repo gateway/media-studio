@@ -1,6 +1,6 @@
 "use client";
 
-import { Image as ImageIcon, Play, Volume2, X } from "lucide-react";
+import { Image as ImageIcon, Play, X } from "lucide-react";
 import type { HTMLAttributes } from "react";
 
 import {
@@ -42,12 +42,7 @@ export function StudioStagedMediaTile({
   testId,
   dropTarget,
 }: StudioStagedMediaTileProps) {
-  const mediaVisual =
-    visualUrl ??
-    (preview.kind === "images" ? preview.url : (preview.posterUrl ?? null));
-  const videoPoster =
-    preview.posterUrl ??
-    (visualUrl && visualUrl !== preview.url ? visualUrl : null);
+  const audio = preview.kind === "audios";
 
   return (
     <div
@@ -63,65 +58,9 @@ export function StudioStagedMediaTile({
           tileClassName,
         )}
         title={preview.label}
+        aria-label={audio ? `Preview audio: ${preview.label}` : undefined}
       >
-        {preview.kind === "videos" ? (
-          videoPoster ? (
-            <>
-              <img
-                src={videoPoster}
-                alt={preview.label}
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
-                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-              />
-              <span className={studioPreviewOverlayClassName()}>
-                <Play className="size-4 text-white" />
-              </span>
-            </>
-          ) : preview.url ? (
-            <>
-              <video
-                src={preview.url}
-                muted
-                playsInline
-                preload="metadata"
-                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-              />
-              <span className={studioPreviewOverlayClassName()}>
-                <Play className="size-4 text-white" />
-              </span>
-            </>
-          ) : (
-            <span className={studioPreviewFallbackClassName()}>
-              <Play className="size-5" />
-            </span>
-          )
-        ) : preview.kind === "audios" ? (
-          <span
-            className={studioPreviewFallbackClassName({
-              className: "flex-col gap-1",
-            })}
-          >
-            <Volume2 className="size-5" />
-            <span className="text-[0.55rem] font-semibold uppercase tracking-[0.12em] text-[var(--text-dim)]">
-              Audio
-            </span>
-          </span>
-        ) : mediaVisual ? (
-          <img
-            src={mediaVisual}
-            alt={preview.label}
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <span className={studioPreviewFallbackClassName()}>
-            <ImageIcon className="size-5" />
-          </span>
-        )}
+        <StudioStagedMediaVisual preview={preview} visualUrl={visualUrl} />
         {previewBadge}
         {footerLabel ? (
           <div className="absolute inset-x-0 bottom-0 bg-black/45 px-2 py-1 text-[0.5rem] font-semibold uppercase leading-[1.15] tracking-[0.1em] text-white/92">
@@ -152,5 +91,76 @@ export function StudioStagedMediaTile({
         </button>
       ) : null}
     </div>
+  );
+}
+
+function StudioStagedMediaVisual({
+  preview,
+  visualUrl,
+}: Pick<StudioStagedMediaTileProps, "preview" | "visualUrl">) {
+  if (preview.kind === "videos")
+    return <StudioStagedVideoVisual preview={preview} visualUrl={visualUrl} />;
+  if (preview.kind === "audios") {
+    return (
+      <span className="studio-staged-audio-content">
+        <Play aria-hidden="true" className="studio-staged-audio-icon size-4" />
+        <span className="studio-staged-audio-filename">{preview.label}</span>
+      </span>
+    );
+  }
+  const src = visualUrl ?? preview.url;
+  return src ? (
+    <img
+      src={src}
+      alt={preview.label}
+      loading="eager"
+      fetchPriority="high"
+      decoding="async"
+      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+    />
+  ) : (
+    <span className={studioPreviewFallbackClassName()}>
+      <ImageIcon className="size-5" />
+    </span>
+  );
+}
+
+function StudioStagedVideoVisual({
+  preview,
+  visualUrl,
+}: Pick<StudioStagedMediaTileProps, "preview" | "visualUrl">) {
+  const videoPoster =
+    preview.posterUrl ?? (visualUrl !== preview.url ? visualUrl : null);
+  if (!videoPoster && !preview.url) {
+    return (
+      <span className={studioPreviewFallbackClassName()}>
+        <Play className="size-5" />
+      </span>
+    );
+  }
+  return (
+    <>
+      {videoPoster ? (
+        <img
+          src={videoPoster}
+          alt={preview.label}
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+      ) : (
+        <video
+          src={preview.url}
+          muted
+          playsInline
+          preload="metadata"
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+      )}
+      <span className={studioPreviewOverlayClassName()}>
+        <Play className="size-4 text-white" />
+      </span>
+    </>
   );
 }

@@ -1384,28 +1384,36 @@ textarea {
 }
 
 .studio-reference-lightbox-audio-panel {
-  width: 100%;
-  height: 100%;
+  display: grid;
+  width: min(100%, 32rem);
+  max-height: 100%;
+  gap: 16px;
   overflow-y: auto;
   border: 1px solid var(--border-soft);
   background: var(--ms-surface-secondary);
-  padding: 1.5rem;
+  padding: clamp(12px, 4vw, 24px);
 }
 
-.studio-reference-lightbox-audio-kicker {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  font-weight: 400;
-  letter-spacing: normal;
-  line-height: 1.25rem;
+.studio-reference-lightbox-audio-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-primary);
+}
+
+.studio-reference-lightbox-audio-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent-strong);
 }
 
 .studio-reference-lightbox-audio-title {
-  margin-top: 0.75rem;
-  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.75rem;
+  font-weight: 600;
+  line-height: 1.375;
 }
 
 .studio-lightbox-unavailable {
@@ -1414,7 +1422,8 @@ textarea {
 }
 
 .studio-reference-lightbox-audio-control {
-  margin-top: 1.25rem;
+  display: block;
+  min-width: 0;
   width: 100%;
 }
 
@@ -2874,7 +2883,7 @@ textarea {
     calc((100cqw - 32px) / 5 * var(--studio-ordered-reference-scale))
   );
   --studio-ordered-reference-height: max(
-    54px,
+    80px,
     calc(var(--studio-ordered-reference-size) + 3px)
   );
   --studio-ordered-reference-gap: 8px;
@@ -3021,6 +3030,43 @@ textarea {
   outline: 1px dashed var(--accent-border);
   outline-offset: 3px;
   border-radius: var(--radius-control);
+}
+
+.studio-staged-audio-content {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px;
+  color: var(--text-primary);
+}
+
+.studio-staged-audio-icon {
+  color: var(--accent-strong);
+}
+
+.studio-staged-audio-filename {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-reference-density="compact"] .studio-staged-audio-content {
+  align-content: start;
+  padding: 0 4px;
+}
+
+:where([data-reference-density="compact"]) .studio-staged-audio-icon {
+  margin-top: 6px;
 }
 
 .studio-ordered-reference-tile > .surface-preview-frame {
@@ -3674,7 +3720,7 @@ textarea {
   .studio-ordered-references[data-reference-density="compact"] {
     --studio-ordered-reference-size: calc((100cqw - 24px) / 4);
     --studio-ordered-reference-height: max(
-      64px,
+      92px,
       var(--studio-ordered-reference-size)
     );
   }

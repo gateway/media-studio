@@ -193,6 +193,28 @@ it("suspends dismissal for nested references and returns focus to their opener",
   expect(props.onClose).toHaveBeenCalledTimes(1);
 });
 
+it("names the reference audio controls with the selected filename", () => {
+  const name = "voice-note-take-02.mp3";
+  const close = vi.fn();
+  render(
+    <StudioImageLightbox
+      src="/voice.mp3"
+      alt={name}
+      kind="audios"
+      onClose={close}
+    />,
+  );
+
+  expect(screen.getByRole("heading", { name })).toBeTruthy();
+  const audio = screen.getByLabelText(name, {
+    selector: "audio",
+  }) as HTMLAudioElement;
+  expect(audio.controls).toBe(true);
+  expect(audio.src).toContain("/voice.mp3");
+  fireEvent.click(screen.getByRole("button", { name: "Close audio preview" }));
+  expect(close).toHaveBeenCalledOnce();
+});
+
 it("copies project-scoped links with feedback and preserves favorite busy state", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });

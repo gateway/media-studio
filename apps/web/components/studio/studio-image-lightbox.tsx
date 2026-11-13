@@ -1,6 +1,7 @@
 "use client";
 
-import { X } from "lucide-react";
+import { AudioLines, X } from "lucide-react";
+import { useId } from "react";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 import { IconButton } from "@/components/ui/icon-button";
 
@@ -20,10 +21,16 @@ export function StudioImageLightbox({
   kind = "images",
   posterSrc,
   onClose,
-  closeLabel = "Close reference image lightbox",
+  closeLabel,
   fallbackSrc,
 }: StudioImageLightboxProps) {
   const panelRef = useDialogFocus(onClose);
+  const audioTitleId = useId();
+  const dismissLabel =
+    closeLabel ??
+    (kind === "audios"
+      ? "Close audio preview"
+      : "Close reference image lightbox");
 
   return (
     <div
@@ -45,8 +52,8 @@ export function StudioImageLightbox({
         size="touch"
         onClick={onClose}
         className="studio-reference-lightbox-close"
-        title={closeLabel}
-        aria-label={closeLabel}
+        title={dismissLabel}
+        aria-label={dismissLabel}
       />
       <div
         className="studio-lightbox-swipe-surface"
@@ -64,11 +71,20 @@ export function StudioImageLightbox({
           />
         ) : kind === "audios" ? (
           <div className="studio-reference-lightbox-audio-panel">
-            <div className="studio-reference-lightbox-audio-kicker">
-              Audio Reference
+            <div className="studio-reference-lightbox-audio-heading">
+              <AudioLines
+                aria-hidden="true"
+                className="studio-reference-lightbox-audio-icon"
+              />
+              <h2
+                id={audioTitleId}
+                className="studio-reference-lightbox-audio-title"
+              >
+                {alt}
+              </h2>
             </div>
-            <div className="studio-reference-lightbox-audio-title">{alt}</div>
             <audio
+              aria-labelledby={audioTitleId}
               src={src}
               controls
               autoPlay
