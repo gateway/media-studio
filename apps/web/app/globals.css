@@ -2845,6 +2845,7 @@ textarea {
 
 .studio-ordered-references[data-reference-density="compact"] {
   --studio-ordered-reference-scale: 1.15;
+  --studio-audio-tile-scale: 1.2;
   --studio-ordered-reference-size: min(
     94px,
     calc((100cqw - 32px) / 5 * var(--studio-ordered-reference-scale))
@@ -2857,7 +2858,7 @@ textarea {
 
   container-type: inline-size;
 
-  /* Keep every preview, overflow and Add control in a full desktop row. */
+  /* Fit more tiles per row when the overview is full. */
   &:has(> .studio-ordered-reference-strip > :nth-child(5)) {
     --studio-ordered-reference-scale: 1;
   }
@@ -2930,9 +2931,12 @@ textarea {
 
 [data-reference-density="compact"] .studio-ordered-reference-strip {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--studio-ordered-reference-gap);
   min-width: 0;
-  min-height: var(--studio-ordered-reference-height);
+  min-height: calc(
+    var(--studio-ordered-reference-height) * var(--studio-audio-tile-scale)
+  );
 }
 
 [data-reference-density="compact"] .studio-ordered-reference-strip > * {
@@ -2942,15 +2946,17 @@ textarea {
 @container (width < 270px) {
   [data-reference-density="compact"] > .studio-ordered-reference-strip {
     --studio-ordered-reference-size: calc((100cqw - 24px) / 4);
-
-    flex-wrap: wrap;
   }
 }
 
 [data-reference-density="compact"]
   .studio-ordered-reference-strip
-  > :is(.studio-ordered-reference-tile, .studio-reference-add-overview) {
-  width: var(--studio-ordered-reference-size);
+  > :is(
+    .studio-ordered-reference-tile,
+    .studio-reference-add-overview,
+    .studio-ordered-reference-overflow
+  ) {
+  width: calc(var(--studio-ordered-reference-size) * var(--studio-audio-tile-scale));
 }
 
 [data-reference-density="compact"]
@@ -2960,7 +2966,7 @@ textarea {
     .studio-reference-add-overview .studio-reference-source-trigger,
     .studio-ordered-reference-overflow
   ) {
-  height: var(--studio-ordered-reference-height);
+  height: calc(var(--studio-ordered-reference-height) * var(--studio-audio-tile-scale));
 }
 
 .studio-reference-source-trigger {
@@ -3683,10 +3689,6 @@ textarea {
       92px,
       var(--studio-ordered-reference-size)
     );
-  }
-
-  [data-reference-density="compact"] .studio-ordered-reference-strip {
-    flex-wrap: wrap;
   }
 
   [data-reference-density="compact"] .studio-ordered-reference-tile {
