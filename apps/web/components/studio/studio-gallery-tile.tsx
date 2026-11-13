@@ -149,51 +149,46 @@ export function StudioGalleryTile({
       ) : null}
       {!batchTile ? (
         <div className="studio-gallery-footer">
-          <div className="studio-gallery-footer-row">
-            <div className="studio-gallery-model-label">
-              {prettifyModelLabel(tile.asset?.model_key)}
-            </div>
-            <div className="studio-gallery-icon-row">
-              {tile.asset?.asset_id != null ? (
-                <button
-                  type="button"
-                  data-testid="studio-favorite-toggle"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onToggleFavorite(tile.asset ?? null);
-                  }}
-                  disabled={favoriteAssetIdBusy === tile.asset.asset_id}
-                  className={cn(
-                    "studio-icon-button studio-gallery-icon-button-sm studio-gallery-favorite",
-                    tile.asset.favorited ? "studio-icon-button-favorite" : "",
-                    favoriteAssetIdBusy === tile.asset.asset_id
-                      ? "opacity-60"
-                      : "",
-                  )}
-                  aria-label={
-                    tile.asset.favorited
-                      ? "Unfavorite media asset"
-                      : "Favorite media asset"
-                  }
-                  aria-pressed={Boolean(tile.asset.favorited)}
-                >
-                  <Heart
-                    className={cn(
-                      "size-3.5",
-                      tile.asset.favorited ? "fill-current" : "",
-                    )}
-                  />
-                </button>
-              ) : null}
-              <div className="studio-icon-button studio-gallery-icon-button-sm">
-                {tile.asset?.generation_kind === "video" ? (
-                  <Clapperboard className="size-3.5" />
-                ) : tile.asset?.generation_kind === "audio" ? (
-                  <Music2 className="size-3.5" />
-                ) : (
-                  <ImageIcon className="size-3.5" />
+          <div className="studio-gallery-icon-row">
+            {tile.asset?.asset_id != null ? (
+              <button
+                type="button"
+                data-testid="studio-favorite-toggle"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleFavorite(tile.asset ?? null);
+                }}
+                disabled={favoriteAssetIdBusy === tile.asset.asset_id}
+                className={cn(
+                  "studio-icon-button studio-gallery-icon-button-sm studio-gallery-favorite",
+                  tile.asset.favorited ? "studio-icon-button-favorite" : "",
+                  favoriteAssetIdBusy === tile.asset.asset_id
+                    ? "opacity-60"
+                    : "",
                 )}
-              </div>
+                aria-label={
+                  tile.asset.favorited
+                    ? "Unfavorite media asset"
+                    : "Favorite media asset"
+                }
+                aria-pressed={Boolean(tile.asset.favorited)}
+              >
+                <Heart
+                  className={cn(
+                    "size-3.5",
+                    tile.asset.favorited ? "fill-current" : "",
+                  )}
+                />
+              </button>
+            ) : null}
+            <div className="studio-icon-button studio-gallery-icon-button-sm">
+              {tile.asset?.generation_kind === "video" ? (
+                <Clapperboard className="size-3.5" />
+              ) : tile.asset?.generation_kind === "audio" ? (
+                <Music2 className="size-3.5" />
+              ) : (
+                <ImageIcon className="size-3.5" />
+              )}
             </div>
           </div>
         </div>
