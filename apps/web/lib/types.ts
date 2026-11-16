@@ -1462,6 +1462,10 @@ export type MediaReferenceResponse = {
   item?: MediaReference | null;
 };
 
+export type StudioImageGuidanceCapabilities = Partial<
+  Record<"mask" | "markup", string[]>
+>;
+
 export type MediaModelSummary = {
   key: string;
   label: string;
@@ -1485,6 +1489,7 @@ export type MediaModelSummary = {
   studio_support_summary?: string | null;
   studio_unsupported_option_keys?: string[];
   studio_dynamic_options?: StudioDynamicOption[];
+  studio_image_guidance?: StudioImageGuidanceCapabilities;
   studio_exposed?: boolean;
   kie_spec_version?: string | null;
 };
@@ -1503,6 +1508,12 @@ export type StudioDynamicOption = {
   min?: number | null;
   max?: number | null;
   hidden_from_studio?: boolean;
+  ui_control?: string;
+  ui_visible_when?: Record<string, unknown>;
+  ui_choice_visible_when?: Record<string, Record<string, unknown>>;
+  ui_choice_labels?: Record<string, string>;
+  ui_step?: number;
+  value_aliases?: Record<string, string>;
 };
 
 export type MediaModelDetailResponse = {

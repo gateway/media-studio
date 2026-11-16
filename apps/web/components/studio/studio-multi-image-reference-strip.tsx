@@ -1,6 +1,6 @@
 "use client";
 
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
 
 import {
   StudioReferenceManager,
@@ -15,6 +15,7 @@ import {
 
 type StudioMultiImageReferenceStripProps = StudioReferenceManagerProps & {
   imageLimit: number;
+  guidanceReferences?: ReactNode;
   onOpenLibrary: (
     returnFocusTo: HTMLElement | null,
     replacement?: OrderedImageInput,
@@ -41,6 +42,7 @@ type StudioMultiImageReferenceStripProps = StudioReferenceManagerProps & {
 
 export function StudioMultiImageReferenceStrip({
   imageLimit,
+  guidanceReferences,
   onOpenLibrary,
   orderedImageInputs,
   buildOrderedImageInputPreview,
@@ -50,6 +52,7 @@ export function StudioMultiImageReferenceStrip({
   onReplaceImageFile,
   ...managerProps
 }: StudioMultiImageReferenceStripProps) {
+  if (guidanceReferences) return guidanceReferences;
   return (
     <StudioReferenceManager
       {...managerProps}

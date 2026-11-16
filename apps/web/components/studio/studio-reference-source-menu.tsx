@@ -12,6 +12,7 @@ const sourceChoices = [
 
 export function StudioReferenceSourceMenu({
   action,
+  actionLabel = action,
   label,
   accept,
   multiple = action === "Add",
@@ -20,6 +21,7 @@ export function StudioReferenceSourceMenu({
   onOpenLibrary,
 }: {
   action: "Add" | "Replace";
+  actionLabel?: string;
   label: string;
   accept: string;
   multiple?: boolean;
@@ -49,7 +51,7 @@ export function StudioReferenceSourceMenu({
         onToggle={() => setOpen((current) => !current)}
         onClose={() => setOpen(false)}
         label={label}
-        triggerLabel={action}
+        triggerLabel={actionLabel}
         icon={replacing ? ChevronDown : Plus}
         iconOnly={replacing}
         choices={sourceChoices}

@@ -50,6 +50,7 @@ type StudioAssetInspectorProps = {
   onMobileInspectorPromptOpenChange: (open: boolean) => void;
   onDownload: () => void;
   onDismiss: () => void;
+  imageEditorAction?: { disabled: boolean; onClick: () => void };
   onAnimate: () => void;
   onUseImage: () => void;
   onRevise: () => void;
@@ -87,6 +88,7 @@ export function StudioAssetInspector({
   onMobileInspectorPromptOpenChange,
   onDownload,
   onDismiss,
+  imageEditorAction,
   onAnimate,
   onUseImage,
   onRevise,
@@ -143,6 +145,7 @@ export function StudioAssetInspector({
               <StudioInspectorActions
                 showImageActions={selectedAsset.generation_kind === "image"}
                 showReviseAction={showReviseAction}
+                imageEditorAction={imageEditorAction}
                 onAnimate={onAnimate}
                 onUseImage={onUseImage}
                 onRevise={onRevise}

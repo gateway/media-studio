@@ -21,6 +21,16 @@ import {
 } from "@/components/studio/studio-composer-input-strips";
 import type { StudioAddFilesHandler } from "@/components/studio/studio-composer-input-types";
 import { useSeedanceComposerInputs } from "@/components/studio/studio-seedance-inputs";
+import {
+  confirmGalleryImageTargetChange,
+  confirmGuidanceReferenceRenumbering,
+  galleryImageEditorAction,
+  StudioComposerImageEditor,
+  studioComposerGuidanceReferences,
+  StudioGuidanceSubmitNote,
+} from "@/components/studio/studio-image-guidance-composer";
+import { useStudioImageGuidance } from "@/hooks/studio/use-studio-image-guidance";
+import { galleryEditorSource } from "@/lib/studio-image-guidance";
 import { StudioMultiImageReferenceStrip } from "@/components/studio/studio-multi-image-reference-strip";
 import { StudioCreateStage } from "@/components/studio/studio-create-stage";
 import { StudioGallery } from "@/components/studio/studio-gallery";
@@ -34,6 +44,7 @@ import { StudioComposer } from "@/components/studio/studio-composer";
 import {
   StudioComposerControls,
   StudioComposerModelPicker,
+  StudioComposerOutputPicker,
   StudioComposerPresetPicker,
 } from "@/components/studio/studio-composer-controls";
 import { StudioPresetBrowser } from "@/components/studio/studio-preset-browser";
@@ -485,11 +496,11 @@ export function MediaStudio({
     structuredPresetPromptPreview,
     enhancementPreviewVisual,
     compactOptionEntries,
+    requestOptions,
     estimatedCredits,
     formattedRemainingCredits,
     generateButtonLabel,
     modelMaxOutputs,
-    inferredInputPattern,
     canSubmit,
     composerStatusMessage,
     seedanceFirstFrameAttachment,
@@ -527,6 +538,7 @@ export function MediaStudio({
     assignPresetSlotReference,
     clearPresetSlot,
     removeAttachment,
+    retainAttachments,
     clearComposer,
     applyPresetSelection,
     togglePrompt,
@@ -725,6 +737,16 @@ export function MediaStudio({
     maxAudioInputs,
   });
   const dedicatedImageReferenceRailActive = composerInputRail === "multi-image";
+  const imageGuidance = useStudioImageGuidance({
+    orderedInputs: orderedImageInputs,
+    attachments,
+    model: currentModel,
+    output: requestOptions.output_format,
+    enabled: dedicatedImageReferenceRailActive,
+    prompt,
+    setPrompt,
+    retainAttachments,
+  });
   const standardComposerSlots = standardComposerLayout.slots.filter(
     (slot) => slot.visible,
   );
@@ -937,9 +959,67 @@ export function MediaStudio({
     onOpenPreview: openReferencePreview,
     feedback: formMessage,
   };
+  const guidanceUpload = {
+    available: orderedImageInputs.length < maxImageInputs,
+    onDrop: (event: React.DragEvent<HTMLElement>) =>
+      handleSourceTileDrop(event, orderedImageInputs.length),
+    onPickFiles: (files: FileList | null, input: HTMLInputElement) => {
+      expandStudioComposer();
+      addFiles(files, { allowedKinds: ["images"] }).catch(reportActionError);
+      resetFileInputValue(input);
+    },
+    onOpenLibrary: (trigger: HTMLButtonElement) =>
+      openComposerReferenceLibrary("images", "reference", trigger),
+  };
+  const editorUpload = {
+    ...guidanceUpload,
+    available: imageGuidance.editorCanAdd(guidanceUpload.available),
+    onDrop: undefined,
+    onPickFiles: (files: FileList | null, input: HTMLInputElement) => {
+      imageGuidance
+        .stageFiles((stageAllowed) =>
+          addFiles(files, { allowedKinds: ["images"], stageAllowed }),
+        )
+        .catch(reportActionError);
+      resetFileInputValue(input);
+    },
+  };
+  const guidanceReferences = studioComposerGuidanceReferences({
+    editor: imageGuidance,
+    upload: guidanceUpload,
+    orderedInputs: orderedImageInputs,
+    attachments,
+    actions: {
+      remove: (slot, index) => {
+        const hasInstructions = Boolean(
+          prompt.trim() || imageGuidance.guidance,
+        );
+        if (
+          confirmGuidanceReferenceRenumbering(
+            index,
+            orderedImageInputs.length,
+            hasInstructions,
+          )
+        ) {
+          clearOrderedImageInput(slot);
+        }
+      },
+      preview: openReferencePreview,
+      drop: handleSourceTileDrop,
+      replace: replaceOrderedImageFile,
+      pickReplacement: (trigger, slot) =>
+        openComposerReferenceLibrary(
+          "images",
+          "reference",
+          trigger,
+          orderedImageReplacement(slot),
+        ),
+    },
+  });
   const multiImageReferenceStrip = dedicatedImageReferenceRailActive ? (
     <StudioMultiImageReferenceStrip
       {...referenceManagerProps}
+      guidanceReferences={guidanceReferences}
       imageLimit={maxImageInputs}
       onOpenLibrary={(returnFocusTo, replacement) =>
         openComposerReferenceLibrary(
@@ -1187,7 +1267,7 @@ export function MediaStudio({
     (Boolean(referenceInputs) && referencesExpanded) ||
     selectedMediaLightboxOpen ||
     Boolean(selectedReferencePreview) ||
-    Boolean(referenceLibraryTarget);
+    [referenceLibraryTarget, imageGuidance.source].some(Boolean);
 
   const isTypingTarget = useCallback((target: EventTarget | null) => {
     if (!(target instanceof HTMLElement)) {
@@ -1776,6 +1856,15 @@ export function MediaStudio({
       });
       return;
     }
+    if (
+      !confirmGalleryImageTargetChange(
+        imageGuidance,
+        asset,
+        orderedImageInputs,
+        Boolean(prompt.trim()),
+      )
+    )
+      return;
     // Keep the gallery asset in ordered slot zero so subsequent image attachments
     // are staged after it without duplicating the source.
     stageSourceAsset(asset);
@@ -1956,9 +2045,23 @@ export function MediaStudio({
       }}
     />
   );
+  const outputPicker = (
+    <StudioComposerOutputPicker
+      excludedFormats={imageGuidance.excludedFormats}
+      entries={compactOptionEntries}
+      value={requestOptions.output_format}
+      stillFormat={optionValues.studio_still_format}
+      onSelect={(format) => {
+        expandStudioComposer();
+        setOpenPicker(null);
+        updateOption("output_format", format);
+      }}
+    />
+  );
+  const modelAndOutput = <>{modelPicker}{outputPicker}</>;
   const [leadingModelPicker, inlineModelPicker] = modelPickerLeadsComposer
-    ? [modelPicker, null]
-    : [null, modelPicker];
+    ? [modelAndOutput, null]
+    : [null, modelAndOutput];
 
   const composerPresetPicker = (
     <StudioComposerPresetPicker
@@ -2172,6 +2275,7 @@ export function MediaStudio({
                     onOpenEnhancementSetup={openEnhancementSetup}
                   />
                 )}
+                <StudioGuidanceSubmitNote editor={imageGuidance} />
                 <StudioComposerControls
                   structuredPresetActive={structuredPresetActive}
                   modelPicker={inlineModelPicker}
@@ -2187,9 +2291,9 @@ export function MediaStudio({
                   modelMaxOutputs={modelMaxOutputs}
                   outputCount={outputCount}
                   compactOptionEntries={compactOptionEntries}
-                  optionValues={optionValues}
-                  inferredInputPattern={inferredInputPattern}
-                  canSubmit={canSubmit}
+                  optionValues={requestOptions}
+                  draftOptionValues={optionValues}
+                  canSubmit={imageGuidance.canSubmit(canSubmit)}
                   generateButtonLabel={generateButtonLabel}
                   onOpenPickerChange={(pickerId) => {
                     if (pickerId) {
@@ -2207,6 +2311,7 @@ export function MediaStudio({
                   }}
                   onClear={() => {
                     expandStudioComposer();
+                    imageGuidance.clear();
                     clearComposer();
                   }}
                   onSubmit={() => {
@@ -2335,6 +2440,22 @@ export function MediaStudio({
 
       {selectedAsset ? (
         <StudioAssetInspector
+          imageEditorAction={galleryImageEditorAction(
+            imageGuidance,
+            selectedAsset,
+            orderedImageInputs,
+            (asset) => {
+              const source = galleryEditorSource(asset);
+              if (!source) return;
+              stageSourceAsset(asset);
+              expandStudioComposer();
+              closeAssetInspector();
+              imageGuidance.open(
+                source,
+                orderedImageInputs.length ? undefined : clearSourceAsset,
+              );
+            },
+          )}
           suspended={[selectedMediaLightboxOpen, selectedReferencePreview].some(
             Boolean,
           )}
@@ -2399,6 +2520,16 @@ export function MediaStudio({
           }}
         />
       ) : null}
+
+      <StudioComposerImageEditor
+        editor={imageGuidance}
+        orderedInputs={orderedImageInputs}
+        attachments={attachments}
+        upload={editorUpload}
+        suspended={Boolean(referenceLibraryTarget)}
+        prompt={prompt}
+        onPromptChange={setPrompt}
+      />
 
       {selectedFailedJob ? (
         <StudioFailedJobInspector

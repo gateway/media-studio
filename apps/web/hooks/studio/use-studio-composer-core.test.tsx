@@ -294,3 +294,55 @@ it.each(["requires_image", "requires_video", "requires_audio"] as const)("retain
   expect(result.current.derived.presetRequirementError).toBeTruthy();
   expect(result.current.derived.canSubmit).toBe(false);
 });
+
+
+const outputModels: MediaModelSummary[] = [{
+  ...model,
+  key: "image-output-fixture",
+  input_patterns: ["prompt_only"],
+  task_modes: ["text_to_image"],
+  image_inputs: { required_min: 0, required_max: 0 },
+  defaults: {},
+  studio_dynamic_options: [
+    { key: "output_format", type: "enum", allowed: ["png", "gif"], default: "gif" },
+    { key: "frame_duration_ms", type: "int_range", min: 20, max: 2000, default: 200,
+      ui_visible_when: { output_format: "gif" } },
+  ],
+}];
+
+it("retains validation when clearing a field leaves its effective default unchanged", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true, validation: { state: "ready" } }));
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useComposer([], outputModels));
+  act(() => result.current.actions.setPrompt("A circle"));
+  await waitFor(() => expect(result.current.derived.validationReady).toBe(true));
+  expect(result.current.derived.requestOptions).toEqual({ output_format: "gif", frame_duration_ms: 200 });
+
+  act(() => result.current.actions.updateOption("frame_duration_ms", ""));
+  expect(result.current.state.optionValues.frame_duration_ms).toBe("");
+  expect(result.current.derived.validationReady).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("replaces a pending validation when the composer switches output modes", async () => {
+  let finishPrevious!: (response: Response) => void;
+  const fetch = vi.fn()
+    .mockImplementationOnce(() => new Promise<Response>((resolve) => { finishPrevious = resolve; }))
+    .mockResolvedValueOnce(Response.json({ ok: true, validation: { state: "ready" } }));
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useComposer([], outputModels));
+  act(() => result.current.actions.setPrompt("A circle"));
+  let previousValidation!: ReturnType<typeof result.current.actions.requestValidation>;
+  act(() => { previousValidation = result.current.actions.requestValidation(); });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+
+  act(() => result.current.actions.updateOption("output_format", "png"));
+  await act(async () => {
+    finishPrevious(Response.json({ ok: true, validation: { state: "ready" } }));
+    await previousValidation;
+  });
+  await expect(previousValidation).resolves.toBeNull();
+  await waitFor(() => expect(result.current.derived.validationReady).toBe(true));
+  const body = fetch.mock.calls[1][1].body as FormData;
+  expect(JSON.parse(String(body.get("options")))).toEqual({ output_format: "png" });
+});

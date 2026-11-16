@@ -5,6 +5,7 @@ import "./globals.css";
 import "./admin.css";
 import "./studio-browsers.css";
 import "./studio-inspector.css";
+import "./studio-image-editor.css";
 import "./studio-enhancement.css";
 
 const sora = Sora({

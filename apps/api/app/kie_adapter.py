@@ -147,6 +147,21 @@ def model_diagnostics() -> Dict[str, Any]:
     }
 
 
+def _studio_image_guidance(spec: Any) -> Dict[str, list[str]]:
+    # The SDK exposes these role declarations from its local edit validator.
+    contract = getattr(get_kie_module(), "_gpt_image_2_6", None)
+    if spec.key not in getattr(contract, "MODEL_KEYS", ()):
+        return {}
+    if "image_edit" not in [mode.value for mode in spec.task_modes]:
+        return {}
+    excluded_outputs = {"mask": ["gif", "svg"], "markup": []}
+    return {
+        role.value: excluded_outputs[role.value]
+        for role in getattr(contract, "EDIT_ROLE_FIELDS", {})
+        if role.value in excluded_outputs
+    }
+
+
 def _base_model_item(spec: Any) -> Dict[str, Any]:
     return {
         "key": spec.key,
@@ -157,6 +172,7 @@ def _base_model_item(spec: Any) -> Dict[str, Any]:
         "input_patterns": _input_patterns_for_spec(spec),
         "supports_output_count": True,
         "raw": spec.model_dump(mode="json"),
+        "studio_image_guidance": _studio_image_guidance(spec),
     }
 
 
@@ -431,6 +447,20 @@ def poll_task(task_id: str, model_key: Optional[str] = None) -> Dict[str, Any]:
 
 def download_output_file(source_url: str, destination_path: str) -> Dict[str, Any]:
     return _dump(get_kie_module().download_output_file(source_url, destination_path))
+
+
+def download_job_output(source_url: str, destination_path: str, output_format: Optional[str]) -> Dict[str, Any]:
+    if output_format != "svg" or urlparse(source_url).hostname != "getapib.org":
+        return download_output_file(source_url, destination_path)
+    # KIE returns this exact host for SVG generation in its authenticated task status.
+    kie_api = get_kie_module()
+    svg_settings = kie_api.KieSettings(api_key=None, trusted_download_hosts=["getapib.org"])
+    with kie_api.clients.DownloadClient(svg_settings) as client:
+        return _dump(client.download_to_path(source_url, destination_path, anonymous=True))
+
+
+def identify_image_mime_type(path: Path) -> Optional[str]:
+    return get_kie_module().artifacts.image_metadata(path, include_sha256=False, include_animation=False)["mime_type"]
 
 
 def create_run_artifact(request_payload: Dict[str, Any]) -> Dict[str, Any]:

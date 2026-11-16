@@ -286,6 +286,7 @@ function mapModelRecord(model: ControlApiRawRecord): MediaModelSummary {
       ? model.studio_unsupported_option_keys
       : undefined,
     studio_dynamic_options: dynamicOptions,
+    studio_image_guidance: model.studio_image_guidance,
     studio_exposed: typeof model.studio_exposed === "boolean" ? model.studio_exposed : undefined,
     kie_spec_version: model.kie_spec_version ?? null,
   } as unknown as MediaModelSummary;

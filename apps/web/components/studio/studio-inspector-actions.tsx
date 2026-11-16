@@ -1,10 +1,11 @@
 "use client";
-import { Image as ImageIcon, Play, RefreshCcw } from "lucide-react";
+import { Image as ImageIcon, Pencil, Play, RefreshCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type StudioInspectorActionsProps = {
   showImageActions: boolean;
   showReviseAction: boolean;
+  imageEditorAction?: { disabled: boolean; onClick: () => void };
   onAnimate: () => void;
   onUseImage: () => void;
   onRevise: () => void;
@@ -12,6 +13,7 @@ type StudioInspectorActionsProps = {
 export function StudioInspectorActions({
   showImageActions,
   showReviseAction,
+  imageEditorAction,
   onAnimate,
   onUseImage,
   onRevise,
@@ -43,6 +45,19 @@ export function StudioInspectorActions({
           </Button>
         </>
       ) : null}
+      {imageEditorAction && (
+        <Button
+          appearance="admin"
+          size="default"
+          variant="subtle"
+          disabled={imageEditorAction.disabled}
+          title="Use an empty reference list to edit a different gallery image."
+          onClick={imageEditorAction.onClick}
+        >
+          <Pencil className="size-4" />
+          <span>Edit image</span>
+        </Button>
+      )}
       {showReviseAction ? (
         <Button
           appearance="admin"

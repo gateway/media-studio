@@ -36,6 +36,7 @@ export type StudioAttachmentReplacement = {
 };
 
 type FileAddConfig = StudioAttachmentReplacement & {
+  stageAllowed?: () => boolean;
   role?: NonNullable<AttachmentRecord["role"]>;
   allowedKinds?: AttachmentRecord["kind"][];
   insertImageIndex?: number | null;
@@ -220,6 +221,10 @@ function useDecodedReplacementCleanup(attachments: AttachmentRecord[]) {
   return { mounted, checkAfterCommit };
 }
 
+function canStageAttachment(mounted: boolean, config: FileAddConfig) {
+  return mounted && config.stageAllowed?.() !== false;
+}
+
 export function useStudioAttachments({
   attachments,
   seedanceComposer,
@@ -238,12 +243,13 @@ export function useStudioAttachments({
 
   function stagePickedAttachments(
     next: AttachmentRecord[],
-    { claimSourceAsset, replaceAttachmentId }: FileAddConfig,
+    config: FileAddConfig,
     insertImageIndex: number | null,
     replaceImageIndex: number | null,
     onComplete?: (committed: number) => void,
   ) {
-    if (!mounted.current) {
+    const { claimSourceAsset, replaceAttachmentId } = config;
+    if (!canStageAttachment(mounted.current, config)) {
       releaseFilePreviews(next);
       return;
     }
@@ -718,6 +724,13 @@ export function useStudioAttachments({
     assignPresetSlotFile(slotKey, null);
   }
 
+  function retainAttachments(ids: ReadonlySet<string>) {
+    setAttachments((current) => {
+      releaseFilePreviews(current.filter(({ id }) => !ids.has(id)));
+      return current.filter(({ id }) => ids.has(id));
+    });
+  }
+
   function removeAttachment(attachmentId: string) {
     setAttachments((current) =>
       current.filter((attachment) => attachment.id !== attachmentId),
@@ -745,6 +758,7 @@ export function useStudioAttachments({
     assignPresetSlotReference,
     clearPresetSlot,
     removeAttachment,
+    retainAttachments,
     clearPresetSlotStateValues,
   };
 }

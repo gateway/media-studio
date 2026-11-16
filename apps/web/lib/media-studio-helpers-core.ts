@@ -1,3 +1,4 @@
+import { blobToImageElement } from "@/lib/studio-composer-file-utils";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import { buildNormalizedStudioOptions } from "@/lib/studio-options";
 import {
@@ -1494,27 +1495,12 @@ export function replaceFileExtension(fileName: string, nextExtension: string) {
   return `${normalized.slice(0, index)}.${nextExtension}`;
 }
 
-async function blobToImageElement(blob: Blob) {
-  const objectUrl = URL.createObjectURL(blob);
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const element = new Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error("Failed to decode image"));
-      element.src = objectUrl;
-    });
-    return image;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
-}
-
 async function convertImageBlobToJpeg(blob: Blob) {
   if (typeof document === "undefined") {
     return blob;
   }
 
-  const image = await blobToImageElement(blob);
+  const image = await blobToImageElement(blob, "Failed to decode image");
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth || image.width;
   canvas.height = image.naturalHeight || image.height;

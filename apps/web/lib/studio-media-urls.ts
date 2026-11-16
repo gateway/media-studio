@@ -37,6 +37,12 @@ export function mediaDisplayUrl(asset?: MediaAsset | null) {
   return mediaVariantUrl(asset, "web") ?? mediaVariantUrl(asset, "thumb") ?? mediaVariantUrl(asset, "poster");
 }
 
+export function studioAssetFormat(asset?: MediaAsset | null) {
+  const original = asset?.hero_original_path ?? asset?.hero_original_url;
+  const match = original?.match(/\.(gif|svg)(?:[?#]|$)/i)?.[1];
+  return match?.toUpperCase();
+}
+
 export function referencePreviewUrl(reference: MediaReference | null | undefined) {
   if (!reference) {
     return null;

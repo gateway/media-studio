@@ -131,6 +131,7 @@ class ModelSummary(BaseModel):
     studio_unsupported_input_patterns: List[str] = Field(default_factory=list)
     studio_unsupported_option_keys: List[str] = Field(default_factory=list)
     studio_dynamic_options: List[Dict[str, Any]] = Field(default_factory=list)
+    studio_image_guidance: Dict[str, List[str]] = Field(default_factory=dict)
     studio_hidden_reason: Optional[str] = None
     studio_support_summary: Optional[str] = None
     kie_spec_version: Optional[str] = None
