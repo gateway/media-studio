@@ -31,6 +31,8 @@ export type ImageGuidance = {
   png: Blob;
 };
 
+export type EditableImageGuidance = Pick<ImageGuidance, "mode" | "marks">;
+
 const maskPreviewColor = "#d5dd59";
 const maskExportColor = "#fff";
 

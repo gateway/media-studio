@@ -724,6 +724,17 @@ export function useStudioAttachments({
     assignPresetSlotFile(slotKey, null);
   }
 
+  function promoteOriginal(file: File, reference: MediaReference) {
+    setAttachments((current) => {
+      releaseFilePreviews(current.filter((attachment) => attachment.file === file));
+      return current.map((attachment) => attachment.file === file
+        ? { ...attachment, file: null, referenceId: reference.reference_id, referenceRecord: reference,
+          previewUrl: reference.thumb_url ?? reference.stored_url ?? null }
+        : attachment,
+      );
+    });
+  }
+
   function retainAttachments(ids: ReadonlySet<string>) {
     setAttachments((current) => {
       releaseFilePreviews(current.filter(({ id }) => !ids.has(id)));
@@ -759,6 +770,7 @@ export function useStudioAttachments({
     clearPresetSlot,
     removeAttachment,
     retainAttachments,
+    promoteOriginal,
     clearPresetSlotStateValues,
   };
 }

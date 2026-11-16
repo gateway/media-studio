@@ -16,6 +16,7 @@ import type { MediaAsset, StudioImageGuidanceCapabilities } from "@/lib/types";
 export type GuidanceMode = keyof StudioImageGuidanceCapabilities;
 export type ImageEditorSource = {
   id: string;
+  draftKey: string | null;
   label: string;
   thumbnail: string | null;
   original: string | File;
@@ -53,6 +54,7 @@ export function galleryEditorSource(
   if (!original) return null;
   return {
     id: `asset:${asset.asset_id}`,
+    draftKey: `asset:${asset.asset_id}`,
     label: mediaDownloadName(asset),
     thumbnail: mediaThumbnailUrl(asset),
     original,
@@ -87,5 +89,13 @@ export function referenceEditorSource(
   const attachment = attachments.find(({ id }) => id === attachmentId);
   if (!attachment) return null;
   const source = attachmentSource(attachment);
-  return source ? { ...source, id: orderedImageInputKey(slot, 0) } : null;
+  return source
+    ? {
+        ...source,
+        id: orderedImageInputKey(slot, 0),
+        draftKey: attachment.referenceId
+          ? `reference:${attachment.referenceId}`
+          : null,
+      }
+    : null;
 }

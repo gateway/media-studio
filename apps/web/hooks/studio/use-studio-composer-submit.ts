@@ -13,6 +13,7 @@ import {
   type StructuredPresetImageSlot,
 } from "@/lib/media-studio-helpers";
 import { normalizeImageFileForUpload } from "@/lib/studio-composer-file-utils";
+import type { StudioImageGuidanceInput } from "@/lib/studio-image-guidance-storage";
 import { studioDebug } from "@/lib/studio-debug";
 import { enhancementFailureMessage } from "@/lib/studio-enhancement";
 import { createOptimisticBatch } from "@/lib/studio-gallery";
@@ -68,6 +69,8 @@ type UseStudioComposerSubmitOptions = {
   currentImageMaxBytes: number | null;
   sourceAssetId: string | number | null;
   attachments: AttachmentRecord[];
+  imageGuidance?: StudioImageGuidanceInput | null;
+  imageGuidanceBlocked?: boolean;
   enhanceSupportsImage: boolean;
   enhanceSupportsText: boolean;
   enhanceEnabledForModel: boolean;
@@ -98,6 +101,15 @@ type UseStudioComposerSubmitOptions = {
   pollBatch: (batchId: string) => Promise<void>;
 };
 
+function writeComposerRequestOptions(form: FormData, options: UseStudioComposerSubmitOptions, intent: ComposerIntent) {
+  form.set("options", JSON.stringify(options.requestOptions));
+  form.set("system_prompt_ids", JSON.stringify(options.selectedPromptIds));
+  if (intent !== "enhance" && options.imageGuidance) {
+    const { source, revision } = options.imageGuidance;
+    form.set("image_guidance", JSON.stringify({ source, revision }));
+  }
+}
+
 export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions) {
   async function buildMediaFormData(intent: ComposerIntent) {
     const formData = new FormData();
@@ -108,8 +120,7 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
     formData.set("prompt", effectivePrompt);
     formData.set("output_count", String(options.outputCount));
     formData.set("enhance", intent === "enhance" ? "true" : "false");
-    formData.set("options", JSON.stringify(options.requestOptions));
-    formData.set("system_prompt_ids", JSON.stringify(options.selectedPromptIds));
+    writeComposerRequestOptions(formData, options, intent);
     if (options.seedanceComposer) {
       formData.set("task_mode", options.effectiveSeedanceMode === "prompt_only" ? "text_to_video" : "reference_to_video");
     }
@@ -469,7 +480,9 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
     buildMediaFormData,
     requestEnhancementPreview,
     openEnhanceDialog,
-    requestValidation,
-    submitMedia,
+    requestValidation: (config?: { silent?: boolean }) =>
+      options.imageGuidanceBlocked ? Promise.resolve(null) : requestValidation(config),
+    submitMedia: (intent: "validate" | "submit") =>
+      options.imageGuidanceBlocked ? Promise.resolve() : submitMedia(intent),
   };
 }

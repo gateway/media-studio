@@ -911,7 +911,7 @@ function normalizedRequestMediaEntries(job?: MediaJob | null) {
   const collections: NormalizedRequestMediaKey[] = ["images", "videos", "audios"];
   return collections.flatMap((collectionKey) =>
     normalizedRequestMedia(job, collectionKey).map((item, index) => ({ item, index, collectionKey })),
-  );
+  ).filter(({ item }) => isOrdinaryMediaRecord(item));
 }
 
 function normalizedOriginalMediaEntry(
@@ -922,6 +922,18 @@ function normalizedOriginalMediaEntry(
   const originalItems = normalizedRequestOriginalMedia(job, collectionKey);
   const item = originalItems[index];
   return isRecord(item) ? item : null;
+}
+
+function isImageGuidanceRole(role: unknown) {
+  return role === "mask" || role === "markup";
+}
+
+export function studioJobHasImageGuidance(job?: MediaJob | null) {
+  return normalizedRequestImages(job).some((item) => isRecord(item) && isImageGuidanceRole(item.role));
+}
+
+function isOrdinaryMediaRecord(item: unknown): item is Record<string, unknown> {
+  return isRecord(item) && !isImageGuidanceRole(item.role);
 }
 
 function normalizedMediaUrl(
@@ -1268,7 +1280,7 @@ export function buildStudioJobPrimaryInput({
   const requestImages = normalizedRequestImages(job);
   const fallbackOriginalMedia = normalizedRequestOriginalMedia(job, "images");
   for (const [index, image] of requestImages.entries()) {
-    if (!isRecord(image)) {
+    if (!isOrdinaryMediaRecord(image)) {
       continue;
     }
     const mediaType = typeof image.media_type === "string" ? image.media_type.toLowerCase() : "image";

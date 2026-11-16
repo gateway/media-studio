@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useStudioImageGuidance } from "@/hooks/studio/use-studio-image-guidance";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import type { ImageGuidance } from "@/lib/studio-image-editor-marks";
-import type { MediaModelSummary } from "@/lib/types";
+import type { MediaModelSummary, MediaReference } from "@/lib/types";
 
 const file = new File(["original"], "scene.png", { type: "image/png" });
 const attachment: AttachmentRecord = {
@@ -28,6 +28,26 @@ const mask: ImageGuidance = {
   marks: [],
   png: new Blob(["mask"], { type: "image/png" }),
 };
+
+const savedReference: MediaReference = {
+  reference_id: "saved-scene",
+  kind: "image",
+  status: "active",
+  stored_path: "reference-media/scene.png",
+  stored_url: "/files/reference-media/scene.png",
+  sha256: "known",
+  file_size_bytes: 8,
+  usage_count: 1,
+};
+const savedDraft = {
+  source: "reference:saved-scene",
+  mode: "mask",
+  revision: "saved-guide-1",
+  png_path: "studio-image-drafts/guide.png",
+  marks: mask.marks,
+};
+
+afterEach(() => vi.unstubAllGlobals());
 
 function guideProps() {
   return {
@@ -69,21 +89,77 @@ describe("Studio image guidance", () => {
     expect(result.current.supportsEditor).toBe(false);
   });
 
-  it("keeps the original upload, blocks submission, and drops guidance when its target is detached", () => {
-    const props = guideProps();
-    const { result, rerender } = renderHook(useStudioImageGuidance, {
-      initialProps: props,
+  it("saves the raw upload, restores its draft after reopen, and clears guidance without removing the original", async () => {
+    const promoteOriginal = vi.fn();
+    const updatedDraft = { ...savedDraft, revision: "saved-guide-2" };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ item: savedReference }))
+      .mockResolvedValueOnce(Response.json({ draft: savedDraft }))
+      .mockResolvedValueOnce(Response.json({ draft: savedDraft }))
+      .mockResolvedValueOnce(Response.json({ draft: updatedDraft }))
+      .mockResolvedValueOnce(Response.json({ draft: null }));
+    vi.stubGlobal("fetch", fetch);
+    const props = { ...guideProps(), promoteOriginal };
+    const editor = renderHook(useStudioImageGuidance, { initialProps: props });
+    const input = editor.result.current.target;
+    if (!input) throw new Error("Expected a staged source");
+    expect(input.original).toBe(file);
+    act(() => editor.result.current.open(input));
+    await act(async () => editor.result.current.apply(mask));
+    expect(fetch.mock.calls[0]?.[1].body.get("file")).toBe(file);
+    expect(promoteOriginal).toHaveBeenCalledWith(file, savedReference);
+    expect(fetch.mock.calls[1]?.[0]).toBe(
+      "/api/control/image-guidance/reference%3Asaved-scene",
+    );
+    editor.unmount();
+
+    const restored = {
+      ...attachment,
+      id: "reference-in-a-new-session",
+      file: null,
+      referenceId: savedReference.reference_id,
+      referenceRecord: savedReference,
+    };
+    const restoredProps = {
+      ...props,
+      attachments: [restored],
+      orderedInputs: [
+        {
+          source: "reference" as const,
+          reference: savedReference,
+          attachmentId: restored.id,
+          previewUrl: null,
+        },
+      ],
+    };
+    const reopened = renderHook(useStudioImageGuidance, {
+      initialProps: restoredProps,
     });
-    expect(result.current.target?.original).toBe(file);
-    expect(result.current.canSubmit(true)).toBe(true);
-
-    act(() => result.current.apply(mask));
-    expect(result.current.excludedFormats).toEqual(["gif", "svg"]);
-    expect(result.current.canSubmit(true)).toBe(false);
-
-    rerender({ ...props, attachments: [], orderedInputs: [] });
-    expect(result.current.guidance).toBeNull();
-    expect(result.current.canSubmit(true)).toBe(true);
+    await act(async () => {});
+    expect(reopened.result.current.guidance).toEqual(savedDraft);
+    expect(reopened.result.current.excludedFormats).toEqual(["gif", "svg"]);
+    expect(reopened.result.current.canSubmit(true)).toBe(true);
+    reopened.rerender({
+      ...restoredProps,
+      model: { ...model, studio_image_guidance: undefined },
+    });
+    expect(reopened.result.current.guidance).toBeNull();
+    expect(reopened.result.current.paused).toBe(true);
+    expect(reopened.result.current.canSubmit(true)).toBe(true);
+    reopened.rerender(restoredProps);
+    expect(reopened.result.current.guidance).toEqual(savedDraft);
+    const openedTarget = reopened.result.current.target;
+    if (!openedTarget) throw new Error("Expected the attached original");
+    await act(async () => reopened.result.current.open(openedTarget));
+    expect(reopened.result.current.initial).toEqual(updatedDraft);
+    act(() => reopened.result.current.cancel());
+    await act(async () => reopened.result.current.clear());
+    expect(fetch.mock.calls.at(-1)?.[0]).toContain("?revision=saved-guide-2");
+    expect(reopened.result.current.guidance).toBeNull();
+    expect(reopened.result.current.target?.original).toBe(
+      "/api/control/files/reference-media/scene.png",
+    );
   });
 
   it("rolls back instructions and staged inputs and rejects late uploads on Cancel", async () => {

@@ -21,7 +21,14 @@ afterEach(() => {
 function EnhancementFlow({
   requestOptions = {},
   validationReady = true,
-}: { requestOptions?: Record<string, unknown>; validationReady?: boolean }) {
+  imageGuidance = null,
+  attachments = [],
+}: {
+  requestOptions?: Record<string, unknown>;
+  validationReady?: boolean;
+  imageGuidance?: { source: string; revision: string } | null;
+  attachments?: Parameters<typeof useStudioComposerSubmit>[0]["attachments"];
+}) {
   const [preview, setPreview] = useState<MediaEnhancePreviewResponse | null>(
     null,
   );
@@ -57,7 +64,8 @@ function EnhancementFlow({
     presetSlotStates: {},
     currentImageMaxBytes: null,
     sourceAssetId: "existing-image",
-    attachments: [],
+    attachments,
+    imageGuidance,
     enhanceSupportsImage: true,
     enhanceSupportsText: true,
     enhanceEnabledForModel: true,
@@ -134,6 +142,28 @@ it("serializes the same effective options for validation and submission", async 
   const forms = fetch.mock.calls.map(([, init]) => init.body as FormData);
   expect(forms.map((form) => form.get("intent"))).toEqual(["validate", "submit"]);
   expect(forms.map((form) => JSON.parse(String(form.get("options"))))).toEqual([options, options]);
+});
+
+it("submits the original target and ordered references with a separate draft revision", async () => {
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ ok: true, validation: { state: "ready" } }));
+  vi.stubGlobal("fetch", fetch);
+  const guide = { source: "asset:existing-image", revision: "applied-mask" };
+  render(<EnhancementFlow imageGuidance={guide} attachments={[
+    { id: "product", kind: "images", referenceId: "reference-product", previewUrl: null },
+    { id: "artwork", kind: "images", referenceId: "reference-artwork", previewUrl: null },
+  ]} />);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Validate options" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Submit options" })));
+  const forms = fetch.mock.calls.map(([, init]) => init.body as FormData);
+  expect(forms.map((form) => form.get("intent"))).toEqual(["validate", "submit"]);
+  for (const form of forms) {
+    expect(form.get("source_asset_id")).toBe("existing-image");
+    expect(JSON.parse(String(form.get("image_guidance")))).toEqual(guide);
+    expect(JSON.parse(String(form.get("attachment_manifest"))).map((item: { reference_id: string }) => item.reference_id)).toEqual([
+      "reference-product", "reference-artwork",
+    ]);
+    expect(form.getAll("attachments")).toEqual([]);
+  }
 });
 
 it("shows the provider validation reason and skips submission for invalid GIF settings", async () => {

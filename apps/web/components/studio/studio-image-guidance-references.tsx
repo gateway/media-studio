@@ -5,7 +5,8 @@ import type { DragEvent, MouseEvent, ReactNode } from "react";
 
 import { StudioReferenceSourceMenu } from "@/components/studio/studio-reference-source-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import type { ImageGuidance } from "@/lib/studio-image-editor-marks";
+import type { StudioImageGuidanceDraft } from "@/lib/studio-image-guidance-storage";
+import { toControlApiDataProxyPath } from "@/lib/media-paths";
 import {
   guidanceLabels,
   type ImageEditorSource,
@@ -41,13 +42,14 @@ export type GuidanceReferenceUpload = {
   onOpenLibrary: (trigger: HTMLButtonElement) => void;
 };
 
-function downloadGuidance(guidance: ImageGuidance, label: string) {
-  const url = URL.createObjectURL(guidance.png);
+function downloadGuidance(guidance: StudioImageGuidanceDraft, label: string) {
+  const path = toControlApiDataProxyPath(guidance.png_path);
+  if (!path) return;
+  const name = `${label.replace(/\.[^.]+$/, "")}-${guidance.mode}.png`;
   const link = document.createElement("a");
-  link.href = url;
-  link.download = `${label.replace(/\.[^.]+$/, "")}-${guidance.mode}.png`;
+  link.href = `${path}?download=1&filename=${encodeURIComponent(name)}`;
+  link.download = name;
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
 }
 
 function ReferenceThumbnail({
@@ -83,7 +85,7 @@ function GuidanceTileActions({
   onClear,
   onEdit,
 }: {
-  guidance: ImageGuidance;
+  guidance: StudioImageGuidanceDraft;
   source: GuidanceReference;
   onClear: () => void;
   onEdit: () => void;
@@ -134,7 +136,7 @@ function GuidanceReferenceTile({
 }: {
   source: GuidanceReference;
   number: number;
-  guidance?: ImageGuidance | null;
+  guidance?: StudioImageGuidanceDraft | null;
   onClear?: () => void;
   onEdit?: () => void;
 }) {
@@ -149,9 +151,7 @@ function GuidanceReferenceTile({
     >
       <ReferenceThumbnail source={source} number={number} />
       <div className="studio-guidance-reference-title">
-        <span title={source.label}>
-          {number} · {source.label}
-        </span>
+        <span title={source.label}>Image {number}</span>
         {guidance && (
           <span className="studio-guidance-reference-badge">
             {guidanceLabels[guidance.mode].status}
@@ -185,7 +185,7 @@ export function StudioImageGuidanceReferences({
 }: {
   source: ImageEditorSource;
   supporting: GuidanceReference[];
-  guidance?: ImageGuidance | null;
+  guidance?: StudioImageGuidanceDraft | null;
   upload: GuidanceReferenceUpload;
   onClear?: () => void;
   onEdit?: () => void;
@@ -241,7 +241,7 @@ function ReferenceTileMenu({
 }: {
   source: GuidanceReference;
   number: number;
-  guidance?: ImageGuidance | null;
+  guidance?: StudioImageGuidanceDraft | null;
   onClear?: () => void;
   onEdit?: () => void;
 }) {

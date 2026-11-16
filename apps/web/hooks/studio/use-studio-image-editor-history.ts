@@ -1,12 +1,12 @@
 import { useState } from "react";
 
 import type { GuidanceMode } from "@/lib/studio-image-guidance";
-import type { ImageGuidance, Mark } from "@/lib/studio-image-editor-marks";
+import type { EditableImageGuidance, Mark } from "@/lib/studio-image-editor-marks";
 
 type MarkHistory = { past: Mark[][]; current: Mark[]; future: Mark[][] };
 
 function startingHistory(
-  initial: ImageGuidance | null,
+  initial: EditableImageGuidance | null,
   mode: GuidanceMode,
 ): MarkHistory {
   return {
@@ -17,7 +17,7 @@ function startingHistory(
 }
 
 export function useStudioImageEditorHistory(
-  initial: ImageGuidance | null,
+  initial: EditableImageGuidance | null,
   mode: GuidanceMode,
 ) {
   const [histories, setHistories] = useState(() => ({

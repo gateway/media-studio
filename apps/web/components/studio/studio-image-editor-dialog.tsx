@@ -29,6 +29,7 @@ import {
 import {
   exportGuidance,
   type EditorTool,
+  type EditableImageGuidance,
   type ImageGuidance,
 } from "@/lib/studio-image-editor-marks";
 import type {
@@ -53,7 +54,7 @@ const modeInfo = {
 
 type ImageEditorProps = {
   source: ImageEditorSource;
-  initial: ImageGuidance | null;
+  initial: EditableImageGuidance | null;
   canMask: boolean;
   canMarkup: boolean;
   suspended: boolean;
@@ -61,7 +62,7 @@ type ImageEditorProps = {
   references: ReactNode;
   prompt: string;
   onPromptChange: (prompt: string) => void;
-  onApply: (draft: ImageGuidance | null) => void;
+  onApply: (draft: ImageGuidance | null) => Promise<void>;
   onCancel: () => void;
 };
 
@@ -112,20 +113,17 @@ function useGuidanceExport(
     marks: ImageGuidance["marks"],
   ) {
     if (pending.current) return;
-    if (!marks.length) {
-      onApply(null);
-      return;
-    }
     const operation = Symbol();
     pending.current = operation;
     setExporting(true);
     setExportError("");
     const size = { width: image.naturalWidth, height: image.naturalHeight };
     Promise.resolve()
-      .then(() => exportGuidance(mode, marks, size))
-      .then((png) => {
-        if (pending.current === operation)
-          onApply({ sourceId, mode, marks, png });
+      .then(async () => {
+        const png = marks.length
+          ? await exportGuidance(mode, marks, size)
+          : null;
+        await onApply(png ? { sourceId, mode, marks, png } : null);
       })
       .catch((error: Error) => {
         if (pending.current === operation) setExportError(error.message);
@@ -137,8 +135,7 @@ function useGuidanceExport(
       });
   }
   function cancel() {
-    pending.current = null;
-    onCancel();
+    if (!pending.current) onCancel();
   }
   return { apply, cancel, exporting, exportError };
 }
@@ -253,6 +250,7 @@ export default function StudioImageEditorDialog({
             appearance="admin"
             quiet
             aria-label="Close image editor"
+            disabled={exportActions.exporting}
             onClick={cancel}
           />
         </header>
@@ -301,7 +299,7 @@ function canApplyGuidance(
 function editorStatus(error: string, stagingFiles: boolean) {
   if (error) return error;
   if (stagingFiles) return "Adding reference…";
-  return "Prototype · Guidance stays in this tab. Export a PNG from the reference tile.";
+  return "Apply saves this draft. You can reopen or download it from image 1.";
 }
 
 function EditorFooter({
@@ -341,7 +339,12 @@ function EditorFooter({
       <p role={exportError ? "alert" : undefined}>
         {editorStatus(exportError, stagingFiles)}
       </p>
-      <Button appearance="admin" variant="subtle" onClick={cancel}>
+      <Button
+        appearance="admin"
+        variant="subtle"
+        onClick={cancel}
+        disabled={exporting}
+      >
         Cancel
       </Button>
       <Button
@@ -350,14 +353,14 @@ function EditorFooter({
         disabled={!canApply}
         onClick={() => image && apply(image, source.id, mode, marks)}
       >
-        {exporting ? "Exporting…" : editorApplyLabel(empty, mode)}
+        {exporting ? "Saving…" : editorApplyLabel(empty, mode)}
       </Button>
     </footer>
   );
 }
 
 function initialMode(
-  initial: ImageGuidance | null,
+  initial: EditableImageGuidance | null,
   canMask: boolean,
   canMarkup: boolean,
 ) {
@@ -367,7 +370,7 @@ function initialMode(
 
 function useEditorWorkspace(
   source: ImageEditorSource,
-  initial: ImageGuidance | null,
+  initial: EditableImageGuidance | null,
   canMask: boolean,
   canMarkup: boolean,
 ) {

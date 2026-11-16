@@ -1,28 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
-import {
-  orderedImageInputKey,
-  type OrderedImageInput,
-} from "@/lib/media-studio-helpers";
-import type { MediaModelSummary } from "@/lib/types";
+import type { OrderedImageInput } from "@/lib/media-studio-helpers";
+import type { MediaModelSummary, MediaReference } from "@/lib/types";
 import type { ImageGuidance } from "@/lib/studio-image-editor-marks";
 import {
   guidanceSupportsOutput,
   referenceEditorSource,
   type ImageEditorSource,
 } from "@/lib/studio-image-guidance";
+import {
+  clearStudioImageGuidance,
+  loadStudioImageGuidance,
+  registerGuidanceOriginal,
+  saveStudioImageGuidance,
+  type StudioImageGuidanceDraft,
+} from "@/lib/studio-image-guidance-storage";
 
-export function useStudioImageGuidance({
-  orderedInputs,
-  attachments,
-  model,
-  output,
-  enabled,
-  prompt,
-  setPrompt,
-  retainAttachments,
-}: {
+type GuidanceOptions = {
   orderedInputs: OrderedImageInput[];
   attachments: AttachmentRecord[];
   model: MediaModelSummary | null;
@@ -31,57 +26,198 @@ export function useStudioImageGuidance({
   prompt: string;
   setPrompt: (prompt: string) => void;
   retainAttachments: (ids: ReadonlySet<string>) => void;
-}) {
-  const { source, open, close, cancel, stageFiles, stagingFiles } =
-    useGuidanceSession({ attachments, prompt, setPrompt, retainAttachments });
-  const [guidance, setGuidance] = useAttachedImageGuidance(orderedInputs);
-  const target = orderedInputs[0]
-    ? referenceEditorSource(orderedInputs[0], attachments)
-    : null;
-  const capability = model?.studio_image_guidance;
-  const canMask = guidanceSupportsOutput(capability?.mask, output);
-  const canMarkup = guidanceSupportsOutput(capability?.markup, output);
+  promoteOriginal?: (file: File, reference: MediaReference) => void;
+};
 
+type LoadedDraft = {
+  key: string;
+  draft: StudioImageGuidanceDraft | null;
+  error?: string;
+};
+
+function displayError(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : "Could not save or load image guidance.";
+}
+
+function loadableDraftKey(
+  key: string | null,
+  supported: boolean,
+  current: LoadedDraft | null,
+) {
+  return supported && !current ? key : null;
+}
+
+function usePersistedDraft(key: string | null, supported: boolean) {
+  const [loaded, setLoaded] = useState<LoadedDraft | null>(null);
+  const current = key === loaded?.key ? loaded : null;
+  const pendingKey = loadableDraftKey(key, supported, current);
+  useEffect(() => {
+    if (!pendingKey) return;
+    const pending = new AbortController();
+    loadStudioImageGuidance(pendingKey, pending.signal)
+      .then((draft) => {
+        if (!pending.signal.aborted) setLoaded({ key: pendingKey, draft });
+      })
+      .catch((error: unknown) => {
+        if (!pending.signal.aborted) {
+          setLoaded({
+            key: pendingKey,
+            draft: null,
+            error: displayError(error),
+          });
+        }
+      });
+    return () => pending.abort();
+  }, [pendingKey]);
   return {
-    supportsEditor: enabled && [canMask, canMarkup].some(Boolean),
-    target,
-    guidance,
-    excludedFormats: guidance ? capability?.[guidance.mode] : undefined,
-    canSubmit: (composerCanSubmit: boolean) => composerCanSubmit && !guidance,
-    source,
-    initial: guidanceForSource(guidance, source),
-    canMask,
-    canMarkup,
-    open,
-    stageFiles,
-    stagingFiles,
-    editorCanAdd: (available: boolean) => available && !stagingFiles,
-    apply: (next: ImageGuidance | null) => {
-      setGuidance(next);
-      close();
-    },
-    cancel,
-    clear: () => setGuidance(null),
+    draft: current?.draft ?? null,
+    loading: Boolean(pendingKey),
+    loadError: supported ? current?.error : undefined,
+    refresh: () => setLoaded(null),
+    accept: (key: string, draft: StudioImageGuidanceDraft | null) =>
+      setLoaded({ key, draft }),
   };
 }
 
-function guidanceForSource(
-  guidance: ImageGuidance | null,
-  source: ImageEditorSource | null,
-) {
-  return guidance?.sourceId === source?.id ? guidance : null;
+function attachedTarget({ orderedInputs, attachments }: GuidanceOptions) {
+  const first = orderedInputs[0];
+  return first ? referenceEditorSource(first, attachments) : null;
 }
 
-function useAttachedImageGuidance(orderedInputs: OrderedImageInput[]) {
-  const [saved, setSaved] = useState<ImageGuidance | null>(null);
-  const attached =
-    saved &&
-    orderedInputs[0] &&
-    orderedImageInputKey(orderedInputs[0], 0) === saved.sourceId;
-  useEffect(() => {
-    if (!attached) setSaved(null);
-  }, [attached]);
-  return [attached ? saved : null, setSaved] as const;
+function useDraftActions(
+  source: ImageEditorSource | null,
+  draft: ReturnType<typeof usePersistedDraft>,
+  close: () => void,
+  promoteOriginal: GuidanceOptions["promoteOriginal"],
+) {
+  const [clearError, setClearError] = useState("");
+  const [clearing, setClearing] = useState(false);
+
+  async function removeAppliedDraft() {
+    const applied = draft.draft;
+    if (!applied) return;
+    await clearStudioImageGuidance(applied.source, applied.revision);
+    draft.accept(applied.source, null);
+  }
+
+  async function apply(next: ImageGuidance | null) {
+    if (!source) return;
+    if (!next) {
+      await removeAppliedDraft();
+      close();
+      return;
+    }
+    const { key, imported } = await registeredSource(source);
+    const applied = await saveStudioImageGuidance(key, next);
+    draft.accept(key, applied);
+    if (imported && source.original instanceof File)
+      promoteOriginal?.(source.original, imported);
+    close();
+  }
+
+  function clear() {
+    if (!draft.draft || clearing) return;
+    setClearing(true);
+    setClearError("");
+    removeAppliedDraft()
+      .catch((error: unknown) => setClearError(displayError(error)))
+      .finally(() => setClearing(false));
+  }
+
+  function refresh() {
+    setClearError("");
+    draft.refresh();
+  }
+
+  return { apply, clear, clearing, clearError, refresh };
+}
+
+async function registeredSource(source: ImageEditorSource) {
+  if (source.draftKey) return { key: source.draftKey, imported: null };
+  if (!(source.original instanceof File))
+    throw new Error("The original image is unavailable.");
+  const imported = await registerGuidanceOriginal(source.original);
+  return { key: `reference:${imported.reference_id}`, imported };
+}
+
+function supportsDrafts(model: MediaModelSummary | null, enabled: boolean) {
+  return enabled && Object.keys(model?.studio_image_guidance ?? {}).length > 0;
+}
+
+function guidanceModes(model: MediaModelSummary | null, output: unknown) {
+  const capability = model?.studio_image_guidance;
+  return {
+    canMask: guidanceSupportsOutput(capability?.mask, output),
+    canMarkup: guidanceSupportsOutput(capability?.markup, output),
+  };
+}
+
+function guidanceIncompatible(
+  guidance: StudioImageGuidanceDraft | null,
+  { canMask, canMarkup }: ReturnType<typeof guidanceModes>,
+) {
+  return Boolean(guidance && !(guidance.mode === "mask" ? canMask : canMarkup));
+}
+
+function appliedDraft(
+  draft: StudioImageGuidanceDraft | null,
+  target: ImageEditorSource | null,
+) {
+  return draft?.source === target?.draftKey ? draft : null;
+}
+
+function excludedFormats(
+  model: MediaModelSummary | null,
+  guidance: StudioImageGuidanceDraft | null,
+) {
+  return guidance ? model?.studio_image_guidance?.[guidance.mode] : undefined;
+}
+
+export function useStudioImageGuidance(options: GuidanceOptions) {
+  const { model, output, enabled, promoteOriginal } = options;
+  const session = useGuidanceSession(options);
+  const target = attachedTarget(options);
+  const editingTarget = session.source ?? target;
+  const supported = supportsDrafts(model, enabled);
+  const draft = usePersistedDraft(editingTarget?.draftKey ?? null, supported);
+  const actions = useDraftActions(
+    editingTarget,
+    draft,
+    session.close,
+    promoteOriginal,
+  );
+  const persisted = appliedDraft(draft.draft, target);
+  const guidance = supported ? persisted : null;
+  const modes = guidanceModes(model, output);
+  const incompatible = guidanceIncompatible(guidance, modes);
+  const blocked = [
+    draft.loading,
+    draft.loadError,
+    incompatible,
+    actions.clearing,
+  ].some(Boolean);
+  return {
+    target,
+    guidance,
+    supportsEditor: enabled && Object.values(modes).some(Boolean),
+    excludedFormats: excludedFormats(model, guidance),
+    canSubmit: (composerCanSubmit: boolean) => composerCanSubmit && !blocked,
+    blocked,
+    incompatible,
+    paused: Boolean(persisted) && !supported,
+    ...session,
+    ...draft,
+    ...actions,
+    open: (...args: Parameters<typeof session.open>) => {
+      actions.refresh();
+      session.open(...args);
+    },
+    initial: draft.draft,
+    ...modes,
+    editorCanAdd: (available: boolean) => available && !session.stagingFiles,
+  };
 }
 
 type GuidanceSession = {

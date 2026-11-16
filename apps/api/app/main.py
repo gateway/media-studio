@@ -19,6 +19,7 @@ from .schemas import ProviderConnectionUpsertRequest
 from .graph.cancellation import cancel_batch_jobs
 from .graph.registry import registry
 from .graph.routes import router as graph_router
+from .image_guidance_routes import router as image_guidance_router
 from .runner import runner
 from .schemas import (
     AssetListResponse,
@@ -78,6 +79,7 @@ from .schemas import (
     ValidateResponse,
 )
 from .settings import settings
+from .store_image_guidance import DRAFT_DIRECTORY, JOB_INPUT_DIRECTORY
 
 logger = logging.getLogger(__name__)
 
@@ -143,13 +145,15 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 if settings.media_assistant_enabled:
     app.include_router(assistant_router)
 app.include_router(graph_router)
+app.include_router(image_guidance_router)
 settings.data_root.mkdir(parents=True, exist_ok=True)
 
 
 def _resolve_media_file_path(file_path: str) -> Optional[Path]:
     raw_path = str(file_path or "").replace("\\", "/")
     relative_path = raw_path.lstrip("/")
-    known_prefixes = ("outputs/", "reference-media/", "downloads/", "uploads/", "preset-thumbnails/")
+    known_prefixes = ("outputs/", "reference-media/", "downloads/", "uploads/", "preset-thumbnails/",
+                      f"{DRAFT_DIRECTORY}/", f"{JOB_INPUT_DIRECTORY}/")
     data_root = settings.data_root.resolve()
     candidates: List[Path] = []
 

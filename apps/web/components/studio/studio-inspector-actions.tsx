@@ -51,7 +51,7 @@ export function StudioInspectorActions({
           size="default"
           variant="subtle"
           disabled={imageEditorAction.disabled}
-          title="Use an empty reference list to edit a different gallery image."
+          title={imageEditorAction.disabled ? "Remove image 1 from the composer to edit a different gallery image." : undefined}
           onClick={imageEditorAction.onClick}
         >
           <Pencil className="size-4" />

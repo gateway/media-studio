@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from .queue_limits import (
     QUEUE_DEFAULT_POLL_SECONDS_MAX,
@@ -716,6 +716,15 @@ class PromptContextResponse(BaseModel):
     prompt_context: Dict[str, Any]
 
 
+STUDIO_GUIDANCE_SOURCE_PATTERN = r"^(asset|reference):[A-Za-z0-9_-]{1,128}$"
+STUDIO_GUIDANCE_REVISION_PATTERN = r"^[a-f0-9]{32}$"
+
+
+class StudioImageGuidanceInput(BaseModel):
+    source: str = Field(pattern=STUDIO_GUIDANCE_SOURCE_PATTERN)
+    revision: str = Field(pattern=STUDIO_GUIDANCE_REVISION_PATTERN)
+
+
 class ValidateRequest(BaseModel):
     model_key: str
     task_mode: Optional[str] = None
@@ -740,6 +749,8 @@ class ValidateRequest(BaseModel):
     prompt_policy: Optional[str] = None
     prompt_profile_key: Optional[str] = None
     system_prompt_override: Optional[str] = None
+    image_guidance: Optional[StudioImageGuidanceInput] = None
+    _uses_saved_image_inputs: bool = PrivateAttr(False)
 
     @model_validator(mode="before")
     @classmethod

@@ -35,6 +35,14 @@ Media Studio shortcuts are ignored while you are typing in a field or when a blo
 | Drag a gallery image onto the Add reference tile | Add the image as a new reference |
 | Click or drag onto a thumbnail drop area | Choose or upload a thumbnail image |
 
+### Image editor
+
+For a supported image editing model, open **Edit image** from the gallery inspector with an empty composer, or use the pencil on image 1 in **References**. Paint the area to change or draw annotations, describe the edit in the prompt, and choose **Apply** to save the draft. Reopen the pencil after a reload to keep editing. **Cancel** leaves the last applied draft intact.
+
+Image 1 is the target. Supporting images stay in displayed order. For example, draw boxes A and B on image 1, then ask Studio to place the product from image 2 in A and the artwork from image 3 in B. The model uses these as guidance, so exact placement may vary.
+
+Use **Clear selection** or **Clear annotations** in the target tile menu to delete the draft without removing the original. **Remove reference** detaches the image from the composer. Draft changes do not change the inputs of a job already queued. Available output formats depend on the model and the applied guidance. A model without guidance support leaves the saved draft untouched and uses the unmarked inputs.
+
 ## Graph Studio
 
 Graph Studio shortcuts are ignored while you are typing in a node field.

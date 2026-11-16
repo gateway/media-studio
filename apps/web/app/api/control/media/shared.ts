@@ -138,6 +138,10 @@ function classifyAttachment(file: File) {
   return "images" as const;
 }
 
+async function applyImageGuidancePayload(form: FormData, payload: Record<string, unknown>) {
+  if (form.has("image_guidance")) payload.image_guidance = await parseJsonRecord(form.get("image_guidance"));
+}
+
 export async function buildMediaPayloadFromFormData(formData: FormData) {
   const intent = (String(formData.get("intent") ?? "validate").trim().toLowerCase() || "validate") as MediaIntent;
   const modelKey = String(formData.get("model_key") ?? "").trim();
@@ -165,6 +169,8 @@ export async function buildMediaPayloadFromFormData(formData: FormData) {
     metadata,
     selected_system_prompt_ids: systemPromptIds,
   };
+
+  await applyImageGuidancePayload(formData, payload);
 
   if (multiPrompt.length) {
     payload.multi_prompt = multiPrompt;

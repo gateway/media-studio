@@ -1,6 +1,5 @@
 "use client";
 
-import { resolveStudioComposerInputRail } from "@/lib/studio-model-support";
 import {
   useCallback,
   useEffect,
@@ -29,7 +28,6 @@ import {
   studioComposerGuidanceReferences,
   StudioGuidanceSubmitNote,
 } from "@/components/studio/studio-image-guidance-composer";
-import { useStudioImageGuidance } from "@/hooks/studio/use-studio-image-guidance";
 import { galleryEditorSource } from "@/lib/studio-image-guidance";
 import { StudioMultiImageReferenceStrip } from "@/components/studio/studio-multi-image-reference-strip";
 import { StudioCreateStage } from "@/components/studio/studio-create-stage";
@@ -487,6 +485,8 @@ export function MediaStudio({
     explicitVideoImageSlots,
     explicitMotionControlSlots,
     orderedImageInputs,
+    composerInputRail,
+    imageGuidance,
     multiShotsEnabled,
     multiShotScript,
     multiShotScriptError,
@@ -538,7 +538,6 @@ export function MediaStudio({
     assignPresetSlotReference,
     clearPresetSlot,
     removeAttachment,
-    retainAttachments,
     clearComposer,
     applyPresetSelection,
     togglePrompt,
@@ -602,7 +601,7 @@ export function MediaStudio({
     watchJobs: localJobs,
   });
   const { favoriteAssetIdBusy } = polling.state;
-  const { pollJob, pollBatch, dismissJob, dismissAsset, toggleAssetFavorite } =
+  const { pollJob, pollBatch, dismissJob, dismissAsset, toggleAssetFavorite, retryJob } =
     polling.actions;
   const {
     copyPromptStatus,
@@ -728,25 +727,7 @@ export function MediaStudio({
     pollJobProxyRef.current = pollJob;
     pollBatchProxyRef.current = pollBatch;
   }, [pollBatch, pollJob]);
-  const composerInputRail = resolveStudioComposerInputRail({
-    structuredPresetActive,
-    seedanceComposer,
-    standardComposerUsesExplicitSlots: standardComposerLayout.usesExplicitSlots,
-    maxImageInputs,
-    maxVideoInputs,
-    maxAudioInputs,
-  });
   const dedicatedImageReferenceRailActive = composerInputRail === "multi-image";
-  const imageGuidance = useStudioImageGuidance({
-    orderedInputs: orderedImageInputs,
-    attachments,
-    model: currentModel,
-    output: requestOptions.output_format,
-    enabled: dedicatedImageReferenceRailActive,
-    prompt,
-    setPrompt,
-    retainAttachments,
-  });
   const standardComposerSlots = standardComposerLayout.slots.filter(
     (slot) => slot.visible,
   );
@@ -1956,6 +1937,7 @@ export function MediaStudio({
     useStudioRestoreCoordination({
       inspector,
       composer,
+      retryJob,
       selectedAssetJob,
       models,
       presets: studioPresetCatalog,
@@ -2311,7 +2293,6 @@ export function MediaStudio({
                   }}
                   onClear={() => {
                     expandStudioComposer();
-                    imageGuidance.clear();
                     clearComposer();
                   }}
                   onSubmit={() => {
@@ -2543,6 +2524,7 @@ export function MediaStudio({
           onRetry={() => {
             retryFailedJobInStudio(selectedFailedJob).catch(reportActionError);
           }}
+          retryDisabled={busyState !== "idle"}
           onOpenReference={setSelectedReferencePreview}
           statusLabel={jobStatusLabel(selectedFailedJob.status)}
         />

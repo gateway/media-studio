@@ -59,12 +59,14 @@ import {
   studioRequiredInputError,
 } from "@/lib/studio-composer-requirements";
 import { insertStudioPromptSnippet } from "@/lib/studio-prompt-snippets";
+import { resolveStudioComposerInputRail } from "@/lib/studio-model-support";
 import { studioStillFormat } from "@/lib/studio-output";
 import { useStudioAttachments } from "@/hooks/studio/use-studio-attachments";
 import { useStudioComposerDraftEffects } from "@/hooks/studio/use-studio-composer-draft-effects";
 import { useStudioComposerGuardEffects } from "@/hooks/studio/use-studio-composer-guard-effects";
 import { useStudioPresetDetail } from "@/hooks/studio/use-studio-shell-catalog";
 import { useStudioComposerState } from "@/hooks/studio/use-studio-composer-state";
+import { useStudioImageGuidance } from "@/hooks/studio/use-studio-image-guidance";
 import { useStudioComposerSubmit } from "@/hooks/studio/use-studio-composer-submit";
 import type {
   MediaAsset,
@@ -779,6 +781,7 @@ export function useStudioComposer({
     clearPresetSlot,
     removeAttachment,
     retainAttachments,
+    promoteOriginal,
     clearPresetSlotStateValues,
   } = useStudioAttachments({
     attachments,
@@ -794,6 +797,22 @@ export function useStudioComposer({
     setPresetSlotStates,
   });
 
+  const composerInputRail = resolveStudioComposerInputRail({
+    structuredPresetActive, seedanceComposer,
+    standardComposerUsesExplicitSlots: standardComposerLayout.usesExplicitSlots,
+    maxImageInputs, maxVideoInputs, maxAudioInputs,
+  });
+  const imageGuidance = useStudioImageGuidance({
+    orderedInputs: orderedImageInputs,
+    attachments,
+    model: currentModel,
+    output: requestOptions.output_format,
+    enabled: composerInputRail === "multi-image",
+    prompt,
+    setPrompt,
+    retainAttachments,
+    promoteOriginal,
+  });
   function clearComposer() {
     for (const attachment of attachments) {
       if (attachment.previewUrl && attachment.file) {
@@ -945,6 +964,8 @@ export function useStudioComposer({
     currentImageMaxBytes,
     sourceAssetId,
     attachments,
+    imageGuidance: imageGuidance.guidance,
+    imageGuidanceBlocked: imageGuidance.blocked,
     enhanceSupportsImage,
     enhanceSupportsText,
     enhanceEnabledForModel,
@@ -1020,6 +1041,8 @@ export function useStudioComposer({
     selectedPromptSignature,
     sourceAssetId,
     attachmentSignature,
+    imageGuidance.guidance?.revision,
+    imageGuidance.blocked,
     structuredPresetActive,
     structuredPresetPromptPreview,
     presetInputSignature,
@@ -1079,6 +1102,8 @@ export function useStudioComposer({
       explicitMotionControlSlots,
       visibleExplicitVideoImageSlots,
       orderedImageInputs,
+      composerInputRail,
+      imageGuidance,
       multiShotsEnabled,
       multiShotScript,
       multiShotScriptError,
@@ -1155,7 +1180,6 @@ export function useStudioComposer({
       clearPresetSlot,
       insertPromptSnippet,
       removeAttachment,
-      retainAttachments,
       clearComposer,
       applyPresetSelection,
       togglePrompt,

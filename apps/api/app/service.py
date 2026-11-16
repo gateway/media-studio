@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 from . import enhancement_provider, external_llm_usage, kie_adapter, store
 from .pricing import attach_pricing_summary
 from .service_errors import ServiceError
+from .service_image_guidance import guidance_input, retain_job_guidance, uses_retained_guidance
 from .store_provider_connections import get_provider_connection
 from .service_provider_config import (
     GLOBAL_ENHANCEMENT_CONFIG_KEY,
@@ -552,6 +553,19 @@ def _strip_injected_retry_image_refs(
     return kept
 
 
+def _retry_image_inputs(
+    images: List[Dict[str, Any]], source_asset_id: str | None, preset_image_slots: Dict[str, Any],
+) -> tuple[List[Dict[str, Any]], bool]:
+    original = [dict(item) for item in images if isinstance(item, dict)]
+    if uses_retained_guidance(original):
+        return original, True
+    return _strip_injected_retry_image_refs(
+        original,
+        source_asset_id=source_asset_id,
+        preset_image_slots={key: [dict(item) for item in value if isinstance(item, dict)] for key, value in preset_image_slots.items() if isinstance(value, list)},
+    ), False
+
+
 def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, Any]] = None) -> JobSubmitRequest:
     normalized_request = job.get("normalized_request_json") or {}
     if not isinstance(normalized_request, dict):
@@ -577,11 +591,7 @@ def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, An
     images = normalized_request.get("images") or []
     if not isinstance(images, list):
         images = []
-    replay_images = _strip_injected_retry_image_refs(
-        [dict(item) for item in images if isinstance(item, dict)],
-        source_asset_id=job.get("source_asset_id"),
-        preset_image_slots={key: [dict(item) for item in value if isinstance(item, dict)] for key, value in preset_image_slots.items() if isinstance(value, list)},
-    )
+    replay_images, use_saved_inputs = _retry_image_inputs(images, job.get("source_asset_id"), preset_image_slots)
 
     videos = normalized_request.get("videos") or []
     if not isinstance(videos, list):
@@ -597,7 +607,7 @@ def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, An
     if not isinstance(selected_system_prompt_ids, list):
         selected_system_prompt_ids = []
 
-    return JobSubmitRequest(
+    request = JobSubmitRequest(
         model_key=str(normalized_request.get("model_key") or job["model_key"]),
         task_mode=normalized_request.get("task_mode") or job.get("task_mode"),
         prompt=job.get("raw_prompt") if job.get("raw_prompt") is not None else normalized_request.get("prompt"),
@@ -621,6 +631,9 @@ def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, An
         prompt_profile_key=normalized_request.get("prompt_profile_key"),
         system_prompt_override=normalized_request.get("system_prompt_override"),
     )
+
+    request._uses_saved_image_inputs = use_saved_inputs
+    return request
 
 
 def _image_reference_tokens(count: int, start_index: int) -> List[str]:
@@ -693,6 +706,34 @@ def _resolve_preset(request: ValidateRequest) -> Tuple[Optional[Dict[str, Any]],
     return preset, text_values, image_slot_values, prompt
 
 
+def _include_source_asset(
+    source_asset_id: str | None, images: List[Dict[str, Any]], videos: List[Dict[str, Any]],
+) -> None:
+    source = _source_asset_to_kie_ref(source_asset_id)
+    if not source:
+        return
+    if str(source.get("mime_type") or "").startswith("video/"):
+        videos.append(source)
+    else:
+        images.insert(0, source)
+
+
+def _merged_request_media(
+    request: ValidateRequest, resolved_slots: Dict[str, List[Dict[str, Any]]],
+) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    images = [_ref_to_kie(item.model_dump()) for item in request.images]
+    videos = [_ref_to_kie(item.model_dump()) for item in request.videos]
+    if request._uses_saved_image_inputs:
+        return images, videos
+    for refs in resolved_slots.values():
+        images.extend(refs)
+    _include_source_asset(request.source_asset_id, images, videos)
+    guide = guidance_input(request, images)
+    if guide:
+        images.append(guide)
+    return images, videos
+
+
 def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
     _enforce_output_count_policy(request)
     preset, text_values, image_slot_values, final_prompt = _resolve_preset(request)
@@ -701,17 +742,7 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
         for key, refs in image_slot_values.items()
     }
     selected_prompts = _collect_system_prompts(request.selected_system_prompt_ids)
-    merged_images = [_ref_to_kie(item.model_dump()) for item in request.images]
-    for refs in resolved_image_slot_values.values():
-        merged_images.extend(refs)
-    merged_videos = [_ref_to_kie(item.model_dump()) for item in request.videos]
-    source_asset_ref = _source_asset_to_kie_ref(request.source_asset_id)
-    if source_asset_ref:
-        mime_type = str(source_asset_ref.get("mime_type") or "")
-        if mime_type.startswith("video/"):
-            merged_videos.append(source_asset_ref)
-        else:
-            merged_images.insert(0, source_asset_ref)
+    merged_images, merged_videos = _merged_request_media(request, resolved_image_slot_values)
     raw_request = {
         "model_key": request.model_key,
         "task_mode": request.task_mode,
@@ -1055,6 +1086,7 @@ def submit_jobs(request: ValidateRequest) -> Tuple[Dict[str, Any], List[Dict[str
         },
     }
     normalized_request_for_storage = dict(bundle["validation"].get("normalized_request") or {})
+    retain_job_guidance(request, normalized_request_for_storage)
     if bundle["image_slot_values"]:
         normalized_request_for_storage["preset_image_slots"] = bundle["image_slot_values"]
     jobs_payload = []

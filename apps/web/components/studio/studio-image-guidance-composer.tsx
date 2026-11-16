@@ -58,18 +58,36 @@ export function confirmGuidanceReferenceRenumbering(
   );
 }
 
+function guidanceMessage(editor: ImageGuidanceState) {
+  if (editor.loadError || editor.clearError)
+    return editor.loadError || editor.clearError;
+  if (editor.incompatible)
+    return "This output cannot use the applied image guidance.";
+  if (editor.paused)
+    return "Saved guidance is paused for this model. Switch to an image editing model to use it.";
+  return null;
+}
+
 export function StudioGuidanceSubmitNote({
   editor,
 }: {
   editor: ImageGuidanceState;
 }) {
-  if (!editor.guidance) return null;
+  const message = guidanceMessage(editor);
+  if (!message) return null;
   return (
     <div role="status" className="studio-guidance-submit-note">
-      Guidance is export-only in this prototype. Clear it to generate.
-      <Button appearance="admin" variant="ghost" onClick={editor.clear}>
-        Clear guidance
-      </Button>
+      {message}
+      {(editor.loadError || editor.clearError) && (
+        <Button appearance="admin" variant="ghost" onClick={editor.refresh}>
+          Reload draft
+        </Button>
+      )}
+      {editor.incompatible && (
+        <Button appearance="admin" variant="ghost" onClick={editor.clear}>
+          Clear guidance
+        </Button>
+      )}
     </div>
   );
 }
@@ -155,9 +173,7 @@ export function studioComposerGuidanceReferences({
     <StudioImageGuidanceReferences
       source={source}
       supporting={supportingReferences(orderedInputs, attachments, actions)}
-      guidance={
-        editor.guidance?.sourceId === source.id ? editor.guidance : null
-      }
+      guidance={editor.guidance}
       upload={upload}
       onClear={editor.clear}
       onEdit={() => editor.open(source)}
@@ -185,7 +201,7 @@ export function StudioComposerImageEditor({
 > &
   Omit<ComposerReferencesProps, "actions">) {
   const source = editor.source;
-  if (!source) return null;
+  if (!source || editor.loading || editor.loadError) return null;
   return (
     <StudioImageEditorDialog
       {...props}
@@ -231,6 +247,6 @@ export function confirmGalleryImageTargetChange(
 
 function guidedTargetChangeMessage(renumber: boolean) {
   if (renumber)
-    return "Use this image as image 1? This clears the applied guidance and renumbers existing references. Update any image numbers in your prompt.";
-  return "Change the target image and clear its applied guidance?";
+    return "Use this image as image 1? This detaches the applied guidance and renumbers existing references. Update any image numbers in your prompt.";
+  return "Change the target image and detach its applied guidance?";
 }
