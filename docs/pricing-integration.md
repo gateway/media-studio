@@ -42,4 +42,6 @@ For GPT Image 2, the current KIE site-pricing snapshot exposes observed, non-aut
 
 These rows are `observed_site_pricing`, not verified actual billed-credit reconciliation. Actual-vs-estimated billing reconciliation is a later slice.
 
+GPT Image 2.6 Flare and Sunburst bill by actual token usage. The Studio request estimator uses KIE's published square-image output token estimates for explicit quality tiers and adds the provider's planning allowances for prompt text and reference images. Auto aspect uses the square estimate. Explicit non-square aspects, Auto quality, GIF and SVG display usage-based pricing. These estimates are approximate and may also appear in Graph Studio's existing run confirmation when its request inputs are known. [KIE GPT Image 2.6 pricing](https://kie.ai/gpt-image-2-6)
+
 For video models, Media Studio passes request options to `/media/pricing/estimate` and treats the server response as canonical. The current KIE snapshot includes Kling 3.0 720P/1080P/4K mode pricing and Seedance 2.0 480p/720p/1080p pricing variants, including the Seedance with-video-input distinction.

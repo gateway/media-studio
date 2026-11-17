@@ -48,6 +48,7 @@ type StudioComposerControlsProps = {
   imageGenerateAction?: boolean;
   showEstimate?: boolean;
   estimatedCredits?: string | null;
+  usageBasedPricing?: boolean;
   modelMaxOutputs: number;
   outputCount: number;
   compactOptionEntries: Array<[string, Record<string, unknown>]>;
@@ -286,6 +287,8 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
           show={showEstimate}
           credits={estimatedCredits}
           hasPrice={generateButtonLabel !== "Generate"}
+          usageBased={props.usageBasedPricing}
+          autoAspect={props.optionValues.aspect_ratio === "auto"}
         />
         <div className="studio-composer-action-group flex items-center gap-2">
           <button
@@ -418,17 +421,27 @@ function StudioComposerEstimate({
   show,
   credits,
   hasPrice,
+  usageBased,
+  autoAspect,
 }: {
   show: boolean;
   credits?: string | null;
   hasPrice: boolean;
+  usageBased?: boolean;
+  autoAspect: boolean;
 }) {
   if (!show) return null;
   if (credits) {
     return (
-      <div className="studio-composer-estimate studio-composer-estimate-credits">
+      <div
+        className="studio-composer-estimate studio-composer-estimate-credits"
+        title={composerEstimateHelp(usageBased, autoAspect)}
+      >
         <Coins aria-hidden="true" />
-        <span>~{credits} credits</span>
+        <span className="grid">
+          <span>~{credits} credits</span>
+          {usageBased && autoAspect ? <small>Square estimate</small> : null}
+        </span>
       </div>
     );
   }
@@ -436,9 +449,16 @@ function StudioComposerEstimate({
   return (
     <div className="studio-composer-estimate">
       <Info aria-hidden="true" />
-      <span>Estimate unavailable</span>
+      <span>{usageBased ? "Usage-based pricing" : "Estimate unavailable"}</span>
     </div>
   );
+}
+
+function composerEstimateHelp(usageBased: boolean | undefined, autoAspect: boolean) {
+  if (!usageBased) return undefined;
+  return autoAspect
+    ? "Auto aspect uses a square image for this estimate. Actual cost depends on token usage."
+    : "Actual cost depends on token usage.";
 }
 
 const seedanceToggleControls = {

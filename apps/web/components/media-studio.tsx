@@ -498,6 +498,7 @@ export function MediaStudio({
     compactOptionEntries,
     requestOptions,
     estimatedCredits,
+    usageBasedPricing,
     formattedRemainingCredits,
     generateButtonLabel,
     modelMaxOutputs,
@@ -2270,6 +2271,7 @@ export function MediaStudio({
                   }
                   showEstimate={immersive}
                   estimatedCredits={estimatedCredits}
+                  usageBasedPricing={usageBasedPricing}
                   modelMaxOutputs={modelMaxOutputs}
                   outputCount={outputCount}
                   compactOptionEntries={compactOptionEntries}

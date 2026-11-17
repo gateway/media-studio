@@ -42,6 +42,7 @@ import {
   deriveStudioPricingOptions,
   estimateFromPricingSnapshot,
   resolveStudioPricingDisplay,
+  studioUsageBasedPricing,
 } from "@/lib/studio-pricing";
 import {
   findMediaAssetById,
@@ -1120,6 +1121,7 @@ export function useStudioComposer({
       estimatedCredits,
       estimatedCostUsd,
       generatePriceLabel,
+      usageBasedPricing: studioUsageBasedPricing(pricingSnapshot, modelKey),
       pricingHelperText,
       formattedRemainingCredits,
       generateButtonLabel,
