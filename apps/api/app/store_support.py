@@ -81,6 +81,17 @@ def positive_int(value: Any) -> Optional[int]:
     return next_value if next_value > 0 else None
 
 
+def like_search_pattern(query: Optional[str]) -> Optional[str]:
+    cleaned = " ".join(str(query or "").strip().lower().split())
+    if not cleaned:
+        return None
+    return (
+        "%"
+        + cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        + "%"
+    )
+
+
 def asset_output_dimensions(payload: Any) -> tuple[Optional[int], Optional[int]]:
     if not isinstance(payload, dict) or not isinstance(payload.get("outputs"), list):
         return None, None

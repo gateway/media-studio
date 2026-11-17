@@ -273,14 +273,17 @@ def generate_prompt_recipe_draft(payload: PromptRecipeDraftRequest) -> Dict[str,
         provider_kind,
         stored_base_url=str(payload.provider_base_url or matching_config.get("provider_base_url") or "").strip() or None,
     )
+    draft_inputs = {
+        "category": str(payload.category or "").strip() or None,
+        "output_format": str(payload.output_format or "").strip() or None,
+        "image_input_mode": str(payload.image_input_mode or "").strip() or None,
+    }
     try:
         if provider_kind == "codex_local":
             provider_result = enhancement_provider.run_codex_local_prompt_recipe_draft(
                 model_id=provider_model_id,
                 idea=idea,
-                category=str(payload.category or "").strip() or None,
-                output_format=str(payload.output_format or "").strip() or None,
-                image_input_mode=str(payload.image_input_mode or "").strip() or None,
+                **draft_inputs,
             )
         else:
             provider_result = enhancement_provider.run_openai_compatible_prompt_recipe_draft(
@@ -289,9 +292,7 @@ def generate_prompt_recipe_draft(payload: PromptRecipeDraftRequest) -> Dict[str,
                 api_key=str(runtime.get("api_key") or ""),
                 model_id=provider_model_id,
                 idea=idea,
-                category=str(payload.category or "").strip() or None,
-                output_format=str(payload.output_format or "").strip() or None,
-                image_input_mode=str(payload.image_input_mode or "").strip() or None,
+                **draft_inputs,
                 temperature=float(matching_config.get("temperature") or PROMPT_RECIPE_DRAFTING_DEFAULT_TEMPERATURE),
                 max_tokens=int(matching_config.get("max_tokens") or PROMPT_RECIPE_DRAFTING_DEFAULT_MAX_TOKENS),
             )
@@ -304,11 +305,7 @@ def generate_prompt_recipe_draft(payload: PromptRecipeDraftRequest) -> Dict[str,
         usage=provider_result.get("usage"),
         source_kind="prompt_recipe_drafting",
         recipe_id=None,
-        metadata_json={
-            "category": str(payload.category or "").strip() or None,
-            "output_format": str(payload.output_format or "").strip() or None,
-            "image_input_mode": str(payload.image_input_mode or "").strip() or None,
-        },
+        metadata_json=draft_inputs,
     )
     if isinstance(provider_result.get("raw_text"), str):
         try:
@@ -947,41 +944,28 @@ def _run_external_enhancement(config: Dict[str, Any], request: EnhancePreviewReq
     provider_api_key = runtime["api_key"]
     provider_base_url = runtime["base_url"]
     def run_provider_call() -> Dict[str, Any]:
-        if provider_kind == "openrouter":
-            return enhancement_provider.run_openai_compatible_enhancement(
-                provider_kind="openrouter",
-                base_url=str(provider_base_url or settings.openrouter_base_url),
-                api_key=str(provider_api_key or settings.openrouter_api_key or ""),
-                model_id=provider_model_id,
-                prompt=prompt_text,
-                media_model_key=request.model_key,
-                task_mode=request.task_mode,
-                system_prompt=config.get("system_prompt"),
-                image_analysis_prompt=config.get("image_analysis_prompt"),
-                image_paths=image_paths[:1] if using_image_analysis else [],
-            )
-        if provider_kind == "local_openai":
-            return enhancement_provider.run_openai_compatible_enhancement(
-                provider_kind="local_openai",
-                base_url=str(provider_base_url or settings.local_openai_base_url),
-                api_key=str(provider_api_key or settings.local_openai_api_key or ""),
-                model_id=provider_model_id,
-                prompt=prompt_text,
-                media_model_key=request.model_key,
-                task_mode=request.task_mode,
-                system_prompt=config.get("system_prompt"),
-                image_analysis_prompt=config.get("image_analysis_prompt"),
-                image_paths=image_paths[:1] if using_image_analysis else [],
-            )
+        provider_inputs = {
+            "model_id": provider_model_id,
+            "prompt": prompt_text,
+            "media_model_key": request.model_key,
+            "task_mode": request.task_mode,
+            "system_prompt": config.get("system_prompt"),
+            "image_analysis_prompt": config.get("image_analysis_prompt"),
+            "image_paths": image_paths[:1] if using_image_analysis else [],
+        }
         if provider_kind == "codex_local":
-            return enhancement_provider.run_codex_local_enhancement(
-                model_id=provider_model_id,
-                prompt=prompt_text,
-                media_model_key=request.model_key,
-                task_mode=request.task_mode,
-                system_prompt=config.get("system_prompt"),
-                image_analysis_prompt=config.get("image_analysis_prompt"),
-                image_paths=image_paths[:1] if using_image_analysis else [],
+            return enhancement_provider.run_codex_local_enhancement(**provider_inputs)
+        if provider_kind in {"openrouter", "local_openai"}:
+            fallback_base, fallback_key = (
+                (settings.openrouter_base_url, settings.openrouter_api_key)
+                if provider_kind == "openrouter"
+                else (settings.local_openai_base_url, settings.local_openai_api_key)
+            )
+            return enhancement_provider.run_openai_compatible_enhancement(
+                provider_kind=provider_kind,
+                base_url=str(provider_base_url or fallback_base),
+                api_key=str(provider_api_key or fallback_key or ""),
+                **provider_inputs,
             )
         raise ServiceError("Unsupported enhancement provider.")
     with ThreadPoolExecutor(max_workers=1) as executor:

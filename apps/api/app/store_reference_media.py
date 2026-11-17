@@ -7,21 +7,11 @@ from .store_project_activity_writes import touch_projects
 from .store_support import (
     decode_row as _decode_row,
     get_table as _get_table,
+    like_search_pattern,
     new_id,
     upsert_table as _upsert_table,
     utcnow_iso,
 )
-
-
-def _like_search_pattern(query: Optional[str]) -> Optional[str]:
-    cleaned = " ".join(str(query or "").strip().lower().split())
-    if not cleaned:
-        return None
-    return (
-        "%"
-        + cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        + "%"
-    )
 
 
 def list_project_references(project_id: str, *, kind: Optional[str] = None, status: str = "active") -> List[Dict[str, Any]]:
@@ -136,7 +126,7 @@ def list_reference_media(
         join = "INNER JOIN media_project_references mpr ON mpr.reference_id = rm.reference_id"
         clauses.append("mpr.project_id = ?")
         params.append(project_id)
-    search_pattern = _like_search_pattern(q)
+    search_pattern = like_search_pattern(q)
     if search_pattern:
         clauses.append(
             "("

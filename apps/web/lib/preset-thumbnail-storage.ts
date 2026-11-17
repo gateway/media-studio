@@ -1,11 +1,8 @@
 import "server-only";
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import sharp from "sharp";
-
-import { resolveThumbnailRelativePath } from "@/lib/thumbnail-storage-path";
+import { readFirstThumbnail, resolveThumbnailRelativePath, storeThumbnailWebp } from "@/lib/thumbnail-storage";
 
 const PRESET_THUMBNAILS_DIR = path.resolve(
   process.env.MEDIA_STUDIO_DATA_ROOT ||
@@ -51,23 +48,12 @@ export async function storePresetThumbnailBuffer({
   presetLabel: string;
   sourceName?: string | null;
 }) {
-  await mkdir(PRESET_THUMBNAILS_DIR, { recursive: true });
-
   const baseName =
     safePresetThumbnailSlug(
       presetLabel || (sourceName ?? "").replace(/\.[^.]+$/, ""),
     ) || "preset-thumbnail";
   const extension = presetThumbnailExtension(sourceName);
-  const fileName = `${baseName}-${Date.now()}.webp`;
-  const outputPath = path.join(PRESET_THUMBNAILS_DIR, fileName);
-
-  const optimizedBuffer = await sharp(sourceBuffer)
-    .rotate()
-    .resize(512, 512, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 80, effort: 4 })
-    .toBuffer();
-
-  await writeFile(outputPath, optimizedBuffer);
+  const { fileName, outputPath } = await storeThumbnailWebp(PRESET_THUMBNAILS_DIR, baseName, sourceBuffer);
 
   return {
     fileName,
@@ -99,14 +85,5 @@ export function resolvePresetThumbnailCandidatePaths(
 export async function readPresetThumbnailBuffer(
   thumbnailPath: string | null | undefined,
 ) {
-  for (const absolutePath of resolvePresetThumbnailCandidatePaths(
-    thumbnailPath,
-  )) {
-    try {
-      return await readFile(absolutePath);
-    } catch {
-      continue;
-    }
-  }
-  return null;
+  return readFirstThumbnail(resolvePresetThumbnailCandidatePaths(thumbnailPath));
 }

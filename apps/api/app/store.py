@@ -27,64 +27,65 @@ from .store_support import (
     list_table as _list_table,
     list_pending_migrations,
     next_queue_position as _next_queue_position,
+    like_search_pattern,
     new_id,
     positive_int,
     upsert_table as _upsert_table,
     utcnow_iso,
 )
 from .store_graph import (
-    append_graph_run_event,
-    archive_graph_template,
-    archive_graph_workflow,
-    cache_graph_node_definitions,
-    count_graph_workflow_versions,
-    create_graph_artifact,
-    create_graph_run,
-    create_graph_workflow_version,
-    create_or_update_graph_template,
-    create_or_update_graph_workflow,
-    get_graph_run,
-    get_graph_run_node,
-    get_graph_template,
-    get_graph_workflow,
-    latest_completed_graph_run_node_output,
-    latest_graph_run_event_id,
-    list_graph_artifacts_for_node_run,
-    list_graph_artifacts_for_run,
-    list_graph_run_events,
-    list_graph_run_nodes,
-    list_graph_run_node_metrics_for_runs,
-    list_graph_run_summaries,
-    list_graph_run_summaries_for_workflow,
-    list_graph_runs,
-    list_graph_runs_for_workflow,
-    list_graph_templates,
-    list_graph_workflows,
-    list_graph_workflow_summaries,
-    mark_interrupted_graph_runs,
-    update_graph_run,
-    update_graph_run_node,
+    append_graph_run_event as append_graph_run_event,
+    archive_graph_template as archive_graph_template,
+    archive_graph_workflow as archive_graph_workflow,
+    cache_graph_node_definitions as cache_graph_node_definitions,
+    count_graph_workflow_versions as count_graph_workflow_versions,
+    create_graph_artifact as create_graph_artifact,
+    create_graph_run as create_graph_run,
+    create_graph_workflow_version as create_graph_workflow_version,
+    create_or_update_graph_template as create_or_update_graph_template,
+    create_or_update_graph_workflow as create_or_update_graph_workflow,
+    get_graph_run as get_graph_run,
+    get_graph_run_node as get_graph_run_node,
+    get_graph_template as get_graph_template,
+    get_graph_workflow as get_graph_workflow,
+    latest_completed_graph_run_node_output as latest_completed_graph_run_node_output,
+    latest_graph_run_event_id as latest_graph_run_event_id,
+    list_graph_artifacts_for_node_run as list_graph_artifacts_for_node_run,
+    list_graph_artifacts_for_run as list_graph_artifacts_for_run,
+    list_graph_run_events as list_graph_run_events,
+    list_graph_run_nodes as list_graph_run_nodes,
+    list_graph_run_node_metrics_for_runs as list_graph_run_node_metrics_for_runs,
+    list_graph_run_summaries as list_graph_run_summaries,
+    list_graph_run_summaries_for_workflow as list_graph_run_summaries_for_workflow,
+    list_graph_runs as list_graph_runs,
+    list_graph_runs_for_workflow as list_graph_runs_for_workflow,
+    list_graph_templates as list_graph_templates,
+    list_graph_workflows as list_graph_workflows,
+    list_graph_workflow_summaries as list_graph_workflow_summaries,
+    mark_interrupted_graph_runs as mark_interrupted_graph_runs,
+    update_graph_run as update_graph_run,
+    update_graph_run_node as update_graph_run_node,
 )
 from .store_llm_usage import (
-    count_external_llm_usage,
-    create_external_llm_usage_event,
-    create_or_update_prompt_recipe_drafting_config,
-    get_external_llm_usage_summary,
-    get_prompt_recipe_drafting_config,
-    list_external_llm_usage,
+    count_external_llm_usage as count_external_llm_usage,
+    create_external_llm_usage_event as create_external_llm_usage_event,
+    create_or_update_prompt_recipe_drafting_config as create_or_update_prompt_recipe_drafting_config,
+    get_external_llm_usage_summary as get_external_llm_usage_summary,
+    get_prompt_recipe_drafting_config as get_prompt_recipe_drafting_config,
+    list_external_llm_usage as list_external_llm_usage,
 )
 from .store_reference_media import (
-    attach_reference_to_project,
-    create_or_reuse_reference_media,
-    create_or_update_reference_media,
-    detach_reference_from_project,
-    get_reference_media,
-    get_reference_media_by_hash,
-    get_reference_media_by_stored_path,
-    hide_reference_media,
-    list_project_references,
-    list_reference_media,
-    mark_reference_media_used,
+    attach_reference_to_project as attach_reference_to_project,
+    create_or_reuse_reference_media as create_or_reuse_reference_media,
+    create_or_update_reference_media as create_or_update_reference_media,
+    detach_reference_from_project as detach_reference_from_project,
+    get_reference_media as get_reference_media,
+    get_reference_media_by_hash as get_reference_media_by_hash,
+    get_reference_media_by_stored_path as get_reference_media_by_stored_path,
+    hide_reference_media as hide_reference_media,
+    list_project_references as list_project_references,
+    list_reference_media as list_reference_media,
+    mark_reference_media_used as mark_reference_media_used,
 )
 
 
@@ -262,17 +263,6 @@ def _visible_in_global_gallery_clause(table_name: str) -> str:
         f"({table_name}.project_id IS NULL OR {table_name}.project_id NOT IN ("
         "SELECT project_id FROM media_projects WHERE hidden_from_global_gallery = 1"
         "))"
-    )
-
-
-def _like_search_pattern(query: Optional[str]) -> Optional[str]:
-    cleaned = " ".join(str(query or "").strip().lower().split())
-    if not cleaned:
-        return None
-    return (
-        "%"
-        + cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        + "%"
     )
 
 
@@ -598,7 +588,7 @@ def list_assets(
         params.append(project_id)
     else:
         clauses.append(_visible_in_global_gallery_clause("media_assets"))
-    search_pattern = _like_search_pattern(q)
+    search_pattern = like_search_pattern(q)
     if search_pattern:
         clauses.append(
             "("
