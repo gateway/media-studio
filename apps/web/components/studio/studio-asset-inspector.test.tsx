@@ -77,6 +77,42 @@ it("offers each utility and creative action once and dispatches only the selecte
   ).toHaveLength(1);
 });
 
+it("previews an SVG passively and keeps its download callable after a preview error", () => {
+  const asset: MediaAsset = {
+    asset_id: "vector",
+    generation_kind: "image",
+    created_at: "2026-11-15",
+    hero_original_path: "outputs/emblem.svg",
+    prompt_summary: "Observatory emblem",
+  };
+  const props = inspector({
+    selectedAsset: asset,
+    selectedAssetDisplayVisual: null,
+  });
+  const preview = screen.getByRole("img", { name: "Observatory emblem" });
+  expect(preview.getAttribute("src")).toBe(
+    "/api/control/files/outputs/emblem.svg",
+  );
+  expect(screen.queryByTestId("studio-open-lightbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open full size" })).toBeNull();
+
+  fireEvent.error(preview);
+  expect(screen.getByText("SVG preview unavailable")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Download SVG" }));
+  expect(props.onDownload).toHaveBeenCalledOnce();
+  expect(props.onOpenLightbox).not.toHaveBeenCalled();
+
+  props.view.rerender(
+    <StudioAssetInspector
+      {...props}
+      selectedAsset={{ ...asset, hero_original_path: "outputs/second.svg" }}
+    />,
+  );
+  expect(
+    screen.getByRole("img", { name: "Observatory emblem" }).getAttribute("src"),
+  ).toBe("/api/control/files/outputs/second.svg");
+});
+
 it("keeps keyboard focus out of CSS-hidden controls", () => {
   inspector();
   const hidden = screen.getByRole("button", { name: "Collapse prompt" });

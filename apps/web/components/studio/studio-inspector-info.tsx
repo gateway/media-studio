@@ -15,8 +15,9 @@ import {
   toneForStatus,
   type StudioReferencePreview,
 } from "@/lib/media-studio-helpers";
+import { studioAssetFormat } from "@/lib/studio-media-urls";
 import type { MediaAsset } from "@/lib/types";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, isRecord } from "@/lib/utils";
 
 type StudioInspectorInfoProps = {
   selectedAsset: MediaAsset;
@@ -214,6 +215,7 @@ export function StudioInspectorInfo({
               )}
             </dd>
           </div>
+          <GifAnimationDetails asset={selectedAsset} />
           {optionEntries.map(([key, value]) => (
             <div key={key} className="studio-media-inspector-option">
               <dt>{optionShortLabel(key)}</dt>
@@ -226,4 +228,62 @@ export function StudioInspectorInfo({
       </section>
     </section>
   );
+}
+
+function GifAnimationDetails({ asset }: { asset: MediaAsset }) {
+  if (studioAssetFormat(asset) !== "GIF") return null;
+  const { outputs, options } = asset.payload ?? {};
+  const original: unknown = Array.isArray(outputs) ? outputs[0] : null;
+  if (!isRecord(original)) return null;
+
+  const requested = isRecord(options) ? options : {};
+  return (
+    <>
+      <GifFrameCount metadata={original.metadata} requested={requested.frame_count} />
+      <GifLoopDuration duration={original.duration_seconds} options={requested} />
+    </>
+  );
+}
+
+function GifFrameCount({ metadata, requested }: { metadata: unknown; requested: unknown }) {
+  const count = isRecord(metadata) ? metadata.frame_count : null;
+  if (!isPositiveInteger(count)) return null;
+  return (
+    <div>
+      <dt>Actual frame count</dt>
+      <dd>{withRequested(count, isPositiveInteger(requested) ? requested : null)}</dd>
+    </div>
+  );
+}
+
+function GifLoopDuration({
+  duration,
+  options,
+}: {
+  duration: unknown;
+  options: Record<string, unknown>;
+}) {
+  if (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0) return null;
+  const count = options.frame_count;
+  const delay = options.frame_duration_ms;
+  const requested = isPositiveInteger(count) && isPositiveInteger(delay)
+    ? (count * delay) / 1000
+    : null;
+  return (
+    <div>
+      <dt>Actual loop duration</dt>
+      <dd>{withRequested(duration, requested, " s")}</dd>
+    </div>
+  );
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+function withRequested(actual: number, requested: number | null, unit = "") {
+  const label = `${actual}${unit}`;
+  return requested !== null && requested !== actual
+    ? `${label} (${requested}${unit} requested)`
+    : label;
 }

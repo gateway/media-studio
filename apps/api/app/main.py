@@ -982,7 +982,9 @@ def poll_job(job_id: str):
     job = store.get_job(job_id)
     if not job:
         raise _not_found("job")
-    runner.poll_job_once(job)
+    # Let the scheduler own jobs until provider submission records a task ID.
+    if job.get("provider_task_id"):
+        runner.poll_job_once(job)
     return JobRecord(**store.get_job(job_id))
 
 

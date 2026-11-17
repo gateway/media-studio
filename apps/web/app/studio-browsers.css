@@ -234,6 +234,11 @@ html:has(.studio-browser-backdrop) {
   cursor: pointer;
 }
 
+.media-browser-item-audio .media-browser-item-preview {
+  min-height: 64px;
+  aspect-ratio: auto;
+}
+
 .media-browser-item-preview img {
   width: 100%;
   height: 100%;

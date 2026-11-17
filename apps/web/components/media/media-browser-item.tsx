@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageIcon } from "lucide-react";
+import { AudioLines, ImageIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { MediaBrowserCard } from "@/components/ui/surface-primitives";
@@ -29,7 +29,7 @@ export function MediaBrowserItem({
   description?: string;
   metadata: ReactNode;
   testId: string;
-  layout?: "card" | "tile" | "editorial";
+  layout?: "card" | "tile" | "editorial" | "audio";
   previewTitle?: string;
 }) {
   const detailsId = useId();
@@ -37,11 +37,7 @@ export function MediaBrowserItem({
   return (
     <MediaBrowserCard
       appearance="admin"
-      className={cn(
-        "media-browser-item",
-        tiled && "media-browser-item-tile",
-        layout === "editorial" && "media-browser-item-editorial",
-      )}
+      className={`media-browser-item media-browser-item-${layout}`}
       data-testid={testId}
     >
       <button
@@ -69,8 +65,14 @@ export function MediaBrowserItem({
           />
         ) : (
           <span className="media-browser-item-placeholder">
-            <ImageIcon aria-hidden="true" />
-            <span>No preview</span>
+            {layout === "audio" ? (
+              <AudioLines aria-hidden="true" />
+            ) : (
+              <>
+                <ImageIcon aria-hidden="true" />
+                <span>No preview</span>
+              </>
+            )}
           </span>
         )}
       </button>

@@ -720,29 +720,36 @@ def test_submit_requires_admin_access_mode(app_modules) -> None:
     assert "Admin access" in response.text
 
 
-def test_poll_job_route_uses_public_runner_method(client, app_modules, monkeypatch) -> None:
-    submit_response = client.post(
-        "/media/jobs",
-        json={
-            "model_key": "nano-banana-2",
-            "task_mode": "text_to_image",
-            "prompt": "Poll me.",
-            "output_count": 1,
-        },
-    )
-    assert submit_response.status_code == 200, submit_response.text
-    job_id = submit_response.json()["jobs"][0]["job_id"]
+@pytest.mark.parametrize(("status", "task_id"), [("queued", None), ("submitted", None), ("running", "test-task")])
+def test_poll_job_route_only_polls_provider_tasks(monkeypatch, status, task_id) -> None:
+    from unittest.mock import Mock
 
-    captured = {"job_id": None}
+    from fastapi.testclient import TestClient
 
-    def fake_poll_job_once(job):
-      captured["job_id"] = job["job_id"]
+    from app import main
 
-    monkeypatch.setattr(app_modules["main"].runner, "poll_job_once", fake_poll_job_once)
+    job = {
+        "job_id": "test-job", "batch_id": "test-batch", "batch_index": 0,
+        "model_key": "nano-banana-2", "status": status, "provider_task_id": task_id,
+    }
+    expected_status = "completed" if task_id else status
+    read_job = Mock(side_effect=[job, {**job, "status": expected_status}])
+    poll = Mock()
+    monkeypatch.setattr(main.store, "get_job", read_job)
+    monkeypatch.setattr(main.runner, "poll_job_once", poll)
+    monkeypatch.setattr(main.settings, "control_api_token", "test-control-token")
+    client = TestClient(main.app, headers={
+        "x-media-studio-control-token": "test-control-token",
+        "x-media-studio-access-mode": "admin",
+    })
 
-    response = client.post(f"/media/jobs/{job_id}/poll")
+    response = client.post("/media/jobs/test-job/poll")
     assert response.status_code == 200, response.text
-    assert captured["job_id"] == job_id
+    assert response.json()["status"] == expected_status
+    if task_id:
+        poll.assert_called_once_with(job)
+    else:
+        poll.assert_not_called()
 
 
 def test_enhancement_config_responses_redact_provider_credentials(client) -> None:

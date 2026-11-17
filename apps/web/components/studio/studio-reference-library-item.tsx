@@ -22,6 +22,15 @@ function referenceDimensions(item: MediaReference) {
   return `${item.width}x${item.height}`;
 }
 
+function referencePreviewUrl(item: MediaReference) {
+  if (item.kind === "audio") return null;
+  return (
+    item.thumb_url ??
+    item.poster_url ??
+    (item.kind === "image" ? item.stored_url : null)
+  );
+}
+
 function defaultActionLabel(kind: StudioReferenceLibraryItemProps["kind"]) {
   if (kind === "all") return "Use reference";
   if (kind === "video") return "Use video";
@@ -38,31 +47,29 @@ export function StudioReferenceLibraryItem({
   onSelect,
   onDelete,
 }: StudioReferenceLibraryItemProps) {
-  const previewUrl =
-    item.thumb_url ??
-    item.poster_url ??
-    (item.kind === "image" ? item.stored_url : null);
+  const audio = item.kind === "audio";
   const label = item.original_filename ?? item.reference_id;
   const selectLabel = actionLabel ?? defaultActionLabel(kind);
   const lastUsedLabel = item.last_used_at
     ? formatDateTime(item.last_used_at)
     : "never";
   const sizeLabel = `${Math.max(1, Math.round(item.file_size_bytes / 1024))} KB`;
+  const details = audio
+    ? sizeLabel
+    : `${referenceDimensions(item)} · ${sizeLabel}`;
 
   return (
     <MediaBrowserItem
       testId={`studio-reference-library-item-${item.reference_id}`}
       label={label}
-      layout="tile"
-      previewUrl={previewUrl}
+      layout={audio ? "audio" : "tile"}
+      previewUrl={referencePreviewUrl(item)}
       previewLabel={`Preview ${label}`}
-      previewTitle={`${label} · ${referenceDimensions(item)} · ${sizeLabel} · Last used ${lastUsedLabel}`}
+      previewTitle={`${label} · ${details} · Last used ${lastUsedLabel}`}
       onPreview={() => onPreview(item)}
       metadata={
         <>
-          <div>
-            {referenceDimensions(item)} · {sizeLabel}
-          </div>
+          <div>{details}</div>
           <div>Last used {lastUsedLabel}</div>
         </>
       }
