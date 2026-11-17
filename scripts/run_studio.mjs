@@ -18,7 +18,7 @@ import {
   isPortAvailable,
   loadMediaEnv,
   mediaRoot,
-  npmCommand,
+  npmInvocation,
   runtimeAccessHost,
   runtimePaths,
   withResolvedRuntimeEnv,
@@ -26,8 +26,8 @@ import {
 
 import {
   commandLooksLikeMediaStudio as matchesMediaStudioCommand,
-  parseWindowsProcessQueryResult,
-  windowsListeningProcessQuery,
+  runWindowsProcessQuery,
+  windowsListeningProcesses,
   windowsMediaStudioProcessQuery,
 } from "./studio_process_identification.mjs";
 import { startupModeEnv, startupModeIssue } from "./studio_startup_mode.mjs";
@@ -129,22 +129,6 @@ function commandLooksLikeMediaStudio(command, root = mediaRoot) {
   return matchesMediaStudioCommand(command, root);
 }
 
-function runWindowsProcessQuery(script) {
-  if (process.platform !== "win32") {
-    return [];
-  }
-  const result = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  return parseWindowsProcessQueryResult(result);
-}
-
-function windowsListeningProcesses(port) {
-  const query = windowsListeningProcessQuery(port);
-  return query === null ? [] : runWindowsProcessQuery(query);
-}
-
 function windowsMediaStudioProcesses(root = mediaRoot) {
   return runWindowsProcessQuery(windowsMediaStudioProcessQuery(root));
 }
@@ -236,23 +220,7 @@ function pipeWithPrefix(stream, prefix, logStream) {
   });
 }
 
-function commandDisplay(command, args) {
-  const displayCommand = process.platform === "win32" && command.toLowerCase().endsWith("npm.cmd") ? "npm" : command;
-  return [displayCommand, ...args].join(" ");
-}
-
-function windowsCommandShim(command, args) {
-  if (process.platform !== "win32" || !command.toLowerCase().endsWith("npm.cmd")) {
-    return { command, args };
-  }
-  return {
-    command: process.env.ComSpec || "cmd.exe",
-    args: ["/d", "/s", "/c", "npm", ...args],
-  };
-}
-
-function startProcess(label, command, args, env, { logFile, pidFile, listenPort } = {}) {
-  const invocation = windowsCommandShim(command, args);
+function startProcess(label, invocation, env, { logFile, pidFile, listenPort } = {}) {
   const child = spawn(invocation.command, invocation.args, {
     cwd: mediaRoot,
     env,
@@ -360,8 +328,7 @@ async function checkStartedMode(mode, healthUrl, runtime) {
   reportStartupMode(mode);
 }
 
-function spawnChecked(command, args, env, label) {
-  const invocation = windowsCommandShim(command, args);
+function spawnChecked(invocation, env, label) {
   const result = spawnSync(invocation.command, invocation.args, {
     cwd: mediaRoot,
     env,
@@ -371,7 +338,7 @@ function spawnChecked(command, args, env, label) {
     throw new Error(`${label} failed to start: ${result.error.message}`);
   }
   if (result.status !== 0) {
-    const commandLine = commandDisplay(command, args);
+    const commandLine = (invocation.displayArgs ?? [invocation.command, ...invocation.args]).join(" ");
     throw new Error(`${label} failed with exit code ${result.status ?? "unknown"}. Re-run this command for full details: ${commandLine}`);
   }
 }
@@ -434,7 +401,7 @@ function ensureWebBuild(runtime) {
     isNewerThanAny(stamp, packageFiles)
   ) {
     console.log("Refreshing Media Studio web dependencies...");
-    spawnChecked(npmCommand(), ["install", "--include=dev", "--no-fund", "--no-audit"], runtime.env, "npm install");
+    spawnChecked(npmInvocation(["install", "--include=dev", "--no-fund", "--no-audit"]), runtime.env, "npm install");
   }
 
   const buildId = path.join(mediaRoot, "apps", "web", ".next", "BUILD_ID");
@@ -454,7 +421,7 @@ function ensureWebBuild(runtime) {
     return;
   }
   console.log("Building Media Studio web app for production...");
-  spawnChecked(npmCommand(), ["run", "build:web"], runtime.env, "web build");
+  spawnChecked(npmInvocation(["run", "build:web"]), runtime.env, "web build");
 }
 
 function pythonModuleAvailable(runtime, moduleName) {
@@ -472,14 +439,16 @@ function ensurePythonDependencies(runtime, { force = false } = {}) {
   }
   console.log("Refreshing shared Python dependencies...");
   spawnChecked(
-    runtime.pythonPath,
-    ["-m", "pip", "install", "-e", runtime.kieRoot, "-e", path.join(mediaRoot, "apps", "api")],
+    {
+      command: runtime.pythonPath,
+      args: ["-m", "pip", "install", "-e", runtime.kieRoot, "-e", path.join(mediaRoot, "apps", "api")],
+    },
     runtime.env,
     "shared Python dependency install",
   );
 }
 
-function runPythonJson(scriptName, args, runtime) {
+function runPythonScript(scriptName, args, runtime) {
   const result = spawnSync(runtime.pythonPath, [path.join(mediaRoot, "scripts", scriptName), ...args], {
     cwd: mediaRoot,
     env: runtime.env,
@@ -488,19 +457,7 @@ function runPythonJson(scriptName, args, runtime) {
   if (result.status !== 0) {
     throw new Error(result.stderr || `${scriptName} failed.`);
   }
-  return JSON.parse(result.stdout);
-}
-
-function runPythonText(scriptName, args, runtime) {
-  const result = spawnSync(runtime.pythonPath, [path.join(mediaRoot, "scripts", scriptName), ...args], {
-    cwd: mediaRoot,
-    env: runtime.env,
-    encoding: "utf8",
-  });
-  if (result.status !== 0) {
-    throw new Error(result.stderr || `${scriptName} failed.`);
-  }
-  return result.stdout.trim();
+  return result.stdout;
 }
 
 function migrationPreflight(runtime) {
@@ -510,7 +467,7 @@ function migrationPreflight(runtime) {
   }
   let status;
   try {
-    status = runPythonJson("migration_status.py", ["--db", dbPath], runtime);
+    status = JSON.parse(runPythonScript("migration_status.py", ["--db", dbPath], runtime));
   } catch (error) {
     throw new Error(`Unable to inspect Media Studio migration status for ${dbPath}: ${error.message}`);
   }
@@ -522,7 +479,7 @@ function migrationPreflight(runtime) {
   console.log("Creating a safety backup before startup...");
   const backupDir = path.join(runtime.env.MEDIA_STUDIO_DATA_ROOT, "backups");
   mkdirSync(backupDir, { recursive: true });
-  const output = runPythonText("backup_db.py", ["--source", dbPath, "--backup-dir", backupDir], runtime);
+  const output = runPythonScript("backup_db.py", ["--source", dbPath, "--backup-dir", backupDir], runtime).trim();
   if (output) {
     console.log(output);
   }
@@ -814,7 +771,7 @@ async function launchStudio(runtime, options, sessionFile, apiHealthUrl) {
     apiArgs.push("--no-reload");
   }
 
-  startProcess("api", process.execPath, apiArgs, runtime.env, {
+  startProcess("api", { command: process.execPath, args: apiArgs }, runtime.env, {
     logFile: paths.apiLog,
     pidFile: paths.apiPidFile,
     listenPort: runtime.apiPort,
@@ -824,7 +781,7 @@ async function launchStudio(runtime, options, sessionFile, apiHealthUrl) {
     ? ["--workspace", "apps/web", "run", "start", "--", "--hostname", runtime.webHost, "--port", runtime.webPort]
     : ["--workspace", "apps/web", "run", "dev", "--", "--hostname", runtime.webHost, "--port", runtime.webPort];
 
-  startProcess("web", npmCommand(), webArgs, runtime.env, {
+  startProcess("web", npmInvocation(webArgs), runtime.env, {
     logFile: paths.webLog,
     pidFile: paths.webPidFile,
     listenPort: runtime.webPort,

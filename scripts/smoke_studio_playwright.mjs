@@ -2,12 +2,13 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
+
+import { allocateLoopbackPort } from "./media_runtime.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -34,34 +35,25 @@ function resolveKieRoot() {
   return siblingKieApi;
 }
 
-async function freePort() {
-  return await new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => resolve(address.port));
-    });
-    server.on("error", reject);
-  });
+function recordProcessOutput(child) {
+  const logs = [];
+  const append = (chunk) => {
+    logs.push(chunk.toString());
+    if (logs.length > 80) logs.shift();
+  };
+  for (const output of [child.stdout, child.stderr]) {
+    output.on("data", append);
+  }
+  return logs;
 }
 
 function startProcess(command, args, options) {
   const child = spawn(command, args, {
     ...options,
-    detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32",
   });
-  const logs = [];
-  const append = (prefix, chunk) => {
-    const text = chunk.toString();
-    logs.push(`${prefix}${text}`);
-    if (logs.length > 80) {
-      logs.splice(0, logs.length - 80);
-    }
-  };
-  child.stdout.on("data", (chunk) => append("", chunk));
-  child.stderr.on("data", (chunk) => append("", chunk));
-  return { child, logs };
+  return { child, logs: recordProcessOutput(child) };
 }
 
 function hasProductionWebBuild() {
@@ -242,8 +234,8 @@ async function run() {
       `KIE Python runtime not found at ${pythonPath}. Run setup or set MEDIA_STUDIO_KIE_API_REPO_PATH.`,
     );
   }
-  const apiPort = await freePort();
-  const webPort = await freePort();
+  const apiPort = await allocateLoopbackPort();
+  const webPort = await allocateLoopbackPort();
   const tempRoot = await fs.mkdtemp(
     path.join(os.tmpdir(), "media-studio-smoke-"),
   );
