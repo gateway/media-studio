@@ -292,6 +292,15 @@
   border-radius: var(--radius-control);
 }
 
+.studio-browser-theme [data-guidance-alpha] {
+  background: conic-gradient(
+    var(--surface-preview-bg) 25%,
+    var(--surface-inset-bg) 0 50%,
+    var(--surface-preview-bg) 0 75%,
+    var(--surface-inset-bg) 0
+  ) 0 0 / 16px 16px;
+}
+
 .studio-media-inspector-reference > :last-child {
   font-size: 11px;
   line-height: 16px;

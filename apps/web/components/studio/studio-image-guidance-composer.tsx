@@ -1,14 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { ComponentProps, DragEvent } from "react";
+import {
+  useCallback,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from "react";
 
 import {
   StudioImageGuidanceReferences,
-  type ReferenceTileActions,
+  StudioImageGuidanceTools,
   type GuidanceReferenceUpload,
 } from "@/components/studio/studio-image-guidance-references";
-import { StudioReferenceSourceMenu } from "@/components/studio/studio-reference-source-menu";
+import { StudioImageTargetDialog } from "@/components/studio/studio-inspector-actions";
 import { Button } from "@/components/ui/button";
 import type { useStudioImageGuidance } from "@/hooks/studio/use-studio-image-guidance";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
@@ -16,14 +21,13 @@ import {
   orderedImageInputKey,
   orderedImageInputVisual,
   type OrderedImageInput,
-  type StudioReferencePreview,
 } from "@/lib/media-studio-helpers";
 import {
   galleryEditorSource,
   referenceEditorSource,
+  type ImageEditorSource,
 } from "@/lib/studio-image-guidance";
-import { orderedImageInputPreview } from "@/lib/studio-reference-previews";
-import type { MediaAsset } from "@/lib/types";
+import type { MediaAsset, MediaValidationResponse } from "@/lib/types";
 
 const StudioImageEditorDialog = dynamic(
   () => import("@/components/studio/studio-image-editor-dialog"),
@@ -36,26 +40,63 @@ export function galleryImageEditorAction(
   editor: ImageGuidanceState,
   asset: MediaAsset,
   orderedInputs: OrderedImageInput[],
-  onOpen: (asset: MediaAsset) => void,
+  onOpen: (asset: MediaAsset, source: ImageEditorSource) => void,
 ) {
-  if (!editor.supportsEditor) return undefined;
+  if (!editor.supportsEditor || editor.source) return undefined;
   const source = galleryEditorSource(asset);
   if (!source) return undefined;
-  if (orderedInputs.length && editor.target?.id !== source.id) {
-    return { disabled: true, onClick: () => {} };
-  }
-  return { disabled: false, onClick: () => onOpen(asset) };
+  return {
+    replacesTarget:
+      orderedInputs.length > 0 && orderedImageInputKey(orderedInputs[0], 0) !== source.id,
+    onOpen: () => onOpen(asset, source),
+  };
 }
 
-export function confirmGuidanceReferenceRenumbering(
-  index: number,
-  count: number,
-  hasInstructions: boolean,
+export function useStudioGuidanceReferenceRemoval(
+  orderedInputs: OrderedImageInput[],
+  onRemove: (slot: OrderedImageInput) => void,
+  returnFocusFallback: RefObject<HTMLElement | null>,
 ) {
-  if (index === count - 1 || !hasInstructions) return true;
-  return window.confirm(
-    `Remove image ${index + 1}? Later reference numbers will change. Update any image numbers in your prompt.`,
+  const [pending, setPending] = useState<{ key: string; index: number } | null>(
+    null,
   );
+  const cancelReferenceRemoval = useCallback(() => setPending(null), []);
+
+  function requestReferenceRemoval(
+    slot: OrderedImageInput,
+    index: number,
+    hasInstructions: boolean,
+  ) {
+    if (index === orderedInputs.length - 1 || !hasInstructions) {
+      onRemove(slot);
+      return;
+    }
+    setPending({ key: orderedImageInputKey(slot, index), index });
+  }
+
+  function confirmReferenceRemoval() {
+    if (!pending) return;
+    cancelReferenceRemoval();
+    const slot = orderedInputs[pending.index];
+    if (slot && orderedImageInputKey(slot, pending.index) === pending.key) {
+      onRemove(slot);
+    }
+  }
+
+  return {
+    requestReferenceRemoval,
+    cancelReferenceRemoval,
+    referenceRemovalDialog: pending && (
+      <StudioImageTargetDialog
+        title={`Remove image ${pending.index + 1}?`}
+        description="Later images will get new numbers. Update any image numbers in your prompt if needed."
+        confirmLabel="Remove image"
+        onCancel={cancelReferenceRemoval}
+        onConfirm={confirmReferenceRemoval}
+        returnFocusFallback={returnFocusFallback}
+      />
+    ),
+  };
 }
 
 function guidanceMessage(editor: ImageGuidanceState) {
@@ -70,19 +111,21 @@ function guidanceMessage(editor: ImageGuidanceState) {
 
 export function StudioGuidanceSubmitNote({
   editor,
+  validation,
 }: {
   editor: ImageGuidanceState;
+  validation: MediaValidationResponse | null;
 }) {
   const message = guidanceMessage(editor);
-  if (!message) return null;
+  if (!message) {
+    return editor.guidance?.mode === "mask"
+      ? <StudioMaskPromptNote validation={validation} />
+      : null;
+  }
   return (
     <div role="status" className="studio-guidance-submit-note">
       {message}
-      {(editor.loadError || editor.clearError) && (
-        <Button appearance="admin" variant="ghost" onClick={editor.refresh}>
-          Reload draft
-        </Button>
-      )}
+      <StudioDraftRecoveryActions editor={editor} />
       {editor.incompatible && (
         <Button appearance="admin" variant="ghost" onClick={editor.clear}>
           Clear guidance
@@ -92,95 +135,59 @@ export function StudioGuidanceSubmitNote({
   );
 }
 
-type ReferenceActions = {
-  preview: (preview: StudioReferencePreview | null) => void;
-  drop: (event: DragEvent<HTMLElement>, index: number) => void;
-  remove: (slot: OrderedImageInput, index: number) => void;
-  replace: (
-    files: FileList | File[] | null,
-    slot: OrderedImageInput,
-    input: HTMLInputElement | null,
-  ) => void;
-  pickReplacement: (
-    trigger: HTMLButtonElement,
-    slot: OrderedImageInput,
-  ) => void;
-};
-
-function slotActions(
-  slot: OrderedImageInput,
-  index: number,
-  actions: ReferenceActions,
-): ReferenceTileActions {
-  return {
-    onRemove: () => actions.remove(slot, index),
-    onPreview: () =>
-      actions.preview(
-        orderedImageInputPreview(
-          slot,
-          `Image ${index + 1}`,
-          `image-editor-${index + 1}`,
-        ),
-      ),
-    onDrop: (event) => actions.drop(event, index),
-    replacement: (
-      <StudioReferenceSourceMenu
-        action="Replace"
-        label={`Replace image ${index + 1}`}
-        accept="image/*"
-        testId={`studio-edit-reference-replace-${index + 1}`}
-        onPickFiles={(files, input) => actions.replace(files, slot, input)}
-        onOpenLibrary={(trigger) => actions.pickReplacement(trigger, slot)}
-      />
-    ),
-  };
-}
-
-function supportingReferences(
-  orderedInputs: OrderedImageInput[],
-  attachments: AttachmentRecord[],
-  actions?: ReferenceActions,
-) {
-  return orderedInputs.slice(1).map((slot, index) => {
-    const source = referenceEditorSource(slot, attachments);
-    return {
-      id: orderedImageInputKey(slot, index + 1),
-      label: source?.label ?? "Reference image",
-      thumbnail: source?.thumbnail ?? orderedImageInputVisual(slot),
-      ...(actions && slotActions(slot, index + 1, actions)),
-    };
-  });
-}
-
-type ComposerReferencesProps = {
-  editor: ImageGuidanceState;
-  upload: GuidanceReferenceUpload;
-  orderedInputs: OrderedImageInput[];
-  attachments: AttachmentRecord[];
-  actions: ReferenceActions;
-};
-
-export function studioComposerGuidanceReferences({
-  editor,
-  upload,
-  orderedInputs,
-  attachments,
-  actions,
-}: ComposerReferencesProps) {
-  if (!editor.supportsEditor || !editor.target) return null;
-  const source = editor.target;
+function StudioDraftRecoveryActions({ editor }: { editor: ImageGuidanceState }) {
+  if (!editor.loadError && !editor.clearError) return null;
   return (
-    <StudioImageGuidanceReferences
+    <>
+      <Button appearance="admin" variant="ghost" onClick={editor.refresh}>
+        Reload draft
+      </Button>
+      {editor.loadError && editor.source && (
+        <Button appearance="admin" variant="ghost" onClick={editor.cancel}>
+          Cancel edit
+        </Button>
+      )}
+    </>
+  );
+}
+
+function StudioMaskPromptNote({ validation }: { validation: MediaValidationResponse | null }) {
+  const submittedPrompt = validation?.normalized_request?.final_prompt_used;
+  if (typeof submittedPrompt !== "string") {
+    return <p className="studio-guidance-submit-note">Studio adds instructions for the selected area.</p>;
+  }
+  return (
+    <details className="studio-guidance-submit-note">
+      <summary className="cursor-pointer">Review submitted prompt</summary>
+      <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words">{submittedPrompt}</p>
+    </details>
+  );
+}
+
+export function StudioGuidanceTileControls({
+  editor,
+  onOpenEditor,
+}: {
+  editor: ImageGuidanceState;
+  onOpenEditor: (source: ImageEditorSource) => void;
+}) {
+  const source = editor.firstImage;
+  if (!editor.supportsEditor || !source) return null;
+  return (
+    <StudioImageGuidanceTools
       source={source}
-      supporting={supportingReferences(orderedInputs, attachments, actions)}
       guidance={editor.guidance}
-      upload={upload}
       onClear={editor.clear}
-      onEdit={() => editor.open(source)}
-      targetActions={slotActions(orderedInputs[0], 0, actions)}
+      onEdit={() => onOpenEditor(source)}
     />
   );
 }
+
+type ComposerReferenceImages = {
+  editor: ImageGuidanceState;
+  orderedInputs: OrderedImageInput[];
+  attachments: AttachmentRecord[];
+};
 
 export function StudioComposerImageEditor({
   editor,
@@ -199,7 +206,9 @@ export function StudioComposerImageEditor({
   | "stagingFiles"
   | "onCancel"
 > &
-  Omit<ComposerReferencesProps, "actions">) {
+  ComposerReferenceImages & {
+    upload: GuidanceReferenceUpload;
+  }) {
   const source = editor.source;
   if (!source || editor.loading || editor.loadError) return null;
   return (
@@ -215,7 +224,14 @@ export function StudioComposerImageEditor({
       references={
         <StudioImageGuidanceReferences
           source={source}
-          supporting={supportingReferences(orderedInputs, attachments)}
+          supporting={orderedInputs.slice(1).map((slot, index) => {
+            const reference = referenceEditorSource(slot, attachments);
+            return {
+              id: orderedImageInputKey(slot, index + 1),
+              label: reference?.label ?? "Reference image",
+              thumbnail: reference?.thumbnail ?? orderedImageInputVisual(slot),
+            };
+          })}
           upload={upload}
         />
       }
@@ -226,27 +242,52 @@ export function StudioComposerImageEditor({
   );
 }
 
-export function confirmGalleryImageTargetChange(
+type GalleryImageTargetChange = {
+  title: string;
+  description: string;
+};
+
+const savedImageEditsMessage =
+  "Your current image’s mask or annotations will stay saved. You can return to them later.";
+const imageNumbersMessage =
+  "Your image numbers will change. Update any image numbers in your prompt if needed.";
+
+export type RequestGalleryImageTargetChange = (
+  warning: GalleryImageTargetChange,
+  onConfirm: () => void,
+) => void;
+
+export function galleryImageTargetChange(
   editor: ImageGuidanceState,
   asset: MediaAsset,
   orderedInputs: OrderedImageInput[],
   hasPrompt: boolean,
-) {
-  if (![editor.supportsEditor, editor.guidance].some(Boolean)) return true;
-  if (!orderedInputs.length) return true;
-  if (editor.target?.id === `asset:${asset.asset_id}`) return true;
+): GalleryImageTargetChange | null {
+  if (![editor.supportsEditor, editor.guidance].some(Boolean)) return null;
+  if (!orderedInputs.length) return null;
+  if (editor.firstImage?.id === `asset:${asset.asset_id}`) return null;
   const renumber = orderedInputs[0].source !== "asset";
   if (editor.guidance) {
-    return window.confirm(guidedTargetChangeMessage(renumber));
+    return renumber
+      ? {
+          title: "Use this image as image 1?",
+          description: `${imageNumbersMessage} ${savedImageEditsMessage}`,
+        }
+      : {
+          title: "Use this image instead?",
+          description: savedImageEditsMessage,
+        };
   }
-  if (!renumber || !hasPrompt) return true;
-  return window.confirm(
-    "Use this image as image 1? Existing reference numbers will change. Update any image numbers in your prompt.",
-  );
+  if (![renumber, hasPrompt].every(Boolean)) return null;
+  return {
+    title: "Use this image as image 1?",
+    description: imageNumbersMessage,
+  };
 }
 
-function guidedTargetChangeMessage(renumber: boolean) {
-  if (renumber)
-    return "Use this image as image 1? This detaches the applied guidance and renumbers existing references. Update any image numbers in your prompt.";
-  return "Change the target image and detach its applied guidance?";
-}
+export const confirmDroppedGalleryImageTargetChange: RequestGalleryImageTargetChange =
+  ({ title, description }, onConfirm) => {
+    if (window.confirm(`${title} ${description}`)) {
+      onConfirm();
+    }
+  };

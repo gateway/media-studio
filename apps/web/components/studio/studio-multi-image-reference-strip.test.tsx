@@ -380,6 +380,7 @@ it("keeps the ordered reference actions available when the mobile composer and r
   );
   expect(callbacks.onClearOrderedImageInput).toHaveBeenCalledExactlyOnceWith(
     second,
+    1,
   );
   fireEvent.click(replaceTrigger);
   fireEvent.click(expanded.getByText("Choose from library"));

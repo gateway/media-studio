@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { AttachmentRecord, ComposerStatusMessage } from "@/lib/media-studio-contract";
 import {
@@ -33,20 +33,29 @@ type StudioComposerGuardEffectsOptions = {
   maxAudioInputs: number;
   attachments: AttachmentRecord[];
   presetSlotStates: Record<string, PresetSlotState>;
-  setModelKey: (value: string) => void;
-  setSelectedPresetId: (value: string) => void;
-  setSelectedPromptIds: (value: string[]) => void;
-  setValidation: (value: null) => void;
-  setFormMessage: React.Dispatch<React.SetStateAction<ComposerStatusMessage | null>>;
-  setStagedSourceAssetSnapshot: React.Dispatch<React.SetStateAction<MediaAsset | null>>;
-  setSourceAssetId: React.Dispatch<React.SetStateAction<string | number | null>>;
-  setLastStructuredPresetModelKey: (value: string) => void;
-  setOutputCount: React.Dispatch<React.SetStateAction<number>>;
-  setOptionValues: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
-  setPresetInputValues: React.Dispatch<React.SetStateAction<Record<string, string>>>;
-  setPresetSlotStates: React.Dispatch<React.SetStateAction<Record<string, PresetSlotState>>>;
-  setAttachments: React.Dispatch<React.SetStateAction<AttachmentRecord[]>>;
+  setters: {
+    setModelKey: (value: string) => void;
+    setSelectedPresetId: (value: string) => void;
+    setSelectedPromptIds: (value: string[]) => void;
+    setValidation: (value: null) => void;
+    setFormMessage: React.Dispatch<React.SetStateAction<ComposerStatusMessage | null>>;
+    setStagedSourceAssetSnapshot: React.Dispatch<React.SetStateAction<MediaAsset | null>>;
+    setSourceAssetId: React.Dispatch<React.SetStateAction<string | number | null>>;
+    setLastStructuredPresetModelKey: (value: string) => void;
+    setOutputCount: React.Dispatch<React.SetStateAction<number>>;
+    setOptionValues: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
+    setPresetInputValues: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+    setPresetSlotStates: React.Dispatch<React.SetStateAction<Record<string, PresetSlotState>>>;
+    setAttachments: React.Dispatch<React.SetStateAction<AttachmentRecord[]>>;
+  };
 };
+
+function fallbackModelKey(...catalogs: MediaModelSummary[][]) {
+  for (const [first] of catalogs) {
+    if (first?.key != null) return first.key;
+  }
+  return "nano-banana-2";
+}
 
 export function useStudioComposerGuardEffects({
   presetReady,
@@ -73,25 +82,25 @@ export function useStudioComposerGuardEffects({
   maxAudioInputs,
   attachments,
   presetSlotStates,
-  setModelKey,
-  setSelectedPresetId,
-  setSelectedPromptIds,
-  setValidation,
-  setFormMessage,
-  setStagedSourceAssetSnapshot,
-  setSourceAssetId,
-  setLastStructuredPresetModelKey,
-  setOutputCount,
-  setOptionValues,
-  setPresetInputValues,
-  setPresetSlotStates,
-  setAttachments,
+  setters,
 }: StudioComposerGuardEffectsOptions) {
-  useEffect(() => {
-    if (currentModelExposed) {
-      return;
-    }
-    const fallbackKey = enabledModels[0]?.key ?? studioReadyModels[0]?.key ?? models[0]?.key ?? "nano-banana-2";
+  const {
+    setModelKey,
+    setSelectedPresetId,
+    setSelectedPromptIds,
+    setValidation,
+    setFormMessage,
+    setStagedSourceAssetSnapshot,
+    setSourceAssetId,
+    setLastStructuredPresetModelKey,
+    setOutputCount,
+    setOptionValues,
+    setPresetInputValues,
+    setPresetSlotStates,
+    setAttachments,
+  } = setters;
+
+  const applyFallbackModel = useCallback((fallbackKey: string, text: string) => {
     if (fallbackKey === modelKey) {
       return;
     }
@@ -100,17 +109,25 @@ export function useStudioComposerGuardEffects({
     setSelectedPresetId("");
     setSelectedPromptIds([]);
     setValidation(null);
-    setFormMessage({
-      tone: "warning",
-      text: currentModel?.studio_hidden_reason || "Studio hid that model because its current input contract is not supported yet.",
-    });
+    setFormMessage({ tone: "warning", text });
+  }, [modelKey, models, setFormMessage, setModelKey, setOptionValues, setSelectedPresetId, setSelectedPromptIds, setValidation]);
+
+  const exposedFallback = fallbackModelKey(enabledModels, studioReadyModels, models);
+
+  useEffect(() => {
+    if (currentModelExposed) {
+      return;
+    }
+    applyFallbackModel(
+      exposedFallback,
+      currentModel?.studio_hidden_reason || "Studio hid that model because its current input contract is not supported yet.",
+    );
   }, [
+    applyFallbackModel,
+    exposedFallback,
     currentModel?.studio_hidden_reason,
     currentModelExposed,
     enabledModels,
-    modelKey,
-    models,
-    setFormMessage,
     studioReadyModels,
   ]);
 
@@ -118,20 +135,9 @@ export function useStudioComposerGuardEffects({
     if (currentModelEnabled) {
       return;
     }
-    const fallbackKey = enabledModels[0]?.key ?? models[0]?.key ?? "nano-banana-2";
-    if (fallbackKey === modelKey) {
-      return;
-    }
-    setModelKey(fallbackKey);
-    setOptionValues(buildNormalizedStudioOptions(models.find((model) => model.key === fallbackKey) ?? null, {}, null));
-    setSelectedPresetId("");
-    setSelectedPromptIds([]);
-    setValidation(null);
-    setFormMessage({
-      tone: "warning",
-      text: "That model is disabled in Settings, so Studio switched to an enabled model.",
-    });
-  }, [currentModelEnabled, enabledModels, modelKey, models, setFormMessage, studioReadyModels]);
+    const fallbackKey = fallbackModelKey(enabledModels, models);
+    applyFallbackModel(fallbackKey, "That model is disabled in Settings, so Studio switched to an enabled model.");
+  }, [applyFallbackModel, currentModelEnabled, enabledModels, models, studioReadyModels]);
 
   useEffect(() => {
     if (sourceAssetId == null) {
@@ -141,23 +147,23 @@ export function useStudioComposerGuardEffects({
     if (resolvedSourceAsset) {
       setStagedSourceAssetSnapshot(resolvedSourceAsset);
     }
-  }, [resolvedSourceAsset, sourceAssetId]);
+  }, [resolvedSourceAsset, setStagedSourceAssetSnapshot, sourceAssetId]);
 
   useEffect(() => {
     if (!currentModelSupportsStructuredPresets) {
       return;
     }
     setLastStructuredPresetModelKey(modelKey);
-  }, [currentModelSupportsStructuredPresets, modelKey]);
+  }, [currentModelSupportsStructuredPresets, modelKey, setLastStructuredPresetModelKey]);
 
   useEffect(() => {
     setOutputCount((current) => Math.min(Math.max(1, current), modelMaxOutputs));
-  }, [modelMaxOutputs]);
+  }, [modelMaxOutputs, setOutputCount]);
 
   useEffect(() => {
     if (!presetReady) return;
     setOptionValues((current) => buildNormalizedStudioOptions(currentModel, current, currentPresetDefaultOptions));
-  }, [presetReady, currentModel, currentPresetDefaultOptions, currentPresetId, modelKey]);
+  }, [presetReady, currentModel, currentPresetDefaultOptions, currentPresetId, modelKey, setOptionValues]);
 
   useEffect(() => {
     if (!presetReady || !selectedPresetId || currentPresetCompatibleWithModel) {
@@ -174,14 +180,14 @@ export function useStudioComposerGuardEffects({
       return {};
     });
     setValidation(null);
-  }, [presetReady, currentPresetCompatibleWithModel, selectedPresetId]);
+  }, [presetReady, currentPresetCompatibleWithModel, selectedPresetId, setPresetInputValues, setPresetSlotStates, setSelectedPresetId, setValidation]);
 
   useEffect(() => {
     if (seedanceComposer && sourceAssetId != null) {
       setStagedSourceAssetSnapshot(null);
       setSourceAssetId(null);
     }
-  }, [seedanceComposer, setSourceAssetId, sourceAssetId]);
+  }, [seedanceComposer, setSourceAssetId, setStagedSourceAssetSnapshot, sourceAssetId]);
 
   useEffect(() => {
     if (!presetReady) return;
@@ -190,7 +196,7 @@ export function useStudioComposerGuardEffects({
       nextValues[field.key] = field.defaultValue ?? "";
     }
     setPresetInputValues((current) => ({ ...nextValues, ...current }));
-  }, [presetReady, currentPresetId, structuredPresetTextFields]);
+  }, [presetReady, currentPresetId, setPresetInputValues, structuredPresetTextFields]);
 
   const previewUrls = useRef(new Set<string>());
   useEffect(() => {
@@ -251,5 +257,5 @@ export function useStudioComposerGuardEffects({
       }
       return changed ? next : current;
     });
-  }, [currentSourceAsset, maxAudioInputs, maxImageInputs, maxVideoInputs, setSourceAssetId]);
+  }, [currentSourceAsset, maxAudioInputs, maxImageInputs, maxVideoInputs, setAttachments, setSourceAssetId, setStagedSourceAssetSnapshot]);
 }

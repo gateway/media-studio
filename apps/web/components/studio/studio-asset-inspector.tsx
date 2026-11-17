@@ -1,9 +1,13 @@
 "use client";
 
 import { Check, ChevronDown, Copy, FileText, X } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { SelectedAssetPromptPanelContent } from "@/components/studio/selected-asset-prompt-panel-content";
-import { StudioInspectorActions } from "@/components/studio/studio-inspector-actions";
+import type { RequestGalleryImageTargetChange } from "@/components/studio/studio-image-guidance-composer";
+import {
+  StudioImageTargetDialog,
+  StudioInspectorActions,
+} from "@/components/studio/studio-inspector-actions";
 import { StudioInspectorInfo } from "@/components/studio/studio-inspector-info";
 import { StudioInspectorUtilities } from "@/components/studio/studio-inspector-utilities";
 import { StudioInspectorMedia } from "@/components/studio/studio-inspector-media";
@@ -50,14 +54,14 @@ type StudioAssetInspectorProps = {
   onMobileInspectorPromptOpenChange: (open: boolean) => void;
   onDownload: () => void;
   onDismiss: () => void;
-  imageEditorAction?: { disabled: boolean; onClick: () => void };
+  imageEditorAction?: { replacesTarget: boolean; onOpen: () => void };
   onAnimate: () => void;
-  onUseImage: () => void;
+  onUseImage: (requestConfirmation: RequestGalleryImageTargetChange) => void;
   onRevise: () => void;
 };
 
 export function StudioAssetInspector({
-  suspended = false,
+  suspended: overlayOpen = false,
   selectedAsset,
   selectedAssetModelLabel,
   selectedAssetDisplayVisual,
@@ -93,6 +97,13 @@ export function StudioAssetInspector({
   onUseImage,
   onRevise,
 }: StudioAssetInspectorProps) {
+  const { suspended, editImage, stageSelectedImage, confirmationDialog } =
+    useImageConfirmation(
+      imageEditorAction,
+      onUseImage,
+      selectedAsset.asset_id,
+      overlayOpen,
+    );
   const panelRef = useDialogFocus(onClose, suspended);
   const titleId = useId();
   const promptId = useId();
@@ -101,6 +112,7 @@ export function StudioAssetInspector({
   const kind =
     format ?? selectedAsset.generation_kind ?? selectedAsset.task_mode ?? "Media";
   const title = `${kind.charAt(0).toUpperCase()}${kind.slice(1)} details`;
+
   return (
     <div className="admin-theme-root studio-browser-theme studio-media-inspector-backdrop">
       <div
@@ -147,9 +159,9 @@ export function StudioAssetInspector({
               <StudioInspectorActions
                 showImageActions={selectedAsset.generation_kind === "image" && !svg}
                 showReviseAction={showReviseAction && !svg}
-                imageEditorAction={imageEditorAction}
+                imageEditorAction={editImage}
                 onAnimate={onAnimate}
-                onUseImage={onUseImage}
+                onUseImage={stageSelectedImage}
                 onRevise={onRevise}
               />
             </div>
@@ -260,6 +272,84 @@ export function StudioAssetInspector({
           </StudioInspectorInfo>
         </div>
       </div>
+      {confirmationDialog}
     </div>
   );
+}
+
+const replaceImageConfirmation = {
+  title: "Replace image 1?",
+  description:
+    "Any saved editor draft stays with the current image. Supporting images keep their numbers.",
+  confirmLabel: "Replace and edit",
+};
+
+type ImageConfirmation = Omit<
+  React.ComponentProps<typeof StudioImageTargetDialog>,
+  "onCancel"
+>;
+
+type PendingImageConfirmation = {
+  assetId: MediaAsset["asset_id"];
+  useImage?: ImageConfirmation;
+};
+
+function currentImageConfirmation(
+  pending: PendingImageConfirmation | null,
+  assetId: MediaAsset["asset_id"],
+  action: StudioAssetInspectorProps["imageEditorAction"],
+) {
+  if (pending?.assetId !== assetId) return null;
+  if (pending.useImage) return pending.useImage;
+  return action?.replacesTarget
+    ? { ...replaceImageConfirmation, onConfirm: action.onOpen }
+    : null;
+}
+
+function useImageConfirmation(
+  action: StudioAssetInspectorProps["imageEditorAction"],
+  onUseImage: StudioAssetInspectorProps["onUseImage"],
+  assetId: MediaAsset["asset_id"],
+  overlayOpen: boolean,
+) {
+  const [pending, setPending] = useState<PendingImageConfirmation | null>(null);
+  const confirmation = currentImageConfirmation(pending, assetId, action);
+
+  function editImage() {
+    if (!action) return;
+    if (action.replacesTarget) {
+      setPending({ assetId });
+      return;
+    }
+    action.onOpen();
+  }
+
+  function stageSelectedImage() {
+    onUseImage((warning, onConfirm) => {
+      setPending({
+        assetId,
+        useImage: {
+          ...warning,
+          confirmLabel: "Use image",
+          onConfirm,
+        },
+      });
+    });
+  }
+
+  return {
+    suspended: overlayOpen || Boolean(confirmation),
+    editImage: action ? editImage : undefined,
+    stageSelectedImage,
+    confirmationDialog: confirmation && (
+      <StudioImageTargetDialog
+        {...confirmation}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          setPending(null);
+          confirmation.onConfirm();
+        }}
+      />
+    ),
+  };
 }

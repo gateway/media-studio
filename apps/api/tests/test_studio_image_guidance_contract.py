@@ -6,6 +6,8 @@ from unittest import TestCase, main
 from unittest.mock import patch
 
 from app.kie_adapter import _studio_image_guidance
+from app.schemas import ValidateRequest
+from app.service_image_guidance import MASK_EDIT_INSTRUCTIONS, apply_mask_edit_instructions
 
 
 class StudioImageGuidanceContractTest(TestCase):
@@ -40,6 +42,30 @@ class StudioImageGuidanceContractTest(TestCase):
         sdk._gpt_image_2_6.MODEL_KEYS = {self.spec.key}
         self.spec.task_modes = [SimpleNamespace(value="text_to_image")]
         self.assertEqual(self.capabilities(sdk), {})
+
+
+class StudioMaskPromptContractTest(TestCase):
+    def setUp(self):
+        self.request = ValidateRequest(model_key="edit-card")
+        self.prompt = "Turn this into a blue dragon."
+
+    def test_applied_mask_and_retained_retry_share_the_same_final_prompt(self):
+        applied = self.request.model_validate({
+            "model_key": "edit-card",
+            "image_guidance": {"source": "asset:asset_example", "revision": "a" * 32},
+        })
+        self.request._uses_saved_image_inputs = True
+        images = [{"path": "original.png"}, {"role": "mask", "path": "selected.png"}]
+        expected = f"{self.prompt}\n\n{MASK_EDIT_INSTRUCTIONS}"
+        self.assertEqual(apply_mask_edit_instructions(applied, self.prompt, images), expected)
+        self.assertEqual(apply_mask_edit_instructions(self.request, self.prompt, images), expected)
+        self.assertEqual(apply_mask_edit_instructions(self.request, expected, images), expected)
+        self.assertEqual(apply_mask_edit_instructions(self.request, "  ", images), "  ")
+
+    def test_plain_markup_and_manual_mask_have_no_added_instructions(self):
+        self.assertEqual(apply_mask_edit_instructions(self.request, self.prompt, [{"role": "mask"}]), self.prompt)
+        self.request._uses_saved_image_inputs = True
+        self.assertEqual(apply_mask_edit_instructions(self.request, self.prompt, [{"role": "markup"}]), self.prompt)
 
 
 if __name__ == "__main__":

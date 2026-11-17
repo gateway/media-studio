@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { StudioImageLightbox } from "@/components/studio/studio-image-lightbox";
@@ -229,6 +235,22 @@ it("suspends dismissal for nested references and returns focus to their opener",
   expect(props.onClose).toHaveBeenCalledTimes(1);
 });
 
+it("previews and downloads the retained guidance image", () => {
+  const src = "/api/control/files/studio-image-job-inputs/applied.png";
+  render(
+    <StudioImageLightbox
+      src={src}
+      alt="Submitted mask"
+      guidance="mask"
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("img", { name: "Submitted mask" }).getAttribute("data-guidance-alpha")).toBe("mask");
+  const download = screen.getByRole("link", { name: "Download submitted mask" });
+  expect(download.getAttribute("href")).toBe(src);
+  expect(download.getAttribute("download")).toBe("mask.png");
+});
+
 it("names the reference audio controls with the selected filename", () => {
   const name = "voice-note-take-02.mp3";
   const close = vi.fn();
@@ -280,8 +302,11 @@ it("reports clipboard failure and retains prompt-copy failure feedback", async (
     clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
   });
   inspector({ copyPromptStatus: "error" });
-  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
-  await screen.findAllByRole("button", { name: "Copy failed" });
+  const copyLink = screen.getByRole("button", { name: "Copy link" });
+  fireEvent.click(copyLink);
+  await waitFor(() =>
+    expect(copyLink.getAttribute("aria-label")).toBe("Copy failed"),
+  );
   expect(
     screen
       .getAllByRole("status")

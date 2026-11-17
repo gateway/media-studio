@@ -105,7 +105,10 @@ export function StudioInspectorInfo({
                 className="studio-media-inspector-reference"
                 title={reference.label}
               >
-                <span className="surface-preview-frame">
+                <span
+                  className="surface-preview-frame"
+                  data-guidance-alpha={reference.guidance ?? undefined}
+                >
                   {reference.kind === "videos" ? (
                     reference.posterUrl ? (
                       <span className="relative block">

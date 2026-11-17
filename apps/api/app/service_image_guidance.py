@@ -7,6 +7,25 @@ from .settings import settings
 from .store_image_guidance import GUIDANCE_ROLES, JOB_INPUT_DIRECTORY, ImageGuidanceError, ImageGuidanceStore
 
 
+MASK_EDIT_INSTRUCTIONS = (
+    "Apply the requested changes only within the transparent areas of the attached mask. "
+    "Keep any replacement within the selected area. "
+    "Preserve everything outside the mask, including the scene composition, subjects, lighting and camera position."
+)
+
+
+def apply_mask_edit_instructions(
+    request: ValidateRequest, prompt: str | None, images: list[dict[str, Any]],
+) -> str | None:
+    if not (request.image_guidance or request._uses_saved_image_inputs):
+        return prompt
+    if not prompt or not prompt.strip() or prompt.rstrip().endswith(MASK_EDIT_INSTRUCTIONS):
+        return prompt
+    if any(item.get("role") == "mask" for item in images):
+        return f"{prompt.rstrip()}\n\n{MASK_EDIT_INSTRUCTIONS}"
+    return prompt
+
+
 def guidance_input(request: ValidateRequest, images: list[dict[str, Any]]) -> dict[str, str] | None:
     guidance = request.image_guidance
     if not guidance:

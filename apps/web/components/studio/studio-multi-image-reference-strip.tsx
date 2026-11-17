@@ -15,7 +15,7 @@ import {
 
 type StudioMultiImageReferenceStripProps = StudioReferenceManagerProps & {
   imageLimit: number;
-  guidanceReferences?: ReactNode;
+  firstImageControls?: ReactNode;
   onOpenLibrary: (
     returnFocusTo: HTMLElement | null,
     replacement?: OrderedImageInput,
@@ -26,7 +26,7 @@ type StudioMultiImageReferenceStripProps = StudioReferenceManagerProps & {
     label: string,
     previewKey: string,
   ) => StudioReferencePreview | null;
-  onClearOrderedImageInput: (slot: OrderedImageInput | null) => void;
+  onClearOrderedImageInput: (slot: OrderedImageInput, index: number) => void;
   onDropIntoSlot: (event: DragEvent<HTMLElement>, slotIndex: number) => void;
   onAddImageFilesToOrderedSlot: (
     fileList: FileList | null,
@@ -42,7 +42,7 @@ type StudioMultiImageReferenceStripProps = StudioReferenceManagerProps & {
 
 export function StudioMultiImageReferenceStrip({
   imageLimit,
-  guidanceReferences,
+  firstImageControls,
   onOpenLibrary,
   orderedImageInputs,
   buildOrderedImageInputPreview,
@@ -52,7 +52,6 @@ export function StudioMultiImageReferenceStrip({
   onReplaceImageFile,
   ...managerProps
 }: StudioMultiImageReferenceStripProps) {
-  if (guidanceReferences) return guidanceReferences;
   return (
     <StudioReferenceManager
       {...managerProps}
@@ -72,7 +71,8 @@ export function StudioMultiImageReferenceStrip({
                 `multi-image-${index + 1}`,
               ) ?? { key, label, kind: "images", url: "" },
               visualUrl: orderedImageInputVisual(slot),
-              onRemove: () => onClearOrderedImageInput(slot),
+              overlayControls: index === 0 ? firstImageControls : undefined,
+              onRemove: () => onClearOrderedImageInput(slot, index),
               onDrop: (event) => onDropIntoSlot(event, index),
               onReplace: (files, input) =>
                 onReplaceImageFile(files, slot, input),

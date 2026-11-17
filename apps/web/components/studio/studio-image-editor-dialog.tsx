@@ -263,8 +263,15 @@ export default function StudioImageEditorDialog({
               className="admin-textarea"
               value={prompt}
               onChange={(event) => onPromptChange(event.currentTarget.value)}
-              placeholder="Describe the changes to image 1."
+              placeholder={mode === "mask"
+                ? "Name the selected object, its location, and what to keep."
+                : "Describe the changes to image 1."}
             />
+            {mode === "mask" && (
+              <span className="studio-guidance-submit-note">
+                Studio adds instructions for the selected area when generating.
+              </span>
+            )}
           </label>
         </aside>
         <EditorFooter

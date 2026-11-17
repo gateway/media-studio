@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useStudioImageGuidance } from "@/hooks/studio/use-studio-image-guidance";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import type { ImageGuidance } from "@/lib/studio-image-editor-marks";
-import type { MediaModelSummary, MediaReference } from "@/lib/types";
+import type {
+  MediaAsset,
+  MediaModelSummary,
+  MediaReference,
+} from "@/lib/types";
 
 const file = new File(["original"], "scene.png", { type: "image/png" });
 const attachment: AttachmentRecord = {
@@ -56,6 +61,8 @@ function guideProps() {
     model,
     output: "png",
     enabled: true,
+    appliedSource: null as string | null,
+    setAppliedSource: vi.fn(),
     prompt: "Existing instructions",
     setPrompt: vi.fn(),
     retainAttachments: vi.fn(),
@@ -102,13 +109,14 @@ describe("Studio image guidance", () => {
     vi.stubGlobal("fetch", fetch);
     const props = { ...guideProps(), promoteOriginal };
     const editor = renderHook(useStudioImageGuidance, { initialProps: props });
-    const input = editor.result.current.target;
+    const input = editor.result.current.firstImage;
     if (!input) throw new Error("Expected a staged source");
     expect(input.original).toBe(file);
     act(() => editor.result.current.open(input));
     await act(async () => editor.result.current.apply(mask));
     expect(fetch.mock.calls[0]?.[1].body.get("file")).toBe(file);
     expect(promoteOriginal).toHaveBeenCalledWith(file, savedReference);
+    expect(props.setAppliedSource).toHaveBeenCalledWith(input.id);
     expect(fetch.mock.calls[1]?.[0]).toBe(
       "/api/control/image-guidance/reference%3Asaved-scene",
     );
@@ -123,6 +131,7 @@ describe("Studio image guidance", () => {
     };
     const restoredProps = {
       ...props,
+      appliedSource: `attachment:${restored.id}`,
       attachments: [restored],
       orderedInputs: [
         {
@@ -149,7 +158,7 @@ describe("Studio image guidance", () => {
     expect(reopened.result.current.canSubmit(true)).toBe(true);
     reopened.rerender(restoredProps);
     expect(reopened.result.current.guidance).toEqual(savedDraft);
-    const openedTarget = reopened.result.current.target;
+    const openedTarget = reopened.result.current.firstImage;
     if (!openedTarget) throw new Error("Expected the attached original");
     await act(async () => reopened.result.current.open(openedTarget));
     expect(reopened.result.current.initial).toEqual(updatedDraft);
@@ -157,7 +166,7 @@ describe("Studio image guidance", () => {
     await act(async () => reopened.result.current.clear());
     expect(fetch.mock.calls.at(-1)?.[0]).toContain("?revision=saved-guide-2");
     expect(reopened.result.current.guidance).toBeNull();
-    expect(reopened.result.current.target?.original).toBe(
+    expect(reopened.result.current.firstImage?.original).toBe(
       "/api/control/files/reference-media/scene.png",
     );
   });
@@ -167,7 +176,7 @@ describe("Studio image guidance", () => {
     const { result } = renderHook(useStudioImageGuidance, {
       initialProps: props,
     });
-    const source = result.current.target;
+    const source = result.current.firstImage;
     if (!source) throw new Error("Expected a staged source");
     const rollbackSource = vi.fn();
     act(() => result.current.open(source, rollbackSource));
@@ -196,4 +205,59 @@ describe("Studio image guidance", () => {
     });
     expect(result.current.source).toBeNull();
   });
+});
+
+it("keeps newly applied image guidance when clearing a different draft finishes later", async () => {
+  const assets: MediaAsset[] = ["first", "second"].map((id) => ({
+    asset_id: id,
+    created_at: "2026-11-17T00:00:00Z",
+    generation_kind: "image",
+    status: "succeeded",
+    hero_original_url: `/files/${id}.png`,
+  }));
+  const firstDraft = { ...savedDraft, source: "asset:first" };
+  const secondDraft = {
+    ...savedDraft,
+    source: "asset:second",
+    revision: "second-revision",
+  };
+  let finishClear = () => {};
+  const pendingClear = new Promise<Response>((resolve) => {
+    finishClear = () => resolve(Response.json({ draft: null }));
+  });
+  const fetch = vi.fn(async (url: string, config?: RequestInit) => {
+    if (config?.method === "DELETE") return pendingClear;
+    if (config?.method === "POST") return Response.json({ draft: secondDraft });
+    return Response.json({ draft: url.endsWith("first") ? firstDraft : null });
+  });
+  vi.stubGlobal("fetch", fetch);
+
+  const { result, rerender } = renderHook(
+    ({ asset }) => {
+      const [appliedSource, setAppliedSource] = useState<string | null>(
+        firstDraft.source,
+      );
+      return useStudioImageGuidance({
+        ...guideProps(),
+        orderedInputs: [{ source: "asset", asset }],
+        appliedSource,
+        setAppliedSource,
+      });
+    },
+    { initialProps: { asset: assets[0] } },
+  );
+  await act(async () => {});
+  expect(result.current.guidance).toEqual(firstDraft);
+  act(() => result.current.clear());
+
+  rerender({ asset: assets[1] });
+  const secondImage = result.current.firstImage;
+  if (!secondImage) throw new Error("Expected the second gallery image");
+  await act(async () => result.current.open(secondImage));
+  await act(async () =>
+    result.current.apply({ ...mask, sourceId: secondImage.id }),
+  );
+  expect(result.current.guidance).toEqual(secondDraft);
+  await act(async () => finishClear());
+  expect(result.current.guidance).toEqual(secondDraft);
 });

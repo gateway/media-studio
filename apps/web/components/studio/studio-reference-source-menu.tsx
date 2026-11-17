@@ -12,7 +12,7 @@ const sourceChoices = [
 
 export function StudioReferenceSourceMenu({
   action,
-  actionLabel = action,
+  actionLabel,
   label,
   accept,
   multiple = action === "Add",
@@ -34,6 +34,8 @@ export function StudioReferenceSourceMenu({
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const replacing = action === "Replace";
+  const iconOnly = replacing && !actionLabel;
+  const icon = iconOnly ? ChevronDown : replacing ? undefined : Plus;
 
   return (
     <>
@@ -41,7 +43,7 @@ export function StudioReferenceSourceMenu({
         pickerId={`reference-source-${id}`}
         triggerRef={trigger}
         triggerClassName={
-          replacing
+          iconOnly
             ? "studio-reference-replace-trigger"
             : "studio-reference-source-trigger"
         }
@@ -51,9 +53,9 @@ export function StudioReferenceSourceMenu({
         onToggle={() => setOpen((current) => !current)}
         onClose={() => setOpen(false)}
         label={label}
-        triggerLabel={actionLabel}
-        icon={replacing ? ChevronDown : Plus}
-        iconOnly={replacing}
+        triggerLabel={actionLabel ?? action}
+        icon={icon}
+        iconOnly={iconOnly}
         choices={sourceChoices}
         menuTitle={label}
         choiceIcon={({ value }) => (value === "upload" ? Upload : FolderOpen)}

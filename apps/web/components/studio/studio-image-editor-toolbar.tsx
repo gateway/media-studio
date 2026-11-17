@@ -1,6 +1,7 @@
 import {
   ArrowUpRight,
   Brush,
+  Check,
   Circle,
   Eraser,
   Hand,
@@ -96,7 +97,9 @@ function EditorInk({
           aria-pressed={color === value}
           style={{ "--ink": value } as CSSProperties}
           onClick={() => onColor(value)}
-        />
+        >
+          {color === value && <Check aria-hidden="true" className="size-3.5" />}
+        </button>
       ))}
     </div>
   );

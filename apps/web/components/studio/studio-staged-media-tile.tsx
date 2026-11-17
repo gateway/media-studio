@@ -18,6 +18,8 @@ type StudioStagedMediaTileProps = {
   previewBadge?: React.ReactNode;
   onOpenPreview: (preview: StudioReferencePreview) => void;
   onRemove?: () => void;
+  removeIcon?: typeof X;
+  overlayControls?: React.ReactNode;
   replaceControl?: React.ReactNode;
   className?: string;
   tileClassName?: string;
@@ -36,6 +38,8 @@ export function StudioStagedMediaTile({
   previewBadge,
   onOpenPreview,
   onRemove,
+  removeIcon: RemoveIcon = X,
+  overlayControls,
   replaceControl,
   className,
   tileClassName,
@@ -87,9 +91,10 @@ export function StudioStagedMediaTile({
           aria-label={`Remove ${preview.label}`}
           title={`Remove ${preview.label}`}
         >
-          <X className="size-3.5" />
+          <RemoveIcon className="size-3.5" />
         </button>
       ) : null}
+      {overlayControls}
     </div>
   );
 }

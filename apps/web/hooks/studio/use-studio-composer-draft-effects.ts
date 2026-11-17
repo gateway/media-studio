@@ -1,34 +1,32 @@
 import { useEffect, useLayoutEffect } from "react";
 
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
-import { writeStudioComposerDraft, type StudioComposerDraft } from "@/lib/studio-composer-draft";
+import {
+  writeStudioComposerDraft,
+  type StudioComposerDraft,
+} from "@/lib/studio-composer-draft";
 import { buildAttachmentPreviewUrl } from "@/lib/studio-composer-file-utils";
 import type { PresetSlotState } from "@/lib/media-studio-helpers";
-import type { MediaAsset } from "@/lib/types";
 
-type StudioComposerDraftEffectsOptions = {
+type StudioComposerDraftEffectsOptions = Omit<
+  StudioComposerDraft,
+  "lastNanoPresetModelKey" | "imageGuidanceTargetId"
+> & {
   initialDraft: StudioComposerDraft | null;
   persistenceEnabled?: boolean;
-  sourceAssetId: string | number | null;
-  modelKey: string;
-  selectedPresetId: string;
-  selectedPromptIds: string[];
-  prompt: string;
-  presetInputValues: Record<string, string>;
-  presetSlotStates: Record<string, PresetSlotState>;
-  optionValues: Record<string, unknown>;
-  attachments: AttachmentRecord[];
-  stagedSourceAssetSnapshot: MediaAsset | null;
-  outputCount: number;
+  imageGuidanceTargetId: string | null;
   lastStructuredPresetModelKey: string;
   setAttachments: React.Dispatch<React.SetStateAction<AttachmentRecord[]>>;
-  setPresetSlotStates: React.Dispatch<React.SetStateAction<Record<string, PresetSlotState>>>;
+  setPresetSlotStates: React.Dispatch<
+    React.SetStateAction<Record<string, PresetSlotState>>
+  >;
 };
 
 export function useStudioComposerDraftEffects({
   initialDraft,
   persistenceEnabled = true,
   sourceAssetId,
+  imageGuidanceTargetId,
   modelKey,
   selectedPresetId,
   selectedPromptIds,
@@ -103,6 +101,7 @@ export function useStudioComposerDraftEffects({
     }
     writeStudioComposerDraft({
       sourceAssetId,
+      imageGuidanceTargetId,
       modelKey,
       selectedPresetId,
       selectedPromptIds,
@@ -117,6 +116,7 @@ export function useStudioComposerDraftEffects({
     });
   }, [
     attachments,
+    imageGuidanceTargetId,
     lastStructuredPresetModelKey,
     modelKey,
     optionValues,

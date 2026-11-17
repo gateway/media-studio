@@ -47,3 +47,15 @@ data and fixture restrictions before running database-backed tests.
 For local refactoring, use the [focused test harness](scripts/FOCUSED_TESTS.md)
 and inspect imports first. It isolates Vitest cache/output without granting
 permission for local database fixtures or paid provider requests.
+
+## Studio reference thumbnails
+
+The approved reference UI uses the shared `StudioReferenceManager` and
+`StudioStagedMediaTile` at their responsive thumbnail sizes. Keep the
+replacement dropdown in the bottom corner, the visible trash control on the
+image, and the image click for preview. The separate Add tile remains a
+full-size append drop target with drag feedback while the model has capacity.
+Keep the count, responsive overflow, and expanded manager available when
+images are staged. These sizes, placements, and interactions require explicit
+user approval to change. Add features such as masks and annotations as controls
+on the shared tile.

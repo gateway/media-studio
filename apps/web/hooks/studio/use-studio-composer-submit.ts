@@ -443,13 +443,11 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
       if (payload.batch) {
         const batch = payload.batch as MediaBatch;
         options.upsertBatch(batch);
-        if (Array.isArray(batch.jobs) && batch.jobs.length) {
+        const jobs = batch.jobs;
+        if (Array.isArray(jobs) && jobs.length) {
           options.setLocalJobs((current) => {
-            const byId = new Map(current.map((job) => [job.job_id, job]));
-            for (const job of batch.jobs ?? []) {
-              byId.set(job.job_id, job);
-            }
-            return Array.from(byId.values()).sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 24);
+            const byId = new Map([...current, ...jobs].map((job) => [job.job_id, job]));
+            return [...byId.values()].sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 24);
           });
         }
       }

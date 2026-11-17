@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type FocusEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { Check, ChevronDown, ChevronUp, type LucideIcon } from "lucide-react";
@@ -54,6 +55,7 @@ type PillSelectProps = {
   choices: PillSelectChoice[];
   selectedValue?: string;
   menuTitle?: string;
+  menuLeadingContent?: ReactNode;
   selectedChoiceFirst?: boolean;
   onSelect: (value: string) => void;
   className?: string;
@@ -79,6 +81,7 @@ export function PillSelect({
   choices,
   selectedValue,
   menuTitle,
+  menuLeadingContent,
   selectedChoiceFirst,
   onSelect,
   className,
@@ -140,11 +143,19 @@ export function PillSelect({
     }
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !containerRef.current?.closest("[inert]")) {
-        event.preventDefault();
-        containerRef.current?.querySelector("button")?.focus();
-        onClose();
-      }
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const trigger = containerRef.current?.querySelector("button");
+      if (!trigger || trigger.closest("[inert]")) return;
+      // A nested picker handles Escape before its parent menu.
+      if (
+        menuRef.current?.querySelector(
+          '[data-studio-picker] [aria-expanded="true"]',
+        )
+      )
+        return;
+      event.preventDefault();
+      trigger.focus();
+      onClose();
     }
 
     window.addEventListener("pointerdown", closeOnOutsidePointerDown);
@@ -290,6 +301,7 @@ export function PillSelect({
             ) : null}
 
             <div className="grid gap-1">
+              {menuLeadingContent}
               {groupedFallbackChoices.map(({ choice }, index) => {
                 const ChoiceIcon = choiceIcon?.(choice) ?? Icon;
                 const showGroupLabel = shouldShowGroupLabel(

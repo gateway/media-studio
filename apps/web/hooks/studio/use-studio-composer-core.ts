@@ -145,9 +145,10 @@ export function useStudioComposer({
   showActivity,
   refreshCreditBalance,
 }: UseStudioComposerParams) {
-  const initialDraftRef = useRef<StudioComposerDraft | null>(null);
-  const draftRestoreStartedRef = useRef(false);
+  const draftRef = useRef<StudioComposerDraft | null | undefined>(undefined);
   const [draftPersistenceEnabled, setDraftPersistenceEnabled] = useState(false);
+  const [imageGuidanceTargetId, setImageGuidanceTargetId] =
+    useState<string | null>(null);
   const promptInputRef = useRef<HTMLTextAreaElement | null>(null);
   const autoValidateTimerRef = useRef<number | null>(null);
   const validationRequestIdRef = useRef(0);
@@ -170,7 +171,7 @@ export function useStudioComposer({
     [queuePolicyByModelKey, studioReadyModels],
   );
   const composerState = useStudioComposerState({
-    initialDraft: initialDraftRef.current,
+    initialDraft: draftRef.current ?? null,
     enabledModels,
     studioReadyModels,
     models,
@@ -223,15 +224,15 @@ export function useStudioComposer({
   } = composerState.setters;
 
   useEffect(() => {
-    if (draftRestoreStartedRef.current) {
+    if (draftRef.current !== undefined) {
       return;
     }
-    draftRestoreStartedRef.current = true;
     const draft = readStudioComposerDraft();
-    initialDraftRef.current = draft;
+    draftRef.current = draft;
     if (draft) {
       // The draft reader clones these collections and normalizes media nulls.
       setSourceAssetId(draft.sourceAssetId);
+      setImageGuidanceTargetId(draft.imageGuidanceTargetId ?? null);
       setModelKey(draft.modelKey);
       setSelectedPresetId(draft.selectedPresetId ?? "");
       setSelectedPromptIds(draft.selectedPromptIds);
@@ -273,8 +274,6 @@ export function useStudioComposer({
     if (presetDetailError)
       setFormMessage({ tone: "danger", text: presetDetailError });
   }, [presetDetailError, setFormMessage]);
-  const currentPresetSelectionKey =
-    currentPreset?.preset_id ?? currentPreset?.key ?? selectedPresetId;
   const resolvedSourceAsset =
     findMediaAssetById(sourceAssetId, localAssets, favoriteAssets) ?? null;
   const currentSourceAsset = resolveComposerSourceAsset(
@@ -359,9 +358,10 @@ export function useStudioComposer({
     videoAttachments.length + (sourceAssetIsVideo ? 1 : 0);
   const stagedAudioCount = audioAttachments.length;
   useStudioComposerDraftEffects({
-    initialDraft: initialDraftRef.current,
+    initialDraft: draftRef.current ?? null,
     persistenceEnabled: draftPersistenceEnabled && !presetDetailPending,
     sourceAssetId,
+    imageGuidanceTargetId,
     modelKey,
     selectedPresetId,
     selectedPromptIds,
@@ -383,8 +383,7 @@ export function useStudioComposer({
   }
 
   function clearSourceAsset() {
-    setStagedSourceAssetSnapshot(null);
-    setSourceAssetId(null);
+    stageSourceAsset(null);
   }
 
   const structuredPresetTextFields = useMemo(
@@ -416,14 +415,12 @@ export function useStudioComposer({
         structuredPresetImageSlots,
       )
     : 0;
-  const effectiveSeedanceMode = seedanceComposer
-    ? inferInputPattern(currentModel, attachments, currentSourceAsset)
-    : "prompt_only";
   const inputPattern = inferInputPattern(
     currentModel,
     attachments,
     currentSourceAsset,
   );
+  const effectiveSeedanceMode = seedanceComposer ? inputPattern : "prompt_only";
   const { options: requestOptions, entries: compactOptionEntries } = useMemo(
     () => resolveStudioOptions(currentModel, optionValues, currentPresetDefaultOptions, inputPattern),
     [currentModel, currentPresetDefaultOptions, inputPattern, optionValues],
@@ -677,19 +674,21 @@ export function useStudioComposer({
     maxAudioInputs,
     attachments,
     presetSlotStates,
-    setModelKey,
-    setSelectedPresetId,
-    setSelectedPromptIds,
-    setValidation,
-    setFormMessage,
-    setStagedSourceAssetSnapshot,
-    setSourceAssetId,
-    setLastStructuredPresetModelKey,
-    setOutputCount,
-    setOptionValues,
-    setPresetInputValues,
-    setPresetSlotStates,
-    setAttachments,
+    setters: {
+      setModelKey,
+      setSelectedPresetId,
+      setSelectedPromptIds,
+      setValidation,
+      setFormMessage,
+      setStagedSourceAssetSnapshot,
+      setSourceAssetId,
+      setLastStructuredPresetModelKey,
+      setOutputCount,
+      setOptionValues,
+      setPresetInputValues,
+      setPresetSlotStates,
+      setAttachments,
+    },
   });
 
   useEffect(() => {
@@ -809,21 +808,27 @@ export function useStudioComposer({
     model: currentModel,
     output: requestOptions.output_format,
     enabled: composerInputRail === "multi-image",
+    appliedSource: imageGuidanceTargetId,
+    setAppliedSource: setImageGuidanceTargetId,
     prompt,
     setPrompt,
     retainAttachments,
     promoteOriginal,
   });
-  function clearComposer() {
+  function clearStagedMedia() {
     for (const attachment of attachments) {
       if (attachment.previewUrl && attachment.file) {
         URL.revokeObjectURL(attachment.previewUrl);
       }
     }
     setAttachments([]);
+    clearSourceAsset();
+  }
+
+  function clearComposer() {
+    clearStagedMedia();
     clearPresetSlotStateValues();
     setPresetInputValues({});
-    clearSourceAsset();
     setPrompt("");
     setSelectedPresetId("");
     setSelectedPromptIds([]);
@@ -903,13 +908,7 @@ export function useStudioComposer({
     clearPresetSlotStateValues();
 
     if (structuredPreset) {
-      for (const attachment of attachments) {
-        if (attachment.previewUrl && attachment.file) {
-          URL.revokeObjectURL(attachment.previewUrl);
-        }
-      }
-      setAttachments([]);
-      clearSourceAsset();
+      clearStagedMedia();
     } else if (targetPreset.prompt_template?.trim()) {
       setPrompt(targetPreset.prompt_template);
     }

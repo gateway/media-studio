@@ -60,19 +60,19 @@
       "format": "python"
     },
     {
-      "id": "919ae31463d0bd5b09453bf5f81e1fc6fd93334b7748ad06b4d32527337787d5",
+      "id": "031111a327cd582569c8af782c97b3008baae2c5bdd149e916288b939a55d072",
       "endpoints": [
         {
           "file": "apps/api/app/main.py",
-          "start": 957,
-          "end": 970,
-          "context": "5bef763cc1a85d086e9b3bc636098993701489552c5fba41c228405f5c3f2a8b"
+          "start": 314,
+          "end": 327,
+          "context": "28a133c1bc24ed4273173d5aa395b6c86590746b2e115232bf653fd57e5c2797"
         },
         {
           "file": "apps/api/app/main.py",
-          "start": 326,
-          "end": 339,
-          "context": "662b17b51bfc7a831f81219d3b063a9a4887e3b8d5de0d9b7b6bb8b53b3d37ca"
+          "start": 945,
+          "end": 958,
+          "context": "a7d7d1c0a1b1adad3e97596bcc8694f028762b716fd2aa2a9a290aab960a76e5"
         }
       ],
       "tokens": 77,
@@ -300,7 +300,7 @@
       "format": "typescript"
     },
     {
-      "id": "4bb99ce405ad734dc5ca6db64d7f75814260ebdf2cd001cd250d8bc18e04d054",
+      "id": "0d82012e32ed639f76eb5f67dc578b3c64f66629d5036a772e58826438f2b7d9",
       "endpoints": [
         {
           "file": "apps/api/app/store_reference_media.py",
@@ -312,7 +312,7 @@
           "file": "apps/api/app/store.py",
           "start": 265,
           "end": 279,
-          "context": "c671007e7c1dd449da9c645f1bfa15bdb1e0b72cb3f927b619788ac5fe67a112"
+          "context": "fa900bf28eac4f0ca1086756e3505c5624b420dbc147ec0ec7343e94eb62bff8"
         }
       ],
       "tokens": 79,
@@ -940,13 +940,13 @@
       "format": "javascript"
     },
     {
-      "id": "465279657dd44316f7c78d35997fe5940cbbc55adc005b3c882a7c8bab72b059",
+      "id": "298d7a7766bc9ccf4fc67e67ddc28cbef7d7a556c7fd9cefb20a31d43b538984",
       "endpoints": [
         {
           "file": "apps/web/hooks/studio/use-studio-composer-submit.ts",
-          "start": 447,
-          "end": 454,
-          "context": "96dea2cea33cc50ca11127d305aa48413a17810514c683b60628a7159cbd8983"
+          "start": 448,
+          "end": 455,
+          "context": "7d31ec84789d873b0cc19d0165bf64ac47c82a13ac4b097807a59f480d156c17"
         },
         {
           "file": "apps/web/hooks/studio/use-studio-polling.ts",
@@ -1140,19 +1140,19 @@
       "format": "typescript"
     },
     {
-      "id": "49d669eca5d4442ad8f70ede3d55d133cc74572eca09a7fdd1ec8644a1304633",
+      "id": "300a51f463a97df7bf13f02fe2279b96866b49da68a491c2bf5244b380fba9d5",
       "endpoints": [
         {
           "file": "apps/api/app/main.py",
           "start": 712,
           "end": 721,
-          "context": "67266f5d6385111c03888b0ecff260cb689d32a62111a02e42fc792af9587dca"
+          "context": "3397b38ad2a5e654fbdbdd52920e6c37938869163d50614e7784ba8883a3ab48"
         },
         {
           "file": "apps/api/app/main.py",
-          "start": 724,
-          "end": 733,
-          "context": "f8f89b4514c99fb7c57109ecd9d5608ec628353484aab89b018a8198431e8374"
+          "start": 700,
+          "end": 709,
+          "context": "ee287270f3c6fc20ca834a0229eefc73dc45d66f102d7cad39c6423c85bb6e84"
         }
       ],
       "tokens": 58,
@@ -1160,19 +1160,19 @@
       "format": "python"
     },
     {
-      "id": "5e259bd6d0af81cc0d67fb1260955f05f8442c7d530650785aea11f005507020",
+      "id": "31ea764826a0963a96127f72a4c8736e136423a5c44745905a9019032bb95ab6",
       "endpoints": [
         {
           "file": "apps/web/lib/studio-gallery.ts",
-          "start": 176,
-          "end": 183,
-          "context": "4f1b65faee35e680dcc058f3e457d264d10f345b773bc2f4733bdc9853fa4186"
+          "start": 121,
+          "end": 129,
+          "context": "971909987d19e64952f945d44a37925acf4af817be711c1dad02afbc068a30c3"
         },
         {
           "file": "apps/web/lib/studio-gallery.ts",
-          "start": 122,
-          "end": 130,
-          "context": "b74be97450195b44cf065e8d9d9f13ce97e864755c09d4b68dd2c1f212c41d1c"
+          "start": 175,
+          "end": 182,
+          "context": "cd2a5e19a27e9961c58257072849f3bc609fe1763e79abcbd952496f51d9f5d7"
         }
       ],
       "tokens": 73,
@@ -1420,19 +1420,19 @@
       "format": "python"
     },
     {
-      "id": "ec6a897d7b31905345e5aaae8de88ff5107683626775fe63acdefa22ff209019",
+      "id": "3c8f1f4c74ee0e2aa7df0a5ecffa8bb2ff97a735b49fb9eeb8a51074e66eb5f4",
       "endpoints": [
         {
           "file": "apps/api/app/service.py",
-          "start": 954,
-          "end": 963,
-          "context": "d7f5229d36cec96c30221425702865c2a428d6e0e9a3fd56db722e0a8ef6b4dc"
+          "start": 935,
+          "end": 944,
+          "context": "75d12f4c57eb637af484b74f3faef102753f08cdbfe0ac2962f7a08bccbcba7c"
         },
         {
           "file": "apps/api/app/service.py",
-          "start": 967,
-          "end": 976,
-          "context": "f734c2386d6d75178ec9a4e180c5c3733180b647c41c69234dd639a53aa09c2a"
+          "start": 922,
+          "end": 931,
+          "context": "d55b95053459e61080645ff5b5b24cdf41cf4a3eef1ad1417ca76598149091e6"
         }
       ],
       "tokens": 60,
@@ -1440,19 +1440,19 @@
       "format": "python"
     },
     {
-      "id": "e2ce40214682819b239c6d3045e908e0b85b5eeb907e769c221545bf1218a43f",
+      "id": "41a9defcd89e0b6a5272b07d0eba1790eea54230051d70d80fdc7496f5066bef",
       "endpoints": [
         {
           "file": "apps/api/app/service.py",
-          "start": 290,
-          "end": 295,
-          "context": "abe17d0aa4f685823d599bc33b2ccaee628525cd3bd14e7e0f2827a1b4f6118e"
+          "start": 288,
+          "end": 293,
+          "context": "2d5a649def353f878b67e1778958b707a769242c85c785f69cbb984bf80a39e3"
         },
         {
           "file": "apps/api/app/service.py",
-          "start": 279,
-          "end": 284,
-          "context": "f2d03fe3d200ca630c062590c3c0bbdef75e962e3636b0dd9d79d6c3cbcef81a"
+          "start": 277,
+          "end": 282,
+          "context": "7ac82adab1c4cfe351c2ca068713f36923c92a6831337f3ac1a90c5d23448cfd"
         }
       ],
       "tokens": 59,
@@ -1500,19 +1500,19 @@
       "format": "typescript"
     },
     {
-      "id": "cdf8554e1c502b9d42365dd35c3876e7f606f53f47e08d2138fcb2c35192a9a9",
+      "id": "46becee03764d24e2dd48d5bb94c18323a0085dbeaa1781fc7d851c0b59c2969",
       "endpoints": [
         {
           "file": "apps/api/app/main.py",
-          "start": 434,
-          "end": 441,
-          "context": "6ced5a1b42f1219073731b4120fb0b9962bfb0b6f7de8f706a0b4daa3f299c11"
+          "start": 422,
+          "end": 429,
+          "context": "39783b5926cde78aac0aff3c2499d1b1f2b106b1936981a960d0c0606204814b"
         },
         {
           "file": "apps/api/app/main.py",
-          "start": 411,
-          "end": 418,
-          "context": "d49fd3e36628d8c65e11c7260fbaadeb3f871df7f6019f02b48f9c36c66ab8c6"
+          "start": 399,
+          "end": 406,
+          "context": "b0f16dfe8e668a34f70e31b8fecadf00fe1e5a0b92fe67471f3e92f2c09cee76"
         }
       ],
       "tokens": 101,
@@ -2000,19 +2000,19 @@
       "format": "javascript"
     },
     {
-      "id": "ea57c2004e520222017ac1a20acca5c9490cb269c27fc3173c4580af848aba3b",
+      "id": "5f0ada5913b885db3a9008e2c3ce722754722fa73feaeb11142ddf115b7120f7",
       "endpoints": [
         {
           "file": "apps/web/lib/media-studio-helpers-core.ts",
-          "start": 638,
-          "end": 643,
-          "context": "1c4f4d53356d9414d066c554fb967927e6d2d58a1230bb1399a98b33ad6002eb"
+          "start": 460,
+          "end": 465,
+          "context": "15c29a7857a14c28cf1bd602ab89c0ca6213ef6710860d75c1ffdf10c7501fb3"
         },
         {
           "file": "apps/web/lib/media-studio-helpers-core.ts",
-          "start": 463,
-          "end": 468,
-          "context": "d265117b44e369e51d74219e7e128a170a27ab3b6a0c983eea184f5e6384e72c"
+          "start": 635,
+          "end": 640,
+          "context": "9d0985ff46d2659ca022431a83d7ea8f214109978684526cf81fdff285233fdd"
         }
       ],
       "tokens": 64,
@@ -2320,19 +2320,19 @@
       "format": "tsx"
     },
     {
-      "id": "36b0c25fb6edd7ff5ec0a126923b1643da77e1a93d6ba4f3ecba37f721ba1225",
+      "id": "6d2886fb7bc1ae9916fc146e7280c2d24ca0d840cca4b1fc7ac3ee0762032872",
       "endpoints": [
         {
           "file": "apps/web/lib/media-studio-helpers-core.ts",
-          "start": 979,
-          "end": 991,
-          "context": "3fffd75672004f48a81f8b2da2d9ded3104283b92430ee7e303227a85c5e0c2c"
+          "start": 924,
+          "end": 936,
+          "context": "2fb4672f829afceaa8b2620fdefe4b172f6ad5979aa2187f7dfe9b0c43a7ee0b"
         },
         {
           "file": "apps/web/lib/media-studio-helpers-core.ts",
-          "start": 939,
-          "end": 951,
-          "context": "8a7c1c8a44eedcc2534e4ca98b7a1c5b7cb68200e73a7f2bfabaadb9ea5b7aa0"
+          "start": 964,
+          "end": 976,
+          "context": "fc902921536131008a5c05d512ea67ef5fd1211a43a3e17fc0b5dc24a97a0993"
         }
       ],
       "tokens": 116,
@@ -2700,7 +2700,7 @@
       "format": "tsx"
     },
     {
-      "id": "38f793b053d8dec96b591710d91ad40eeae623765f973400ad3279726881ad8d",
+      "id": "7b6a000222e2faebb82a38372a6f5a32bfbc2c7e272947eb5fe8d1ed9edbbe8d",
       "endpoints": [
         {
           "file": "scripts/assistant_conversation_probe.mjs",
@@ -2710,9 +2710,9 @@
         },
         {
           "file": "scripts/smoke_studio_playwright.mjs",
-          "start": 34,
-          "end": 55,
-          "context": "543712e23e62125cc1ea0c320c0db034157e8f3ea33299c30f6afd85f77d3a8e"
+          "start": 28,
+          "end": 49,
+          "context": "c88cc1bdb46c42bfbc0d412724bf0b54c029890c2a4c104753955475ba832164"
         }
       ],
       "tokens": 135,
@@ -3000,19 +3000,19 @@
       "format": "python"
     },
     {
-      "id": "e6eb46690c5438f3f96d159492bb303a120c8abbb068eca7f7f26480d2e5cda3",
+      "id": "8e94ff831ce22378e6dda15eefa2ce9e19ed5f02489b004e759885e2367ab4de",
       "endpoints": [
         {
           "file": "apps/api/app/main.py",
-          "start": 936,
-          "end": 944,
-          "context": "dde01381bb0d4677f7f1b1b67eadffac79a31b02d8e200d57de48e2c5c25da3d"
+          "start": 819,
+          "end": 827,
+          "context": "280b180e78a4a4d4cafcc176833695bb3c7bad05647b40d6fa8279c4078bc99d"
         },
         {
           "file": "apps/api/app/main.py",
-          "start": 831,
-          "end": 839,
-          "context": "e759eb84c6db29e2e6153e2bf140914880be304fda25552e6b683a45ca8cd017"
+          "start": 924,
+          "end": 932,
+          "context": "2f1e78cfede846cb67ab43b88a2e287958633503d1a17aaf42d8d2958b26dbb7"
         }
       ],
       "tokens": 51,
@@ -3020,19 +3020,19 @@
       "format": "python"
     },
     {
-      "id": "00a6651d46f680eb051cebda183568df86bb05575cb80abf190288308cf2ec76",
+      "id": "8f4c78821e22c5c65b5876bdd1422b6fb8407883bb9a5397a1c0aa0b429c9d2f",
       "endpoints": [
         {
           "file": "apps/api/app/main.py",
-          "start": 825,
-          "end": 839,
-          "context": "5a1952d0a0ff97f5b7debdc55cf9f1f80c5e54cd3d8c7d183e1baedb00e4c40b"
+          "start": 838,
+          "end": 852,
+          "context": "69422fcb106dd503c46c4299b6ac1c8f557c299718c3b809a5e9bc2622ee4941"
         },
         {
           "file": "apps/api/app/main.py",
-          "start": 850,
-          "end": 864,
-          "context": "90afc29fe16687763c12acae4264e517c33799a38918b88c9a37d8d469e9422e"
+          "start": 813,
+          "end": 827,
+          "context": "7c7e79902ce50e99a376df049c585ab5a2fd03ab93fa372c72efe04d95530c5a"
         }
       ],
       "tokens": 109,
@@ -3100,19 +3100,19 @@
       "format": "tsx"
     },
     {
-      "id": "c5fca7944d041cb87de8214a31481168dbecf10cce060d0c0f74f6f6fc7da0e9",
+      "id": "91a08677038a8c8eddb652548ec68de62ccd30d08bcdd4cf31fa03a747ce8a05",
       "endpoints": [
         {
           "file": "apps/web/lib/types.ts",
           "start": 892,
           "end": 911,
-          "context": "163fed950f8d9f0189ca4cf42562dfaf5560309d27a77e28e22f7ee6753ce230"
+          "context": "701b9a98089580507e8a9ebaa506338684ef4407a6dac0c3c1fcf5c799cf0b26"
         },
         {
           "file": "apps/web/lib/types.ts",
           "start": 926,
           "end": 945,
-          "context": "a13fd87626ffd62a24d5c1af02069086377d3348ec2eaeeaa05586203dd0fc2d"
+          "context": "ac7b711855f63969685862440b92568b7c0dd36600cb87512381b07d6ab731c7"
         }
       ],
       "tokens": 143,
@@ -3200,19 +3200,19 @@
       "format": "typescript"
     },
     {
-      "id": "2592049e7c386b0a371465640abc5b9871cabf8a22e0115a613c3b5b1732e5f1",
+      "id": "98135b2bf90761f25b6bfa27b6feb4295732da6e55b2f2eed6f509bcae8d1d43",
       "endpoints": [
         {
           "file": "scripts/run_studio.mjs",
-          "start": 482,
-          "end": 491,
-          "context": "6ff16a65323ddbcbccef4a54e54f73a5ea69796bfb048d43de5288ae3b20bd0a"
+          "start": 461,
+          "end": 470,
+          "context": "6c4dc85957c2b73b8d7719f471840ac8b600627268434307f7fd7cfe235b7a39"
         },
         {
           "file": "scripts/run_studio.mjs",
-          "start": 494,
-          "end": 503,
-          "context": "a960da2f21099ded47f9af6c3335da6c22ae92ce0c9c9c10fe8d3101c4859b4c"
+          "start": 449,
+          "end": 458,
+          "context": "8dc25b9d3cb491ce080e48b8e62528a90bca5bfb6969ce0c04e28137b7b6e7c8"
         }
       ],
       "tokens": 75,
@@ -3720,19 +3720,19 @@
       "format": "typescript"
     },
     {
-      "id": "db4e74b8f9560ac186282260ecb8404f897fabb5d6a295b3b5ea5ac122687ac6",
+      "id": "afe3fbb3591beafbbf14cb4afdb2dbbf716291e42ddc1413312c9db4d691d5e9",
       "endpoints": [
         {
           "file": "apps/web/lib/studio-gallery.ts",
-          "start": 123,
-          "end": 130,
-          "context": "59e769354ad2510bfd4e444454c9eb8d92eda613ce6d4df385bcd7c60ee6e127"
+          "start": 122,
+          "end": 129,
+          "context": "4110c4d81d292c262f1e4095ad60f6bec904543d19cd24081f8953ee30bf39fb"
         },
         {
           "file": "apps/web/lib/studio-gallery.ts",
-          "start": 110,
-          "end": 117,
-          "context": "5dbde1aff3558c3c9f5851dc7e8b2c3c0a8a7f6086fd125e22accde70a9905f5"
+          "start": 109,
+          "end": 116,
+          "context": "fc1abee8170fb3a077bf2c306e649cab2caa08f5566f285def301157a007c534"
         }
       ],
       "tokens": 61,
@@ -3740,19 +3740,19 @@
       "format": "typescript"
     },
     {
-      "id": "e5d6892aa9a01cfc4c3e996fb3b7fb70bbd916bfdbb39e05adf6eda31b5c221b",
+      "id": "b1108dc0fabeb5bd7d483e958129e81d71add4449235af92c5545ba29adb011d",
       "endpoints": [
         {
           "file": "apps/web/lib/types.ts",
-          "start": 1616,
-          "end": 1622,
-          "context": "a19e3d701d912a08a57215ab0e60bed87e106aa6479b6080bf0399f28c4fb426"
+          "start": 1605,
+          "end": 1611,
+          "context": "960ed32e165ac4889a3f7d1a0ae8de746eb51055061c099ae783a846d22540bb"
         },
         {
           "file": "apps/web/lib/types.ts",
-          "start": 1593,
-          "end": 1599,
-          "context": "ef0baa7fdecb93e85216a07d9e1ae79dab51e60675769a6d3ce68d29f6b5195a"
+          "start": 1582,
+          "end": 1588,
+          "context": "df3780196b89d45af0adb3b9a29c11476270c5e302761e6363c27b991622b804"
         }
       ],
       "tokens": 61,
@@ -3760,19 +3760,19 @@
       "format": "typescript"
     },
     {
-      "id": "bae62ddf663a66c1a559ff9a530a75d1a978ea3e720a19a0af812fc7013aef84",
+      "id": "b2c4ea32177a1ae7784635fb44305e1c60ef98afd42c828bdd7934548b723544",
       "endpoints": [
         {
           "file": "apps/web/lib/media-studio-helpers-core.ts",
-          "start": 1134,
-          "end": 1147,
-          "context": "9edcf961c4d09fa8e8ff688e1fde8f6b977f769afb2d35ee0fb761a6239228b1"
+          "start": 1187,
+          "end": 1200,
+          "context": "1b65b199b78fdf3846612abb4fc9c499a257041b79d61ab7a8d3944948462c5b"
         },
         {
           "file": "apps/web/lib/media-studio-helpers-core.ts",
-          "start": 1202,
-          "end": 1215,
-          "context": "ca46470f92440e7b083b5da1eb45656fc5553f0b3756c9cdf661fb792f30d2f2"
+          "start": 1119,
+          "end": 1132,
+          "context": "e64cd99824e0d76001e3dbe5b50700b4d37037fb1e344f4899f5d0eb56d1d8cd"
         }
       ],
       "tokens": 89,
@@ -3820,13 +3820,13 @@
       "format": "python"
     },
     {
-      "id": "02eb1c235225601b2b1c09c444ff1755cc1193a7c9292591244b3634661f5956",
+      "id": "b40c58260487b46f74b342f176edbfe065c8e7e2815b2740735ac75b3ca4a9b4",
       "endpoints": [
         {
           "file": "apps/web/hooks/studio/use-studio-composer-core.ts",
-          "start": 666,
-          "end": 692,
-          "context": "b213d9b8925b111039bf471708864945d960386937773397bbc6f8133fc1e0b0"
+          "start": 524,
+          "end": 550,
+          "context": "e27d1a0e2d3fb348ba6698f95fc9a267735be921f3e1ad4e8f794c21473aafc2"
         },
         {
           "file": "apps/web/hooks/studio/use-studio-composer-guard-effects.ts",
@@ -3940,13 +3940,13 @@
       "format": "typescript"
     },
     {
-      "id": "e9537baf81b1954d45766a9702f1299003296ec06cbf4e775e2d3c541103bf5c",
+      "id": "b7ccd17a3d255eb210d29f69b3559524646b3975a2ebdadcefce280236b0751e",
       "endpoints": [
         {
           "file": "scripts/run_studio.mjs",
-          "start": 242,
-          "end": 254,
-          "context": "f5bb6fd4f4e1fff1c849f7841c6d9cd3c916f56a85c89593238f19c860ab0712"
+          "start": 253,
+          "end": 265,
+          "context": "736501b89c6358bdd9c416e37ab57eec225bbbbc29b8e7874279bfdee4e1be91"
         },
         {
           "file": "scripts/web_app.mjs",
@@ -4360,19 +4360,19 @@
       "format": "typescript"
     },
     {
-      "id": "84ffd12a2e8757515ac75e29dd64bef8d9aae80008d9f084c94903cd6ec1056e",
+      "id": "ceaa5612c28362ce99ebd5fed8d3ccd665b87daf9801406e280575fcde579e3c",
       "endpoints": [
         {
           "file": "apps/api/app/main.py",
-          "start": 883,
-          "end": 905,
-          "context": "02e4930884ded3d1785318d5e49c73f172d8ee02a5dcecd71395c73ccb39358d"
+          "start": 910,
+          "end": 932,
+          "context": "5d382be4b18667b8b950a39ad79dbda365cb3b42b4dc6a48b04b89089e995bff"
         },
         {
           "file": "apps/api/app/main.py",
-          "start": 922,
-          "end": 944,
-          "context": "9097ae0f3a274270c13b80628593d95fe970178e8984cdd6eb153e747d5a20e8"
+          "start": 871,
+          "end": 893,
+          "context": "d2b0a295f8009561054cff4d2dda08ed1727e74f26292219d13e8c80fdfdc429"
         }
       ],
       "tokens": 142,
@@ -4380,19 +4380,19 @@
       "format": "python"
     },
     {
-      "id": "7c13dc14b2f1722c412f1caa70c92ffddd812fb39ff277db1017e5c503729e03",
+      "id": "ceaf34f629176ac972bac13d39f00eede765f4447c451297a9977993cf77bbae",
       "endpoints": [
         {
           "file": "apps/api/app/main.py",
-          "start": 846,
-          "end": 864,
-          "context": "1000b2d3ca11939679659af61ce49cb4f5dcc5535ec1806afb82371b68fa3665"
+          "start": 834,
+          "end": 852,
+          "context": "5a31ae805bd16ec391e8c4fe6b312dafdd889396a74afda2952bb8021c7b0447"
         },
         {
           "file": "apps/api/app/main.py",
-          "start": 887,
-          "end": 905,
-          "context": "6a6cc6be49ea76d3793cb78f90df96443da39808f79c5ddba95714ca0b371097"
+          "start": 875,
+          "end": 893,
+          "context": "c6f03a94a9d9926a2227a8e60e365fabe1282812f54464773bde59e3a2cab9f2"
         }
       ],
       "tokens": 129,
@@ -4520,19 +4520,19 @@
       "format": "python"
     },
     {
-      "id": "eb91ad4c5a1bc465042bfe92169b894c68146e3104a23f2bd8210a1dfa1834c3",
+      "id": "da4081f699691c3e40e97736e93b54dbd1e57f5f255dd1df4f14ffe0aa752456",
       "endpoints": [
         {
           "file": "apps/api/app/service.py",
-          "start": 978,
-          "end": 985,
-          "context": "4663c6f1fc816bf9993bea5bcd358a350a1a9b2f17184c65139152539456936d"
+          "start": 946,
+          "end": 953,
+          "context": "1fdf936427a78c06cc476c6489d23058d9683678bd7572d85ada26d98133dc6a"
         },
         {
           "file": "apps/api/app/service.py",
-          "start": 955,
-          "end": 962,
-          "context": "faec0a9376ee02b98d5b08871b71e30dbe58ec2f13efe948537df43e936b71c1"
+          "start": 923,
+          "end": 930,
+          "context": "57a7d42261a48bc32ddf34e6a396086906c51feb9a8fcf9bb298016d03cbae56"
         }
       ],
       "tokens": 52,
@@ -4660,19 +4660,19 @@
       "format": "javascript"
     },
     {
-      "id": "096be3af7496fb4f7397758ed8052ab0625e1ce34aa276a5887be5b229f77dac",
+      "id": "e0f95058a14a67a93e20086a889c71c4e9f84717af1b21e335d3a3c0aea578ef",
       "endpoints": [
-        {
-          "file": "apps/web/lib/types.ts",
-          "start": 1156,
-          "end": 1166,
-          "context": "dba8eec76caf9f9a5dafbb090e667a60ab8e2a4863bf452739d6afe72eb33286"
-        },
         {
           "file": "apps/web/lib/types.ts",
           "start": 1182,
           "end": 1192,
-          "context": "e99c270878a7358b24d709280ec99a56c8c4825411419c522f214836343bd414"
+          "context": "8f7bbc6234ecc994144bca9c39cf5e608526dbd043e2bea51da09be9e0c4e39f"
+        },
+        {
+          "file": "apps/web/lib/types.ts",
+          "start": 1156,
+          "end": 1166,
+          "context": "ea07270c71e7d0bb97264cc87c26617656294a398ef27f3c96c3a15362370d1a"
         }
       ],
       "tokens": 76,
@@ -4960,19 +4960,19 @@
       "format": "tsx"
     },
     {
-      "id": "0fa6c531950f96808725d99e4fad0cc160c53598ca4e0c3bff43a8dff3478a28",
+      "id": "ee11d1683d0ce4af39a1240c54dbf2c72ca9d7e5c5b3a302441b97ceb249d946",
       "endpoints": [
         {
           "file": "apps/web/lib/preset-thumbnail-storage.ts",
-          "start": 62,
-          "end": 75,
-          "context": "bed66ca5393b209a954c9e6d49bcc688f9572bb251e0f4701f099b39e391e036"
+          "start": 48,
+          "end": 61,
+          "context": "f0966f0b79580a2c6505a51d27443e1bda11f07df47060d5e493ab52671865ec"
         },
         {
           "file": "apps/web/lib/prompt-recipe-thumbnail-storage.ts",
-          "start": 33,
-          "end": 46,
-          "context": "0635e2b7ed1b3bfdadb310a821d7c92e4a83f020ddde1e2b823367f7ed33f781"
+          "start": 31,
+          "end": 44,
+          "context": "7e32874c80dac540a2403ebf56490afec5798f27f43eb0bb0c7c68cf9bff252f"
         }
       ],
       "tokens": 67,
@@ -5080,13 +5080,13 @@
       "format": "typescript"
     },
     {
-      "id": "7ace8f1eb4be66ebda350b2b83b08c7c0ed0bbf15c562695fa85ba3d525d35fa",
+      "id": "f40329e42fc65704b1421376cb3f2c61fb6ab70795ad9263b127229bcf3f19da",
       "endpoints": [
         {
           "file": "scripts/run_studio.mjs",
-          "start": 130,
-          "end": 148,
-          "context": "c5151973611c42506128cb76b24166862fc1822e5584f16e416ceb509a2e07dd"
+          "start": 141,
+          "end": 159,
+          "context": "53b0666e34a6910a5a5c2a0df0e452d9921ab1da51df51020d392f8dc34da39b"
         },
         {
           "file": "scripts/stop_studio.mjs",

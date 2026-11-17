@@ -1,9 +1,9 @@
 "use client";
 
-import { AudioLines, X } from "lucide-react";
+import { AudioLines, Download, X } from "lucide-react";
 import { useId } from "react";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
-import { IconButton } from "@/components/ui/icon-button";
+import { IconButton, iconButtonClassName } from "@/components/ui/icon-button";
 
 type StudioImageLightboxProps = {
   src: string;
@@ -13,6 +13,7 @@ type StudioImageLightboxProps = {
   onClose: () => void;
   closeLabel?: string;
   fallbackSrc?: string;
+  guidance?: "mask" | "markup";
 };
 
 export function StudioImageLightbox({
@@ -23,6 +24,7 @@ export function StudioImageLightbox({
   onClose,
   closeLabel,
   fallbackSrc,
+  guidance,
 }: StudioImageLightboxProps) {
   const panelRef = useDialogFocus(onClose);
   const audioTitleId = useId();
@@ -45,6 +47,7 @@ export function StudioImageLightbox({
         if (event.target === event.currentTarget) onClose();
       }}
     >
+      {guidance && <GuidanceDownload src={src} label={alt} guidance={guidance} />}
       <IconButton
         appearance="admin"
         icon={X}
@@ -107,9 +110,32 @@ export function StudioImageLightbox({
             fetchPriority="high"
             decoding="async"
             className="studio-lightbox-media"
+            data-guidance-alpha={guidance}
           />
         )}
       </div>
     </div>
+  );
+}
+
+function GuidanceDownload({ src, label, guidance }: {
+  src: string;
+  label: string;
+  guidance: NonNullable<StudioImageLightboxProps["guidance"]>;
+}) {
+  return (
+    <a
+      className={iconButtonClassName({
+        appearance: "admin",
+        quiet: true,
+        size: "touch",
+        className: "!absolute left-4 top-4 z-10 md:left-6 md:top-6",
+      })}
+      href={src}
+      download={guidance === "mask" ? "mask.png" : "annotations.png"}
+      aria-label={`Download ${label.toLowerCase()}`}
+    >
+      <Download aria-hidden="true" className="size-5" />
+    </a>
   );
 }

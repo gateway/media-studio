@@ -21,14 +21,15 @@ import {
 import type { StudioAddFilesHandler } from "@/components/studio/studio-composer-input-types";
 import { useSeedanceComposerInputs } from "@/components/studio/studio-seedance-inputs";
 import {
-  confirmGalleryImageTargetChange,
-  confirmGuidanceReferenceRenumbering,
+  confirmDroppedGalleryImageTargetChange,
   galleryImageEditorAction,
+  galleryImageTargetChange,
   StudioComposerImageEditor,
-  studioComposerGuidanceReferences,
+  StudioGuidanceTileControls,
   StudioGuidanceSubmitNote,
+  useStudioGuidanceReferenceRemoval,
 } from "@/components/studio/studio-image-guidance-composer";
-import { galleryEditorSource } from "@/lib/studio-image-guidance";
+import type { ImageEditorSource } from "@/lib/studio-image-guidance";
 import { StudioMultiImageReferenceStrip } from "@/components/studio/studio-multi-image-reference-strip";
 import { StudioCreateStage } from "@/components/studio/studio-create-stage";
 import { StudioGallery } from "@/components/studio/studio-gallery";
@@ -522,6 +523,7 @@ export function MediaStudio({
     setPrompt,
     setPresetInputValues,
     setPresetSlotStates,
+    setAttachments,
     setEnhanceDialogOpen,
     setIsDragActive,
     setValidation,
@@ -774,7 +776,14 @@ export function MediaStudio({
     addReferenceMediaAsAttachment,
     orderedImageReplacement,
   });
+  const { requestReferenceRemoval, cancelReferenceRemoval, referenceRemovalDialog } =
+    useStudioGuidanceReferenceRemoval(
+      orderedImageInputs,
+      clearOrderedImageInput,
+      composerShellRef,
+    );
   const closeStudioOverlays = useCallback(() => {
+    cancelReferenceRemoval();
     setSelectedFailedJobId(null);
     setSelectedAssetId(null);
     setSelectedMediaLightboxOpen(false);
@@ -784,6 +793,7 @@ export function MediaStudio({
     setPresetBrowserOpen(false);
     setProjectBrowserOpen(false);
   }, [
+    cancelReferenceRemoval,
     setReferenceLibraryTarget,
     setSelectedAssetId,
     setSelectedMediaLightboxOpen,
@@ -934,29 +944,23 @@ export function MediaStudio({
   const referenceManagerProps = {
     modelLabel: currentModel?.label ?? "Selected model",
     expanded: referencesExpanded,
-    suspended: Boolean(selectedReferencePreview || referenceLibraryTarget),
+    suspended: [
+      selectedReferencePreview,
+      referenceLibraryTarget,
+      referenceRemovalDialog,
+    ].some(Boolean),
     onExpandedChange: setReferencesExpanded,
     isDragActive,
     onSetDragActive: setIsDragActive,
     onOpenPreview: openReferencePreview,
     feedback: formMessage,
   };
-  const guidanceUpload = {
-    available: orderedImageInputs.length < maxImageInputs,
-    onDrop: (event: React.DragEvent<HTMLElement>) =>
-      handleSourceTileDrop(event, orderedImageInputs.length),
-    onPickFiles: (files: FileList | null, input: HTMLInputElement) => {
-      expandStudioComposer();
-      addFiles(files, { allowedKinds: ["images"] }).catch(reportActionError);
-      resetFileInputValue(input);
-    },
+  const editorUpload = {
+    available: imageGuidance.editorCanAdd(
+      orderedImageInputs.length < maxImageInputs,
+    ),
     onOpenLibrary: (trigger: HTMLButtonElement) =>
       openComposerReferenceLibrary("images", "reference", trigger),
-  };
-  const editorUpload = {
-    ...guidanceUpload,
-    available: imageGuidance.editorCanAdd(guidanceUpload.available),
-    onDrop: undefined,
     onPickFiles: (files: FileList | null, input: HTMLInputElement) => {
       imageGuidance
         .stageFiles((stageAllowed) =>
@@ -966,42 +970,18 @@ export function MediaStudio({
       resetFileInputValue(input);
     },
   };
-  const guidanceReferences = studioComposerGuidanceReferences({
-    editor: imageGuidance,
-    upload: guidanceUpload,
-    orderedInputs: orderedImageInputs,
-    attachments,
-    actions: {
-      remove: (slot, index) => {
-        const hasInstructions = Boolean(
-          prompt.trim() || imageGuidance.guidance,
-        );
-        if (
-          confirmGuidanceReferenceRenumbering(
-            index,
-            orderedImageInputs.length,
-            hasInstructions,
-          )
-        ) {
-          clearOrderedImageInput(slot);
-        }
-      },
-      preview: openReferencePreview,
-      drop: handleSourceTileDrop,
-      replace: replaceOrderedImageFile,
-      pickReplacement: (trigger, slot) =>
-        openComposerReferenceLibrary(
-          "images",
-          "reference",
-          trigger,
-          orderedImageReplacement(slot),
-        ),
-    },
-  });
   const multiImageReferenceStrip = dedicatedImageReferenceRailActive ? (
     <StudioMultiImageReferenceStrip
       {...referenceManagerProps}
-      guidanceReferences={guidanceReferences}
+      firstImageControls={
+        <StudioGuidanceTileControls
+          editor={imageGuidance}
+          onOpenEditor={(source) => {
+            setReferencesExpanded(false);
+            imageGuidance.open(source);
+          }}
+        />
+      }
       imageLimit={maxImageInputs}
       onOpenLibrary={(returnFocusTo, replacement) =>
         openComposerReferenceLibrary(
@@ -1013,7 +993,14 @@ export function MediaStudio({
       }
       orderedImageInputs={orderedImageInputs}
       buildOrderedImageInputPreview={orderedImageInputPreview}
-      onClearOrderedImageInput={clearOrderedImageInput}
+      onClearOrderedImageInput={(slot, index) =>
+        requestReferenceRemoval(
+          slot,
+          index,
+          imageGuidance.supportsEditor &&
+            Boolean(prompt.trim() || imageGuidance.guidance),
+        )
+      }
       onDropIntoSlot={(event, slotIndex) =>
         void handleSourceTileDrop(event, slotIndex)
       }
@@ -1249,7 +1236,9 @@ export function MediaStudio({
     (Boolean(referenceInputs) && referencesExpanded) ||
     selectedMediaLightboxOpen ||
     Boolean(selectedReferencePreview) ||
-    [referenceLibraryTarget, imageGuidance.source].some(Boolean);
+    [referenceLibraryTarget, imageGuidance.source, referenceRemovalDialog].some(
+      Boolean,
+    );
 
   const isTypingTarget = useCallback((target: EventTarget | null) => {
     if (!(target instanceof HTMLElement)) {
@@ -1746,7 +1735,35 @@ export function MediaStudio({
     }
   }
 
-  function useAssetAsSource(asset: MediaAsset | null, animate = false) {
+  function openGalleryImageEditor(asset: MediaAsset, source: ImageEditorSource) {
+    const target = orderedImageInputs[0];
+    const replacedAttachmentId = target && target.source !== "asset"
+      ? orderedImageReplacement(target).replaceAttachmentId
+      : undefined;
+    if (replacedAttachmentId) removeAttachment(replacedAttachmentId);
+    stageSourceAsset(asset);
+    expandStudioComposer();
+    closeAssetInspector();
+    imageGuidance.open(source, () => restoreGalleryEditorTarget(replacedAttachmentId));
+  }
+
+  function restoreGalleryEditorTarget(replacedAttachmentId?: string) {
+    stageSourceAsset(currentSourceAsset);
+    if (!replacedAttachmentId) return;
+    setAttachments(attachments.map((attachment) => {
+      const { id, file, previewUrl } = attachment;
+      // Studio releases the old object URL when it removes the attachment.
+      return id === replacedAttachmentId && file && previewUrl?.startsWith("blob:")
+        ? { ...attachment, previewUrl: URL.createObjectURL(file) }
+        : attachment;
+    }));
+  }
+
+  function useAssetAsSource(
+    asset: MediaAsset | null,
+    animate = false,
+    requestConfirmation = confirmDroppedGalleryImageTargetChange,
+  ) {
     if (!asset) {
       return;
     }
@@ -1838,15 +1855,20 @@ export function MediaStudio({
       });
       return;
     }
-    if (
-      !confirmGalleryImageTargetChange(
-        imageGuidance,
-        asset,
-        orderedImageInputs,
-        Boolean(prompt.trim()),
-      )
-    )
+    const warning = galleryImageTargetChange(
+      imageGuidance,
+      asset,
+      orderedImageInputs,
+      Boolean(prompt.trim()),
+    );
+    if (warning) {
+      requestConfirmation(warning, () => attachGallerySource(asset, animate));
       return;
+    }
+    attachGallerySource(asset, animate);
+  }
+
+  function attachGallerySource(asset: MediaAsset, animate: boolean) {
     // Keep the gallery asset in ordered slot zero so subsequent image attachments
     // are staged after it without duplicating the source.
     stageSourceAsset(asset);
@@ -2148,7 +2170,7 @@ export function MediaStudio({
 
         {!selectedAsset ? (
           <>
-            <div id="studio-composer-shell" ref={composerShellRef}>
+            <div id="studio-composer-shell" ref={composerShellRef} tabIndex={-1}>
               <StudioComposer
                 immersive={immersive}
                 composerCollapsed={desktopComposerCollapsed}
@@ -2258,7 +2280,7 @@ export function MediaStudio({
                     onOpenEnhancementSetup={openEnhancementSetup}
                   />
                 )}
-                <StudioGuidanceSubmitNote editor={imageGuidance} />
+                <StudioGuidanceSubmitNote editor={imageGuidance} validation={validation} />
                 <StudioComposerControls
                   structuredPresetActive={structuredPresetActive}
                   modelPicker={inlineModelPicker}
@@ -2427,17 +2449,7 @@ export function MediaStudio({
             imageGuidance,
             selectedAsset,
             orderedImageInputs,
-            (asset) => {
-              const source = galleryEditorSource(asset);
-              if (!source) return;
-              stageSourceAsset(asset);
-              expandStudioComposer();
-              closeAssetInspector();
-              imageGuidance.open(
-                source,
-                orderedImageInputs.length ? undefined : clearSourceAsset,
-              );
-            },
+            openGalleryImageEditor,
           )}
           suspended={[selectedMediaLightboxOpen, selectedReferencePreview].some(
             Boolean,
@@ -2497,12 +2509,16 @@ export function MediaStudio({
             dismissAsset(selectedAsset.asset_id).catch(reportActionError);
           }}
           onAnimate={() => stageAssetAsSource(selectedAsset, true)}
-          onUseImage={() => stageAssetAsSource(selectedAsset, false)}
+          onUseImage={(requestConfirmation) =>
+            stageAssetAsSource(selectedAsset, false, requestConfirmation)
+          }
           onRevise={() => {
             reviseSelectedAssetInStudio(selectedAsset).catch(reportActionError);
           }}
         />
       ) : null}
+
+      {referenceRemovalDialog}
 
       <StudioComposerImageEditor
         editor={imageGuidance}
@@ -2550,6 +2566,7 @@ export function MediaStudio({
           alt={selectedReferencePreview.label}
           kind={selectedReferencePreview.kind}
           posterSrc={selectedReferencePreview.posterUrl}
+          guidance={selectedReferencePreview.guidance}
           onClose={() => setSelectedReferencePreview(null)}
         />
       ) : null}

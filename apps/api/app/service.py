@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw
 from . import enhancement_provider, external_llm_usage, kie_adapter, store
 from .pricing import attach_pricing_summary
 from .service_errors import ServiceError
-from .service_image_guidance import guidance_input, retain_job_guidance, uses_retained_guidance
+from .service_image_guidance import apply_mask_edit_instructions, guidance_input, retain_job_guidance, uses_retained_guidance
 from .store_provider_connections import get_provider_connection
 from .service_provider_config import (
     GLOBAL_ENHANCEMENT_CONFIG_KEY,
@@ -740,10 +740,11 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
     }
     selected_prompts = _collect_system_prompts(request.selected_system_prompt_ids)
     merged_images, merged_videos = _merged_request_media(request, resolved_image_slot_values)
+    final_prompt = apply_mask_edit_instructions(request, final_prompt or request.prompt, merged_images)
     raw_request = {
         "model_key": request.model_key,
         "task_mode": request.task_mode,
-        "prompt": final_prompt or request.prompt,
+        "prompt": final_prompt,
         "images": merged_images,
         "videos": merged_videos,
         "audios": [_ref_to_kie(item.model_dump()) for item in request.audios],
@@ -797,7 +798,7 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
         "validation": validation,
         "preflight": preflight,
         "pricing_summary": preflight.get("pricing_summary") or {},
-        "final_prompt": final_prompt or request.prompt,
+        "final_prompt": final_prompt,
         "resolved_options": request.options,
         "selected_prompts": selected_prompts,
         "text_values": text_values,

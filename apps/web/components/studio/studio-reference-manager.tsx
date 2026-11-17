@@ -5,6 +5,7 @@ import {
   Clapperboard,
   Image as ImageIcon,
   Maximize2,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -15,6 +16,7 @@ import {
   useSyncExternalStore,
   type DragEvent,
   type MouseEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -59,6 +61,7 @@ export type StudioReferenceGroup = {
     preview: StudioReferencePreview;
     visualUrl: string | null;
     token?: string;
+    overlayControls?: ReactNode;
     onRemove: () => void;
     onDrop?: (event: DragEvent<HTMLElement>) => void;
     onReplace: (files: FileList, input: HTMLInputElement) => void;
@@ -205,6 +208,8 @@ function ReferenceTiles({
       visualUrl={slot.visualUrl}
       onOpenPreview={onOpenPreview}
       onRemove={slot.onRemove}
+      removeIcon={group.kind === "images" ? Trash2 : undefined}
+      overlayControls={slot.overlayControls}
       dropTarget={
         slot.onDrop
           ? { onDragOver, onDragLeave, onDrop: slot.onDrop }
@@ -637,6 +642,7 @@ export function StudioReferenceManager({
 
   const onDragOver = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
     onSetDragActive(true);
   };
   const onDragLeave = () => onSetDragActive(false);

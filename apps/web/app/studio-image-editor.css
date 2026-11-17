@@ -88,11 +88,6 @@
   border: 1px solid var(--border-soft);
 }
 
-.studio-image-editor-colors button[aria-pressed="true"] {
-  outline: 2px solid var(--accent-strong);
-  outline-offset: 2px;
-}
-
 .studio-image-editor
   :is(
     .studio-image-editor-modes,
@@ -155,11 +150,14 @@
 }
 
 .studio-image-editor-colors button {
+  display: grid;
   width: 22px;
   height: 22px;
+  place-items: center;
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   background: var(--ink);
+  color: var(--surface-overlay-panel);
 }
 
 .studio-image-editor-viewport {
@@ -249,18 +247,7 @@
   font-weight: 600;
 }
 
-.studio-guidance-supporting {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
-  gap: 6px;
-}
-
-.studio-image-editor-sidebar .studio-guidance-supporting {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .studio-guidance-reference-tile {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -279,85 +266,47 @@
   object-fit: cover;
 }
 
-.studio-guidance-reference-tile[data-target] img {
-  width: 68px;
-  height: 50px;
-}
-
 .studio-guidance-reference-title {
-  display: grid;
-  flex: 1;
-  gap: 4px;
-  min-width: 0;
-  font-size: 0.75rem;
-}
-
-.studio-guidance-reference-title > span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 0.75rem;
 }
 
-.studio-guidance-reference-badge {
-  justify-self: start;
-  padding: 2px 7px;
-  border-radius: var(--radius-chip);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  white-space: nowrap;
-}
-
-.studio-guidance-reference-menu summary {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  list-style: none;
-}
-
-.studio-guidance-reference-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.studio-guidance-reference-actions svg,
-.studio-guidance-reference-menu summary svg {
-  width: 16px;
-  height: 16px;
-}
-
-.studio-guidance-reference-menu[open] summary {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-
-.studio-guidance-reference-actions {
+.studio-ordered-reference-tile .studio-guidance-tile-edit {
   position: absolute;
-  z-index: 4;
-  inset-block-start: calc(100% - 4px);
-  inset-inline-end: 4px;
-  display: grid;
-  min-width: max-content;
-  padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-overlay-panel);
-  box-shadow: var(--shadow-overlay);
+  z-index: 10;
+  inset: auto auto var(--studio-reference-control-inset)
+    var(--studio-reference-control-inset);
 }
 
-.studio-guidance-reference-actions > button {
+.studio-guidance-tile-menu {
+  position: absolute;
+  z-index: 10;
+  inset: auto var(--studio-reference-control-inset)
+    calc(
+      var(--studio-reference-control-inset) +
+        var(--studio-reference-control-size) + 4px
+    )
+    var(--studio-reference-control-inset);
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px;
-  border-radius: var(--radius-control);
-  color: var(--text-primary);
-  font-size: 0.8125rem;
 }
 
-.studio-guidance-reference-actions > button:hover {
-  background: var(--surface-inset-bg);
+.studio-guidance-tile-menu .studio-guidance-tile-status {
+  width: auto;
+  max-width: 100%;
+  height: 22px;
+  gap: 3px;
+  padding-inline: 5px;
+  background: var(--surface-overlay-backdrop);
+  font-size: 0.625rem;
+  letter-spacing: normal;
+}
+
+.studio-guidance-tile-status > .studio-select-chevron {
+  flex: none;
+  width: 9px;
+  height: 9px;
 }
 
 .studio-guidance-submit-note {
@@ -366,6 +315,10 @@
   gap: 8px;
   color: var(--text-muted);
   font-size: 0.8125rem;
+}
+
+details.studio-guidance-submit-note {
+  display: block;
 }
 
 @media (width <= 760px) {

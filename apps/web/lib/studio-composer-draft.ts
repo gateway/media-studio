@@ -4,6 +4,7 @@ import type { MediaAsset } from "@/lib/types";
 
 export type StudioComposerDraft = {
   sourceAssetId: string | number | null;
+  imageGuidanceTargetId?: string | null;
   modelKey: string;
   selectedPresetId: string;
   selectedPromptIds: string[];
@@ -35,7 +36,7 @@ function clonePresetSlotStates(source: Record<string, PresetSlotState>) {
             referenceId: value.referenceId ?? null,
             referenceRecord: value.referenceRecord ?? null,
             file: value.file ?? null,
-            previewUrl: value.file ? null : value.previewUrl ?? null,
+            previewUrl: value.file ? null : (value.previewUrl ?? null),
           }
         : value,
     ]),
@@ -45,16 +46,14 @@ function clonePresetSlotStates(source: Record<string, PresetSlotState>) {
 function cloneAttachments(source: AttachmentRecord[]) {
   return source.map((attachment) => ({
     ...attachment,
-    previewUrl: attachment.file ? null : attachment.previewUrl ?? null,
+    previewUrl: attachment.file ? null : (attachment.previewUrl ?? null),
   }));
 }
 
-function cloneDraft(draft: StudioComposerDraft | null) {
-  if (!draft) {
-    return null;
-  }
+function cloneDraft(draft: StudioComposerDraft): StudioComposerDraft {
   return {
     sourceAssetId: draft.sourceAssetId ?? null,
+    imageGuidanceTargetId: draft.imageGuidanceTargetId,
     modelKey: draft.modelKey,
     selectedPresetId: draft.selectedPresetId,
     selectedPromptIds: [...draft.selectedPromptIds],
@@ -63,53 +62,24 @@ function cloneDraft(draft: StudioComposerDraft | null) {
     presetSlotStates: clonePresetSlotStates(draft.presetSlotStates),
     optionValues: { ...draft.optionValues },
     attachments: cloneAttachments(draft.attachments),
-    stagedSourceAssetSnapshot: draft.stagedSourceAssetSnapshot ? { ...draft.stagedSourceAssetSnapshot } : null,
+    stagedSourceAssetSnapshot: draft.stagedSourceAssetSnapshot
+      ? { ...draft.stagedSourceAssetSnapshot }
+      : null,
     outputCount: draft.outputCount,
     lastNanoPresetModelKey: draft.lastNanoPresetModelKey,
   } satisfies StudioComposerDraft;
 }
 
-function buildSessionDraft(draft: StudioComposerDraft | null) {
-  if (!draft) {
-    return null;
-  }
+function buildSessionDraft(draft: StudioComposerDraft): StudioComposerDraft {
   return {
-    sourceAssetId: draft.sourceAssetId ?? null,
-    modelKey: draft.modelKey,
-    selectedPresetId: draft.selectedPresetId,
-    selectedPromptIds: [...draft.selectedPromptIds],
-    prompt: draft.prompt,
-    presetInputValues: { ...draft.presetInputValues },
+    ...draft,
     presetSlotStates: Object.fromEntries(
-      Object.entries(draft.presetSlotStates).flatMap(([key, value]) =>
-        value && !value.file
-          ? [
-              [
-                key,
-                {
-                  assetId: value.assetId ?? null,
-                  referenceId: value.referenceId ?? null,
-                  referenceRecord: value.referenceRecord ?? null,
-                  file: null,
-                  previewUrl: value.previewUrl ?? null,
-                } satisfies PresetSlotState,
-              ],
-            ]
-          : [],
+      Object.entries(draft.presetSlotStates).filter(
+        ([, value]) => value && !value.file,
       ),
-    ) as Record<string, PresetSlotState>,
-    optionValues: { ...draft.optionValues },
-    attachments: draft.attachments
-      .filter((attachment) => !attachment.file)
-      .map((attachment) => ({
-        ...attachment,
-        file: null,
-        previewUrl: attachment.previewUrl ?? null,
-      })),
-    stagedSourceAssetSnapshot: draft.stagedSourceAssetSnapshot ? { ...draft.stagedSourceAssetSnapshot } : null,
-    outputCount: draft.outputCount,
-    lastNanoPresetModelKey: draft.lastNanoPresetModelKey,
-  } satisfies StudioComposerDraft;
+    ),
+    attachments: draft.attachments.filter(({ file }) => !file),
+  };
 }
 
 function readSessionDraft() {
@@ -117,12 +87,14 @@ function readSessionDraft() {
     return null;
   }
   try {
-    const raw = window.sessionStorage.getItem(STUDIO_COMPOSER_DRAFT_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(
+      STUDIO_COMPOSER_DRAFT_STORAGE_KEY,
+    );
     if (!raw) {
       return null;
     }
     const parsed = JSON.parse(raw) as StudioComposerDraft | null;
-    return cloneDraft(parsed);
+    return parsed ? cloneDraft(parsed) : null;
   } catch {
     return null;
   }
@@ -133,7 +105,8 @@ export function readStudioComposerDraft() {
     return null;
   }
   try {
-    return cloneDraft(window.__mediaStudioComposerDraft ?? null) ?? readSessionDraft();
+    const draft = window.__mediaStudioComposerDraft;
+    return draft ? cloneDraft(draft) : readSessionDraft();
   } catch {
     return readSessionDraft();
   }
@@ -143,13 +116,17 @@ export function writeStudioComposerDraft(draft: StudioComposerDraft | null) {
   if (typeof window === "undefined") {
     return;
   }
-  window.__mediaStudioComposerDraft = cloneDraft(draft);
+  const snapshot = draft ? cloneDraft(draft) : null;
+  window.__mediaStudioComposerDraft = snapshot;
   try {
-    if (!draft) {
+    if (!snapshot) {
       window.sessionStorage?.removeItem(STUDIO_COMPOSER_DRAFT_STORAGE_KEY);
       return;
     }
-    window.sessionStorage?.setItem(STUDIO_COMPOSER_DRAFT_STORAGE_KEY, JSON.stringify(buildSessionDraft(draft)));
+    window.sessionStorage?.setItem(
+      STUDIO_COMPOSER_DRAFT_STORAGE_KEY,
+      JSON.stringify(buildSessionDraft(snapshot)),
+    );
   } catch {
     // Some embedded browser contexts expose storage inconsistently. The in-memory
     // draft above keeps the current tab usable even when session persistence is unavailable.

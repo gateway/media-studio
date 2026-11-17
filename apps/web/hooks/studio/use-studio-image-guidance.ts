@@ -23,6 +23,8 @@ type GuidanceOptions = {
   model: MediaModelSummary | null;
   output: unknown;
   enabled: boolean;
+  appliedSource: string | null;
+  setAppliedSource: (source: string | null) => void;
   prompt: string;
   setPrompt: (prompt: string) => void;
   retainAttachments: (ids: ReadonlySet<string>) => void;
@@ -72,12 +74,19 @@ function usePersistedDraft(key: string | null, supported: boolean) {
     return () => pending.abort();
   }, [pendingKey]);
   return {
-    draft: current?.draft ?? null,
+    draft: current ? current.draft : null,
     loading: Boolean(pendingKey),
+    missing: current?.draft === null && !current.error,
     loadError: supported ? current?.error : undefined,
     refresh: () => setLoaded(null),
     accept: (key: string, draft: StudioImageGuidanceDraft | null) =>
       setLoaded({ key, draft }),
+    discard: ({ source, revision }: StudioImageGuidanceDraft) =>
+      setLoaded((current) =>
+        current?.key === source && current.draft?.revision === revision
+          ? { key: source, draft: null }
+          : current,
+      ),
   };
 }
 
@@ -90,7 +99,10 @@ function useDraftActions(
   source: ImageEditorSource | null,
   draft: ReturnType<typeof usePersistedDraft>,
   close: () => void,
-  promoteOriginal: GuidanceOptions["promoteOriginal"],
+  {
+    promoteOriginal,
+    setAppliedSource,
+  }: Pick<GuidanceOptions, "promoteOriginal" | "setAppliedSource">,
 ) {
   const [clearError, setClearError] = useState("");
   const [clearing, setClearing] = useState(false);
@@ -99,7 +111,7 @@ function useDraftActions(
     const applied = draft.draft;
     if (!applied) return;
     await clearStudioImageGuidance(applied.source, applied.revision);
-    draft.accept(applied.source, null);
+    draft.discard(applied);
   }
 
   async function apply(next: ImageGuidance | null) {
@@ -112,6 +124,7 @@ function useDraftActions(
     const { key, imported } = await registeredSource(source);
     const applied = await saveStudioImageGuidance(key, next);
     draft.accept(key, applied);
+    setAppliedSource(source.id);
     if (imported && source.original instanceof File)
       promoteOriginal?.(source.original, imported);
     close();
@@ -161,11 +174,16 @@ function guidanceIncompatible(
   return Boolean(guidance && !(guidance.mode === "mask" ? canMask : canMarkup));
 }
 
-function appliedDraft(
-  draft: StudioImageGuidanceDraft | null,
-  target: ImageEditorSource | null,
+function appliedImageSource(
+  { appliedSource, setAppliedSource }: GuidanceOptions,
+  firstImage: ImageEditorSource | null,
+  editorOpen: boolean,
 ) {
-  return draft?.source === target?.draftKey ? draft : null;
+  if (firstImage?.id === appliedSource) return firstImage.draftKey;
+  // A canceled editor session may put image 1 back. Other replacements and
+  // removals detach the selection without deleting the saved image draft.
+  if (appliedSource && !editorOpen) setAppliedSource(null);
+  return null;
 }
 
 function excludedFormats(
@@ -175,20 +193,49 @@ function excludedFormats(
   return guidance ? model?.studio_image_guidance?.[guidance.mode] : undefined;
 }
 
+function resolvedAppliedDraft(
+  { draft, missing }: ReturnType<typeof usePersistedDraft>,
+  appliedKey: string | null,
+  editing: boolean,
+  setAppliedSource: GuidanceOptions["setAppliedSource"],
+) {
+  if (!editing && missing) setAppliedSource(null);
+  return draft?.source === appliedKey ? draft : null;
+}
+
+function useSelectedImageDraft(
+  options: GuidanceOptions,
+  editing: ImageEditorSource | null,
+) {
+  const firstImage = attachedTarget(options);
+  const appliedKey = appliedImageSource(options, firstImage, Boolean(editing));
+  const supported = supportsDrafts(options.model, options.enabled);
+  const draft = usePersistedDraft(
+    editing ? editing.draftKey : appliedKey,
+    supported,
+  );
+  const persisted = resolvedAppliedDraft(
+    draft,
+    appliedKey,
+    Boolean(editing),
+    options.setAppliedSource,
+  );
+  return { firstImage, draft, persisted, supported };
+}
+
 export function useStudioImageGuidance(options: GuidanceOptions) {
-  const { model, output, enabled, promoteOriginal } = options;
+  const { model, output, enabled } = options;
   const session = useGuidanceSession(options);
-  const target = attachedTarget(options);
-  const editingTarget = session.source ?? target;
-  const supported = supportsDrafts(model, enabled);
-  const draft = usePersistedDraft(editingTarget?.draftKey ?? null, supported);
+  const { firstImage, draft, persisted, supported } = useSelectedImageDraft(
+    options,
+    session.source,
+  );
   const actions = useDraftActions(
-    editingTarget,
+    session.source,
     draft,
     session.close,
-    promoteOriginal,
+    options,
   );
-  const persisted = appliedDraft(draft.draft, target);
   const guidance = supported ? persisted : null;
   const modes = guidanceModes(model, output);
   const incompatible = guidanceIncompatible(guidance, modes);
@@ -199,7 +246,7 @@ export function useStudioImageGuidance(options: GuidanceOptions) {
     actions.clearing,
   ].some(Boolean);
   return {
-    target,
+    firstImage,
     guidance,
     supportsEditor: enabled && Object.values(modes).some(Boolean),
     excludedFormats: excludedFormats(model, guidance),

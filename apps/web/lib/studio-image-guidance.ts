@@ -1,8 +1,5 @@
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
-import {
-  orderedImageInputKey,
-  type OrderedImageInput,
-} from "@/lib/media-studio-helpers";
+import type { OrderedImageInput } from "@/lib/media-studio-helpers";
 import {
   mediaDownloadName,
   mediaInlineUrl,
@@ -92,7 +89,8 @@ export function referenceEditorSource(
   return source
     ? {
         ...source,
-        id: orderedImageInputKey(slot, 0),
+        // Keep this staged identity when an upload is saved to the library.
+        id: `attachment:${attachment.id}`,
         draftKey: attachment.referenceId
           ? `reference:${attachment.referenceId}`
           : null,
