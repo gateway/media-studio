@@ -1,11 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  FLOATING_COMPOSER_STATUS_FADE_MS,
-  FLOATING_COMPOSER_STATUS_MS,
-  type AttachmentRecord,
-  type ComposerStatusMessage,
-} from "@/lib/media-studio-contract";
+import type { AttachmentRecord, ComposerStatusMessage } from "@/lib/media-studio-contract";
 import {
   buildChoiceList,
   buildOrderedImageInputs,
@@ -162,8 +157,6 @@ export function useStudioComposer({
   const promptInputRef = useRef<HTMLTextAreaElement | null>(null);
   const autoValidateTimerRef = useRef<number | null>(null);
   const validationRequestIdRef = useRef(0);
-  const floatingComposerHideTimerRef = useRef<number | null>(null);
-  const floatingComposerClearTimerRef = useRef<number | null>(null);
   const formMessageHideTimerRef = useRef<number | null>(null);
   const queuePolicyByModelKey = useMemo(
     () => new Map(queuePolicies.map((policy) => [policy.model_key, policy])),
@@ -226,7 +219,6 @@ export function useStudioComposer({
     setIsDragActive,
     setValidation,
     setBusyState,
-    setFloatingComposerStatus,
     setMobileComposerCollapsed,
     setOutputCount,
     setOpenPicker,
@@ -382,35 +374,7 @@ export function useStudioComposer({
   const stagedVideoCount =
     videoAttachments.length + (sourceAssetIsVideo ? 1 : 0);
   const stagedAudioCount = audioAttachments.length;
-  const showFloatingComposerBanner = useCallback(
-    (
-      message: ComposerStatusMessage | null,
-      autoHideMs = FLOATING_COMPOSER_STATUS_MS,
-    ) => {
-      if (floatingComposerHideTimerRef.current) {
-        window.clearTimeout(floatingComposerHideTimerRef.current);
-        floatingComposerHideTimerRef.current = null;
-      }
-      if (floatingComposerClearTimerRef.current) {
-        window.clearTimeout(floatingComposerClearTimerRef.current);
-        floatingComposerClearTimerRef.current = null;
-      }
-      if (!message?.text) {
-        setFloatingComposerStatus(null);
-        return;
-      }
-      setFloatingComposerStatus({ ...message, visible: true });
-      floatingComposerHideTimerRef.current = window.setTimeout(() => {
-        setFloatingComposerStatus((current) =>
-          current ? { ...current, visible: false } : null,
-        );
-        floatingComposerClearTimerRef.current = window.setTimeout(() => {
-          setFloatingComposerStatus(null);
-        }, FLOATING_COMPOSER_STATUS_FADE_MS);
-      }, autoHideMs);
-    },
-    [setFloatingComposerStatus],
-  );
+  const { showFloatingComposerBanner } = composerState;
 
   const draftReferenceStatus = useStudioComposerDraftEffects({
     initialDraft: draftRef.current ?? null,
@@ -759,12 +723,6 @@ export function useStudioComposer({
       }
       if (formMessageHideTimerRef.current) {
         window.clearTimeout(formMessageHideTimerRef.current);
-      }
-      if (floatingComposerHideTimerRef.current) {
-        window.clearTimeout(floatingComposerHideTimerRef.current);
-      }
-      if (floatingComposerClearTimerRef.current) {
-        window.clearTimeout(floatingComposerClearTimerRef.current);
       }
     };
   }, []);

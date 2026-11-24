@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest import TestCase, main
 from unittest.mock import patch
 
-from app.kie_adapter import _studio_image_guidance
+from app import kie_adapter
 from app.schemas import ValidateRequest
 from app.service_image_guidance import MASK_EDIT_INSTRUCTIONS, apply_mask_edit_instructions
 
@@ -17,8 +17,8 @@ class StudioImageGuidanceContractTest(TestCase):
         self.roles = Enum("EditRole", {"MASK": "mask", "MARKUP": "markup"})
 
     def capabilities(self, sdk):
-        with patch("app.kie_adapter.get_kie_module", return_value=sdk):
-            return _studio_image_guidance(self.spec)
+        with patch.object(kie_adapter, "get_kie_module", return_value=sdk):
+            return kie_adapter._studio_image_guidance(self.spec)
 
     def test_mask_and_markup_are_independent(self):
         contract = SimpleNamespace(

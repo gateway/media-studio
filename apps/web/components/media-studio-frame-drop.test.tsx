@@ -17,6 +17,11 @@ import type {
   MediaReference,
 } from "@/lib/types";
 
+vi.mock("@/lib/studio-composer-draft-files", () => ({
+  readDraftFiles: async () => new Map(),
+  updateDraftFiles: async () => {},
+}));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/studio",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
