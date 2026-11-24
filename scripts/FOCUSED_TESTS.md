@@ -1,6 +1,6 @@
 # Focused refactoring checks
 
-Use Node 22.22.0 and this checkout's installed, locked dependencies. Each worktree
+Use Node 22.23.5 and this checkout's installed, locked dependencies. Each worktree
 must own its `node_modules`; do not link it to the populated installation. Inspect
 the test and its runtime imports before executing it. A test filename does not
 prove that it is pure.
