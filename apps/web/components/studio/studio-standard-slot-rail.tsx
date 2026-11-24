@@ -59,7 +59,10 @@ export function StudioStandardSlotRail({
     : "studio-standard-slot";
 
   return (
-    <div className="studio-fixed-slot-rail studio-media-slot-grid">
+    <div
+      className="studio-fixed-slot-rail studio-media-slot-grid"
+      data-frame-pair={slots.some(({ role }) => role === "end_frame") || undefined}
+    >
       {slots.map((slot) => {
         const testId = `${testIdPrefix}-${slot.id}`;
         const preview = buildPreview(slot, testId);

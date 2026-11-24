@@ -5,7 +5,6 @@ import {
   Clapperboard,
   Image as ImageIcon,
   Maximize2,
-  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -209,7 +208,6 @@ function ReferenceTiles({
       visualUrl={slot.visualUrl}
       onOpenPreview={onOpenPreview}
       onRemove={slot.onRemove}
-      removeIcon={group.kind === "images" ? Trash2 : undefined}
       overlayControls={slot.overlayControls}
       dropTarget={
         slot.onDrop

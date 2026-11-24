@@ -288,6 +288,46 @@ afterEach(() => {
   savedFiles.clear();
 });
 
+it("toggles the desktop composer with C outside the prompt, chords, and dialogs", () => {
+  mockDraftRequests();
+  vi.stubGlobal("innerWidth", 1265);
+  const { container } = renderStudio(null, []);
+  const toggle = screen.getByRole("button", { name: "Collapse Studio composer" });
+  const prompt = container.querySelector<HTMLTextAreaElement>("#studio-composer-shell textarea")!;
+
+  fireEvent.keyDown(prompt, { key: "c" });
+  fireEvent.keyDown(window, { key: "c", ctrlKey: true });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.keyDown(window, { key: "c" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.keyDown(window, { key: "c", repeat: true });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.keyDown(window, { key: "c" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+  inspectGalleryImage(original);
+  fireEvent.keyDown(window, { key: "c" });
+  fireEvent.click(screen.getByRole("button", { name: "Close media details" }));
+  expect(screen.getByRole("button", { name: "Collapse Studio composer" })).toBeTruthy();
+});
+
+it("closes the model picker when C collapses the composer", () => {
+  mockDraftRequests();
+  vi.stubGlobal("innerWidth", 1265);
+  renderStudio(null, []);
+  const picker = screen.getByTestId("studio-picker-model");
+  fireEvent.click(picker);
+  expect(picker.getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.keyDown(picker, { key: "c" });
+  expect(screen.queryByTestId("studio-picker-model")).toBeNull();
+
+  fireEvent.keyDown(window, { key: "c" });
+  const reopenedPicker = screen.getByTestId("studio-picker-model");
+  expect(reopenedPicker.getAttribute("aria-expanded")).toBe("false");
+});
+
 it("only switches after confirmation and reopens each image's own saved draft", async () => {
   const fetchDraft = mockDraftRequests();
   renderStudio(original, [upload("support")], undefined, savedDraft.source);

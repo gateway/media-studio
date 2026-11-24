@@ -12,12 +12,16 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { useSeedanceComposerInputs } from "@/components/studio/studio-seedance-inputs";
 import { StudioComposer } from "@/components/studio/studio-composer";
+import { StudioCreateStage } from "@/components/studio/studio-create-stage";
 import { StudioComposerControls } from "@/components/studio/studio-composer-controls";
 import { StudioSourceAttachmentStrip } from "@/components/studio/studio-composer-input-strips";
 import { buildAttachmentPreview } from "@/lib/studio-reference-previews";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function CollapsibleSeedanceInputs({ mode }: { mode: string }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -28,24 +32,31 @@ function CollapsibleSeedanceInputs({ mode }: { mode: string }) {
     sourceAttachmentStrip: <div>Frame inputs</div>,
     mobileInputsContent: null,
   });
+  const toggle = () => setCollapsed((current) => !current);
   return (
-    <StudioComposer
+    <StudioCreateStage
       immersive
       composerCollapsed={collapsed}
-      mobileComposerCollapsed={false}
-      mobileComposerExpanded
-      currentModelLabel="Seedance 2.5"
-      formattedRemainingCredits={null}
-      estimatedCredits={null}
-      structuredPresetActive={false}
-      presetLabel={null}
-      floatingComposerStatus={null}
-      onToggleCollapsed={() => undefined}
-      onToggleComposerCollapsed={() => setCollapsed((value) => !value)}
-      {...inputs}
+      onToggleComposerCollapsed={toggle}
     >
-      <div>Prompt and options remain in their existing owner</div>
-    </StudioComposer>
+      <StudioComposer
+        immersive
+        composerCollapsed={collapsed}
+        mobileComposerCollapsed={false}
+        mobileComposerExpanded
+        currentModelLabel="Seedance 2.5"
+        formattedRemainingCredits={null}
+        estimatedCredits={null}
+        structuredPresetActive={false}
+        presetLabel={null}
+        floatingComposerStatus={null}
+        onToggleCollapsed={() => undefined}
+        onToggleComposerCollapsed={toggle}
+        {...inputs}
+      >
+        <div>Prompt and options remain in their existing owner</div>
+      </StudioComposer>
+    </StudioCreateStage>
   );
 }
 
@@ -55,14 +66,13 @@ it.each([
 ])(
   "retains the selected %s input view across composer collapse",
   (mode, selected) => {
+    vi.stubGlobal("innerWidth", 1265);
     render(<CollapsibleSeedanceInputs mode={mode} />);
     fireEvent.click(screen.getByRole("tab", { name: selected }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Collapse Studio composer" }),
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Expand Studio composer" }),
-    );
+    const toggle = screen.getByRole("button", { name: "Collapse Studio composer" });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
     expect(
       screen.getByRole("tab", { name: selected, selected: true }),
     ).toBeTruthy();

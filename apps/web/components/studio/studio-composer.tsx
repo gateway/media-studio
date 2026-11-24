@@ -145,15 +145,17 @@ export function StudioComposer({
                 ),
           )}
         >
-          <button
-            type="button"
-            onClick={onToggleComposerCollapsed}
-            className="studio-composer-collapse-button"
-            aria-label="Collapse Studio composer"
-            title="Collapse composer"
-          >
-            <ChevronDown className="size-[17px]" aria-hidden="true" />
-          </button>
+          {!immersive && (
+            <button
+              type="button"
+              onClick={onToggleComposerCollapsed}
+              className="studio-composer-collapse-button"
+              aria-label="Collapse Studio composer"
+              title="Collapse composer"
+            >
+              <ChevronDown className="size-[17px]" aria-hidden="true" />
+            </button>
+          )}
           <StudioComposerTop
             immersive={immersive}
             mobileComposerCollapsed={mobileComposerCollapsed}

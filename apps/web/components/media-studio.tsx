@@ -618,6 +618,10 @@ export function MediaStudio({
     showActivity,
   });
   const mobileComposerExpanded = !mobileComposerCollapsed;
+  const toggleDesktopComposer = useCallback(() => {
+    setOpenPicker(null);
+    setDesktopComposerCollapsed((current) => !current);
+  }, [setOpenPicker]);
   const structuredPresetModelChoices = useMemo(() => {
     if (!structuredPresetActive) {
       return [];
@@ -1409,6 +1413,22 @@ export function MediaStudio({
       };
     }
 
+    const shortcutHandlers = {
+      "open-graph": openGraphStudio,
+      "open-projects": () => {
+        setOpenPicker(null);
+        setProjectBrowserOpen(true);
+      },
+      "open-presets": () => {
+        setOpenPicker(null);
+        setPresetBrowserOpen(true);
+      },
+      "open-settings": () => {
+        void router.push(buildStudioScopedHref("/settings", selectedProjectId));
+      },
+      "open-library": openContextualReferenceLibrary,
+      "toggle-composer": toggleDesktopComposer,
+    };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         [
@@ -1427,45 +1447,39 @@ export function MediaStudio({
         typing: isTypingTarget(event.target),
         overlayOpen: lockingOverlayOpen,
       });
-      if (action === "open-graph") {
-        event.preventDefault();
-        openGraphStudio();
+      if (!action) return;
+      if (
+        action === "toggle-composer" &&
+        [
+          event.repeat,
+          event.isComposing,
+          projectBrowserOpen,
+          enhanceDialogOpen,
+          Boolean(selectedFailedJobId),
+          window.innerWidth < 768,
+        ].includes(true)
+      ) {
         return;
       }
-      if (action === "open-projects") {
-        event.preventDefault();
-        setOpenPicker(null);
-        setProjectBrowserOpen(true);
-        return;
-      }
-      if (action === "open-presets") {
-        event.preventDefault();
-        setOpenPicker(null);
-        setPresetBrowserOpen(true);
-        return;
-      }
-      if (action === "open-settings") {
-        event.preventDefault();
-        void router.push(buildStudioScopedHref("/settings", selectedProjectId));
-        return;
-      }
-      if (action === "open-library") {
-        event.preventDefault();
-        openContextualReferenceLibrary();
-      }
+      event.preventDefault();
+      shortcutHandlers[action]();
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
+    enhanceDialogOpen,
     isTypingTarget,
     lockingOverlayOpen,
     pathname,
     openGraphStudio,
     openContextualReferenceLibrary,
+    projectBrowserOpen,
     router,
+    selectedFailedJobId,
     selectedProjectId,
     setOpenPicker,
+    toggleDesktopComposer,
   ]);
 
   function handleSourceTileDrop(
@@ -2139,6 +2153,7 @@ export function MediaStudio({
         immersive={immersive}
         composerCollapsed={desktopComposerCollapsed}
         inspectorOpen={Boolean(selectedAsset)}
+        onToggleComposerCollapsed={toggleDesktopComposer}
       >
         <div hidden={presetBrowserOpen}>{renderStudioHeader()}</div>
 
@@ -2189,9 +2204,7 @@ export function MediaStudio({
                 onToggleCollapsed={() =>
                   setMobileComposerCollapsed((current) => !current)
                 }
-                onToggleComposerCollapsed={() =>
-                  setDesktopComposerCollapsed((current) => !current)
-                }
+                onToggleComposerCollapsed={toggleDesktopComposer}
               >
                 {structuredPresetActive ? (
                   <StudioStructuredPresetComposer

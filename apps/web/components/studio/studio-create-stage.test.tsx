@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { StudioCreateStage } from "@/components/studio/studio-create-stage";
@@ -10,9 +11,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function ComposerStage({ open = true }: { open?: boolean }) {
+function ComposerStage() {
+  const [collapsed, setCollapsed] = useState(false);
   return (
-    <StudioCreateStage immersive composerCollapsed={!open}>
+    <StudioCreateStage
+      immersive
+      composerCollapsed={collapsed}
+      onToggleComposerCollapsed={() => setCollapsed((current) => !current)}
+    >
       <div id="studio-composer-shell">
         <textarea aria-label="Prompt" defaultValue="A red lantern" />
         <select aria-label="Resolution" defaultValue="2K">
@@ -66,7 +72,7 @@ it("resizes a left composer with mouse and keyboard within bounds and preserves 
 
 it("reserves space for the gallery and restores the preferred desktop width after mobile and collapse", () => {
   vi.stubGlobal("innerWidth", 1265);
-  const { rerender, container } = render(<ComposerStage />);
+  const { container } = render(<ComposerStage />);
   fireEvent.keyDown(screen.getByRole("separator"), { key: "End" });
 
   vi.stubGlobal("innerWidth", 800);
@@ -78,6 +84,7 @@ it("reserves space for the gallery and restores the preferred desktop width afte
   vi.stubGlobal("innerWidth", 767);
   fireEvent.resize(window);
   expect(screen.queryByRole("separator")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Collapse Studio composer" })).toBeNull();
   expect(
     container
       .querySelector<HTMLElement>("#create")
@@ -86,10 +93,54 @@ it("reserves space for the gallery and restores the preferred desktop width afte
 
   vi.stubGlobal("innerWidth", 1265);
   fireEvent.resize(window);
-  rerender(<ComposerStage open={false} />);
+  const toggle = screen.getByRole("button", { name: "Collapse Studio composer" });
+  toggle.focus();
+  fireEvent.click(toggle);
   expect(screen.queryByRole("separator")).toBeNull();
-  rerender(<ComposerStage />);
+  expect(screen.getByRole("button", {
+    name: "Expand Studio composer",
+    expanded: false,
+  })).toBe(toggle);
+  expect(document.activeElement).toBe(toggle);
+  fireEvent.click(toggle);
   expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe(
     "600",
+  );
+});
+
+it("resizes from the arrow without collapsing and toggles on a click", () => {
+  vi.stubGlobal("innerWidth", 1265);
+  vi.stubGlobal("PointerEvent", MouseEvent);
+  render(<ComposerStage />);
+  const toggle = screen.getByRole("button", { name: "Collapse Studio composer" });
+  const divider = screen.getByRole("separator");
+  const startWidth = Number(divider.getAttribute("aria-valuenow"));
+  toggle.setPointerCapture = vi.fn();
+  toggle.hasPointerCapture = () => true;
+  toggle.releasePointerCapture = vi.fn();
+
+  fireEvent.pointerDown(toggle, { button: 0, clientX: startWidth });
+  fireEvent.pointerMove(toggle, { buttons: 1, clientX: startWidth + 64 });
+  fireEvent.pointerUp(toggle, { clientX: startWidth + 64 });
+  fireEvent.click(toggle, { detail: 1 });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(divider.getAttribute("aria-valuenow")).toBe(String(startWidth + 64));
+
+  fireEvent.pointerDown(toggle, { button: 0, clientX: startWidth + 64, clientY: 20 });
+  fireEvent.pointerMove(toggle, { buttons: 1, clientX: startWidth + 64, clientY: 64 });
+  fireEvent.pointerUp(toggle, { clientX: startWidth + 64, clientY: 64 });
+  fireEvent.click(toggle, { detail: 1 });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(divider.getAttribute("aria-valuenow")).toBe(String(startWidth + 64));
+
+  fireEvent.pointerDown(toggle, { button: 0, clientX: startWidth + 64 });
+  fireEvent.pointerMove(toggle, { buttons: 1, clientX: startWidth + 66 });
+  fireEvent.pointerUp(toggle, { clientX: startWidth + 66 });
+  fireEvent.click(toggle, { detail: 1 });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("separator")).toBeNull();
+  fireEvent.click(toggle);
+  expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe(
+    String(startWidth + 64),
   );
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Image as ImageIcon, Play, X } from "lucide-react";
+import { Image as ImageIcon, Play, Trash2, X } from "lucide-react";
 import type { HTMLAttributes } from "react";
 
 import {
@@ -18,7 +18,6 @@ type StudioStagedMediaTileProps = {
   previewBadge?: React.ReactNode;
   onOpenPreview: (preview: StudioReferencePreview) => void;
   onRemove?: () => void;
-  removeIcon?: typeof X;
   overlayControls?: React.ReactNode;
   replaceControl?: React.ReactNode;
   className?: string;
@@ -38,7 +37,6 @@ export function StudioStagedMediaTile({
   previewBadge,
   onOpenPreview,
   onRemove,
-  removeIcon: RemoveIcon = X,
   overlayControls,
   replaceControl,
   className,
@@ -47,12 +45,18 @@ export function StudioStagedMediaTile({
   dropTarget,
 }: StudioStagedMediaTileProps) {
   const audio = preview.kind === "audios";
+  const image = preview.kind === "images";
+  const RemoveIcon = image ? Trash2 : X;
 
   return (
     <div
       {...dropTarget}
       data-testid={testId}
-      className={cn("group relative", className)}
+      className={cn(
+        "group relative",
+        image && "studio-staged-image-tile",
+        className,
+      )}
     >
       <button
         type="button"

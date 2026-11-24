@@ -44,7 +44,7 @@ export function useHorizontalSplitter({
     "aria-valuemin": minWidth,
     "aria-valuemax": maxWidth,
     "aria-valuenow": width,
-    onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
@@ -52,11 +52,11 @@ export function useHorizontalSplitter({
       event.currentTarget.setPointerCapture(event.pointerId);
       drag.current = { pointerId: event.pointerId, x: event.clientX, width };
     },
-    onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
       if (!drag.current || drag.current.pointerId !== event.pointerId) return;
       resize(drag.current.width + direction * (event.clientX - drag.current.x));
     },
-    onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
+    onPointerUp: (event: PointerEvent<HTMLElement>) => {
       if (!drag.current || drag.current.pointerId !== event.pointerId) return;
       drag.current = null;
       if (event.currentTarget.hasPointerCapture(event.pointerId))

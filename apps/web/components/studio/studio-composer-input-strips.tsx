@@ -153,6 +153,7 @@ export function StudioSourceAttachmentStrip({
 }: StudioSourceAttachmentStripProps) {
   return (
     <div
+      data-frame-pair={inputRail === "seedance" || undefined}
       className={
         inputRail === "seedance"
           ? "studio-fixed-slot-rail studio-media-slot-grid"
