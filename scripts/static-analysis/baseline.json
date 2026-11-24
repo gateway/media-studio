@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "f7d965dc622ee8ef82b0af3c2f502a13ea582cd2214013baf807e8d18a86832e",
+  "contract": "f34c4955a2feb1b2d50efe929519badab974434cd5b9c56e36a77e1e5c97e05a",
   "metadata": {
     "versions": {
       "eslint": "10.13.0",
@@ -20,7 +20,7 @@
       "eslint.config.mjs": "e7b04be24cce89b3097fd3fb0344646c91e89f3aec6b15b9868d65df52b1c568",
       "apps/web/tsconfig.json": "9d4f94ee8caca352f8d2bd015b926ed965becb47567ab794675ae2cbcbc947a7",
       "apps/web/tsconfig.lint.json": "affb7903fadd406f018291abf40821b7e88751276699181817eda5cc2322946a",
-      "package-lock.json": "8a20aa96d08c19e0bed24fb8636fd6f4de22504ee2cb6a1804552301dbf8eb50",
+      "package-lock.json": "e874d1beeef30924d0eb74518b177e305e045db7b9982f754579707c459b8bbd",
       "scripts/static-analysis/policy.mjs": "571a38fd87c9676a2e9f669ae561189e19b1081bf8e49c3a343dd7be9e37d9d4",
       "scripts/static-analysis/scan.mjs": "c9e5004a103c9668f437c6155f2b8dc831c1758112f634387807dc730ed07c38",
       "scripts/static-analysis/gate.mjs": "6b04ba0279a6d123010399880866de11760aabcbd37724931ffe867791234de1",
