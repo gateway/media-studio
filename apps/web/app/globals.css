@@ -4145,8 +4145,15 @@ textarea {
   .studio-media-slot-grid {
     --studio-media-slot-height: min(186px, calc(17dvh - 30px));
 
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--studio-media-slot-min-width, 216px)), 1fr)
+    );
     gap: 14px;
+  }
+
+  .studio-ordered-reference-strip {
+    --studio-media-slot-min-width: 168px;
   }
 
   .studio-standard-slot-tile .studio-fixed-slot-caption {

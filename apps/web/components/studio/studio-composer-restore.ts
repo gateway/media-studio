@@ -18,6 +18,7 @@ export type StudioRetryPrimaryInput = ReturnType<typeof buildStudioJobPrimaryInp
 export type StudioRetryReferenceInputs = ReturnType<typeof buildStudioJobReferenceInputs>;
 
 type RestoreFileConfig = {
+  destinationModelKey?: string;
   role?: NonNullable<AttachmentRecord["role"]>;
   allowedKinds?: AttachmentRecord["kind"][];
   insertImageIndex?: number | null;
@@ -61,6 +62,7 @@ export type RestoreComposerDependencies = {
     role?: NonNullable<AttachmentRecord["role"]> | null,
     allowedKinds?: AttachmentRecord["kind"][],
     extraConfig?: {
+      destinationModelKey?: string;
       insertImageIndex?: number | null;
       replaceImageIndex?: number | null;
     },
@@ -271,6 +273,16 @@ async function restoreReferenceInputs(
   return restoredReferenceCount;
 }
 
+function bindRestoreDestination(dependencies: RestoreComposerDependencies, destinationModelKey: string) {
+  return {
+    ...dependencies,
+    addRestoredFiles: (files, config) =>
+      dependencies.addRestoredFiles(files, { ...config, destinationModelKey }),
+    addGalleryAssetAsAttachment: (asset, role, allowedKinds, config) =>
+      dependencies.addGalleryAssetAsAttachment(asset, role, allowedKinds, { ...config, destinationModelKey }),
+  } satisfies RestoreComposerDependencies;
+}
+
 export async function restoreComposerFromPlan({
   plan,
   fallbackPrimaryInput,
@@ -345,17 +357,18 @@ export async function restoreComposerFromPlan({
   await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
   dependencies.setPresetInputValues(plan?.presetInputValues ?? {});
 
+  const mediaDestination = bindRestoreDestination(dependencies, targetModel.key);
   const restoredPrimaryInput = await restorePrimaryInput(
     sourceAssetId,
     plan?.primaryInput ?? fallbackPrimaryInput ?? null,
-    dependencies,
+    mediaDestination,
   );
 
   await restorePresetSlotInputs(plan, dependencies);
   const restoredReferenceInputCount = await restoreReferenceInputs(
     plan?.referenceInputs ?? fallbackReferenceInputs ?? [],
     isSeedanceModel(targetModel.key),
-    dependencies,
+    mediaDestination,
   );
 
   const expectsPrimaryInput = sourceAssetId != null || Boolean(plan?.primaryInput ?? fallbackPrimaryInput);

@@ -458,6 +458,7 @@ export function MediaStudio({
     validation,
     busyState,
     floatingComposerStatus,
+    draftReferenceStatus,
     mobileComposerCollapsed,
     outputCount,
     openPicker,
@@ -954,6 +955,7 @@ export function MediaStudio({
     onSetDragActive: setIsDragActive,
     onOpenPreview: openReferencePreview,
     feedback: formMessage,
+    draftReferenceStatus,
   };
   const editorUpload = {
     available: imageGuidance.editorCanAdd(

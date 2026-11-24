@@ -9,6 +9,7 @@ import {
 import type { MediaAsset, MediaModelSummary } from "@/lib/types";
 
 type StudioComposerGuardEffectsOptions = {
+  draftReady: boolean;
   presetReady: boolean;
   models: MediaModelSummary[];
   enabledModels: MediaModelSummary[];
@@ -50,6 +51,19 @@ type StudioComposerGuardEffectsOptions = {
   };
 };
 
+function trimComposerAttachments(
+  current: AttachmentRecord[],
+  remaining: Record<AttachmentRecord["kind"], number>,
+) {
+  const retained: AttachmentRecord[] = [];
+  for (const attachment of current) {
+    if (remaining[attachment.kind] <= 0) continue;
+    remaining[attachment.kind] -= 1;
+    retained.push(attachment);
+  }
+  return retained.length === current.length ? current : retained;
+}
+
 function fallbackModelKey(...catalogs: MediaModelSummary[][]) {
   for (const [first] of catalogs) {
     if (first?.key != null) return first.key;
@@ -58,6 +72,7 @@ function fallbackModelKey(...catalogs: MediaModelSummary[][]) {
 }
 
 export function useStudioComposerGuardEffects({
+  draftReady,
   presetReady,
   models,
   enabledModels,
@@ -140,6 +155,7 @@ export function useStudioComposerGuardEffects({
   }, [applyFallbackModel, currentModelEnabled, enabledModels, models, studioReadyModels]);
 
   useEffect(() => {
+    if (!draftReady) return;
     if (sourceAssetId == null) {
       setStagedSourceAssetSnapshot(null);
       return;
@@ -147,7 +163,7 @@ export function useStudioComposerGuardEffects({
     if (resolvedSourceAsset) {
       setStagedSourceAssetSnapshot(resolvedSourceAsset);
     }
-  }, [resolvedSourceAsset, setStagedSourceAssetSnapshot, sourceAssetId]);
+  }, [draftReady, resolvedSourceAsset, setStagedSourceAssetSnapshot, sourceAssetId]);
 
   useEffect(() => {
     if (!currentModelSupportsStructuredPresets) {
@@ -183,13 +199,6 @@ export function useStudioComposerGuardEffects({
   }, [presetReady, currentPresetCompatibleWithModel, selectedPresetId, setPresetInputValues, setPresetSlotStates, setSelectedPresetId, setValidation]);
 
   useEffect(() => {
-    if (seedanceComposer && sourceAssetId != null) {
-      setStagedSourceAssetSnapshot(null);
-      setSourceAssetId(null);
-    }
-  }, [seedanceComposer, setSourceAssetId, setStagedSourceAssetSnapshot, sourceAssetId]);
-
-  useEffect(() => {
     if (!presetReady) return;
     const nextValues: Record<string, string> = {};
     for (const field of structuredPresetTextFields) {
@@ -215,47 +224,18 @@ export function useStudioComposerGuardEffects({
     };
   }, []);
 
+  const shouldTrimStandardInputs = draftReady && !seedanceComposer;
   useEffect(() => {
+    if (!shouldTrimStandardInputs) return;
     const sourceKind = currentSourceAsset?.generation_kind ?? null;
     if ((sourceKind === "image" && maxImageInputs <= 0) || (sourceKind === "video" && maxVideoInputs <= 0)) {
       setStagedSourceAssetSnapshot(null);
       setSourceAssetId(null);
     }
-    setAttachments((current) => {
-      let remainingImages = Math.max(0, maxImageInputs - (sourceKind === "image" && maxImageInputs > 0 ? 1 : 0));
-      let remainingVideos = Math.max(0, maxVideoInputs - (sourceKind === "video" && maxVideoInputs > 0 ? 1 : 0));
-      let remainingAudios = Math.max(0, maxAudioInputs);
-      let changed = false;
-      const next: AttachmentRecord[] = [];
-      for (const attachment of current) {
-        if (attachment.kind === "images") {
-          if (remainingImages <= 0) {
-            changed = true;
-            if (attachment.previewUrl && attachment.file) {
-              URL.revokeObjectURL(attachment.previewUrl);
-            }
-            continue;
-          }
-          remainingImages -= 1;
-        } else if (attachment.kind === "videos") {
-          if (remainingVideos <= 0) {
-            changed = true;
-            if (attachment.previewUrl && attachment.file) {
-              URL.revokeObjectURL(attachment.previewUrl);
-            }
-            continue;
-          }
-          remainingVideos -= 1;
-        } else {
-          if (remainingAudios <= 0) {
-            changed = true;
-            continue;
-          }
-          remainingAudios -= 1;
-        }
-        next.push(attachment);
-      }
-      return changed ? next : current;
-    });
-  }, [currentSourceAsset, maxAudioInputs, maxImageInputs, maxVideoInputs, setAttachments, setSourceAssetId, setStagedSourceAssetSnapshot]);
+    setAttachments((current) => trimComposerAttachments(current, {
+      images: maxImageInputs - Number(sourceKind === "image"),
+      videos: maxVideoInputs - Number(sourceKind === "video"),
+      audios: maxAudioInputs,
+    }));
+  }, [currentSourceAsset, maxAudioInputs, maxImageInputs, maxVideoInputs, shouldTrimStandardInputs, setAttachments, setSourceAssetId, setStagedSourceAssetSnapshot]);
 }

@@ -69,6 +69,7 @@ export type ComposerStatusTone = "healthy" | "warning" | "danger";
 export type ComposerStatusMessage = {
   tone: ComposerStatusTone;
   text: string;
+  showInExpandedMobile?: boolean;
 };
 
 export type FloatingComposerStatus = ComposerStatusMessage & {

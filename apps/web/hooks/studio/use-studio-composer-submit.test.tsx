@@ -415,3 +415,19 @@ it.each([
     ).toBe(true);
   },
 );
+
+it("waits for a standard reference to finish restoring before requesting Enhance", () => {
+  const fetch = vi.fn().mockRejectedValue(new Error("Unexpected fetch"));
+  vi.stubGlobal("fetch", fetch);
+  const pending = {
+    id: "pending-file",
+    kind: "images" as const,
+    file: null,
+    previewUrl: null,
+    draftFilePending: true,
+  };
+  render(<EnhancementFlow attachments={[pending]} />);
+  fireEvent.click(screen.getByRole("button", { name: "Enhance", exact: true }));
+  expect(screen.getByText("Wait for your temporary references to finish loading.")).toBeTruthy();
+  expect(fetch).not.toHaveBeenCalled();
+});

@@ -14,12 +14,13 @@ npm run lint
 ```
 
 `format:check` is read-only and fails on formatting differences or tool errors.
-`format` writes only the same explicit initial file list:
+`format` writes only the same explicit file list:
 
 - `.prettierrc.json`
 - `package.json`
 - `apps/web/package.json`
 - `apps/web/lib/dependency-ownership.test.ts`
+- `apps/web/lib/studio-composer-draft-files.ts`
 - `scripts/static-analysis/FORMATTING.md`
 
 Root `lint` starts with `format:check`, so `lint:full` and the existing required

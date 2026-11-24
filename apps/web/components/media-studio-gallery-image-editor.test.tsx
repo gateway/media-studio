@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   cleanup,
   fireEvent,
   waitFor,
@@ -15,11 +16,24 @@ import { MediaStudio } from "@/components/media-studio";
 import type StudioImageEditorDialog from "@/components/studio/studio-image-editor-dialog";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import { writeStudioComposerDraft } from "@/lib/studio-composer-draft";
+import { updateDraftFiles } from "@/lib/studio-composer-draft-files";
 import type {
   MediaAsset,
   MediaModelSummary,
   MediaReference,
 } from "@/lib/types";
+
+const savedFiles = vi.hoisted(() => new Map<string, File>());
+
+vi.mock("@/lib/studio-composer-draft-files", () => ({
+  readDraftFiles: vi.fn(async (ids: string[]) =>
+    new Map([...savedFiles].filter(([id]) => ids.includes(id))),
+  ),
+  updateDraftFiles: vi.fn(async (added: Map<string, File>, removed: string[]) => {
+    added.forEach((file, id) => savedFiles.set(id, file));
+    removed.forEach((id) => savedFiles.delete(id));
+  }),
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/studio",
@@ -271,6 +285,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete window.__mediaStudioComposerDraft;
   window.sessionStorage.clear();
+  savedFiles.clear();
 });
 
 it("only switches after confirmation and reopens each image's own saved draft", async () => {
@@ -947,3 +962,33 @@ it("adds a library image without reviving its draft until Edit image and Apply",
   );
   expectOrdinaryReference();
 });
+
+it.each(["commits", "fails"] as const)(
+  "shows a reference write in the dialog until it %s",
+  async (outcome) => {
+    mockDraftRequests();
+    renderStudio(original, [upload("support")]);
+    const write = Promise.withResolvers<void>();
+    vi.mocked(updateDraftFiles).mockReturnValueOnce(write.promise);
+    fireEvent.drop(referenceDropTarget(), {
+      dataTransfer: { getData: () => "", files: [upload("pending-file").file] },
+    });
+
+    const savingText = "Saving temporary references. Wait before reloading.";
+    await screen.findByText(savingText);
+    fireEvent.click(screen.getByRole("button", { name: "Expand image references" }));
+    const dialog = within(screen.getByRole("dialog", { name: "References" }));
+    expect(dialog.getByText(savingText)).toBeTruthy();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+
+    await act(async () => {
+      if (outcome === "commits") write.resolve();
+      else write.reject(new Error("Storage unavailable"));
+    });
+
+    expect(dialog.queryByText(savingText)).toBeNull();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+    const error = dialog.queryByText(/Temporary references could not be saved/);
+    expect(Boolean(error)).toBe(outcome === "fails");
+  },
+);

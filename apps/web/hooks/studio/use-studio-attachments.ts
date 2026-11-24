@@ -43,6 +43,8 @@ type FileAddConfig = StudioAttachmentReplacement & {
   replaceImageIndex?: number | null;
 };
 
+type RestoredAttachmentConfig = FileAddConfig & { destinationModelKey?: string };
+
 type LibraryAddConfig = FileAddConfig & { successMessage?: string };
 
 function libraryStagingMessage(message?: string) {
@@ -51,7 +53,12 @@ function libraryStagingMessage(message?: string) {
 
 type UseStudioAttachmentsOptions = {
   attachments: AttachmentRecord[];
+  ownedAttachments?: AttachmentRecord[];
   seedanceComposer: boolean;
+  resolveRestoreDestination?: (modelKey: string) => {
+    seedanceComposer: boolean;
+    setAttachments: Dispatch<SetStateAction<AttachmentRecord[]>>;
+  };
   maxImageInputs: number;
   maxVideoInputs: number;
   maxAudioInputs: number;
@@ -227,7 +234,9 @@ function canStageAttachment(mounted: boolean, config: FileAddConfig) {
 
 export function useStudioAttachments({
   attachments,
+  ownedAttachments = attachments,
   seedanceComposer,
+  resolveRestoreDestination,
   maxImageInputs,
   maxVideoInputs,
   maxAudioInputs,
@@ -239,7 +248,7 @@ export function useStudioAttachments({
   setPresetSlotStates,
 }: UseStudioAttachmentsOptions) {
   const { mounted, checkAfterCommit } =
-    useDecodedReplacementCleanup(attachments);
+    useDecodedReplacementCleanup(ownedAttachments);
 
   function stagePickedAttachments(
     next: AttachmentRecord[],
@@ -438,22 +447,30 @@ export function useStudioAttachments({
     }
   }
 
+  function restoredAttachmentDestination(modelKey?: string) {
+    if (modelKey && resolveRestoreDestination) return resolveRestoreDestination(modelKey);
+    return { seedanceComposer, setAttachments };
+  }
+
   async function addRestoredFiles(
     fileList: FileList | File[] | null,
-    config: FileAddConfig = {},
+    config: RestoredAttachmentConfig = {},
   ) {
     const incomingFiles = Array.from(fileList ?? []);
     if (!incomingFiles.length) return;
-    const placement = resolveFilePlacement(config, seedanceComposer);
+    // Retry and revise may select another model before this captured action runs.
+    const { seedanceComposer: seedance, setAttachments: update } =
+      restoredAttachmentDestination(config.destinationModelKey);
+    const placement = resolveFilePlacement(config, seedance);
     const restoredMetadata = incomingFiles.map((file) => ({
       kind: config.allowedKinds?.[0] ?? classifyFile(file),
     }));
     const nextAttachments = await decodePickedAttachments(
       incomingFiles,
       restoredMetadata,
-      placement.explicitRole ?? (seedanceComposer ? "reference" : null),
+      placement.explicitRole ?? (seedance ? "reference" : null),
     );
-    setAttachments((current) =>
+    update((current) =>
       applyAttachmentInsertOrReplace(current, nextAttachments, {
         insertImageIndex: placement.insertImageIndex,
         replaceImageIndex: placement.replaceImageIndex,
@@ -471,7 +488,7 @@ export function useStudioAttachments({
       | "replaceImageIndex"
       | "replaceAttachmentId"
       | "claimSourceAsset"
-    > = {},
+    > & Pick<RestoredAttachmentConfig, "destinationModelKey"> = {},
   ) {
     if (!asset) {
       setFormMessage({
@@ -524,7 +541,8 @@ export function useStudioAttachments({
               ? "audio/wav"
               : "image/png"),
       });
-      await addFiles([file], {
+      const stageFiles = placement.destinationModelKey ? addRestoredFiles : addFiles;
+      await stageFiles([file], {
         ...placement,
         ...(role != null ? { role } : {}),
         allowedKinds: allowedKinds?.length

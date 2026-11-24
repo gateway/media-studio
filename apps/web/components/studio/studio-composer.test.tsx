@@ -4,16 +4,19 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StudioComposer } from "@/components/studio/studio-composer";
+import type { FloatingComposerStatus } from "@/lib/media-studio-contract";
 
 function renderComposer(
   options: {
     collapsed?: boolean;
     mobileExpanded?: boolean;
+    status?: FloatingComposerStatus;
     immersive?: boolean;
     onToggle?: () => void;
     onToggleMobile?: () => void;
   } = {},
 ) {
+  const mobileExpanded = Boolean(options.mobileExpanded);
   return render(
     <StudioComposer
       immersive={options.immersive ?? false}
@@ -23,8 +26,8 @@ function renderComposer(
         ) : null
       }
       composerCollapsed={options.collapsed ?? false}
-      mobileComposerCollapsed={!options.mobileExpanded}
-      mobileComposerExpanded={options.mobileExpanded ?? false}
+      mobileComposerCollapsed={!mobileExpanded}
+      mobileComposerExpanded={mobileExpanded}
       currentModelLabel="Nano Banana Pro"
       formattedRemainingCredits="5.8k"
       estimatedCredits="~6 cr"
@@ -33,7 +36,7 @@ function renderComposer(
       referenceInputs={<div>Seedance reference strip</div>}
       mobileInputsContent={<div>Mobile reference inputs</div>}
       sourceAttachmentStrip={<div>Source attachment strip</div>}
-      floatingComposerStatus={null}
+      floatingComposerStatus={options.status ?? null}
       onToggleCollapsed={options.onToggleMobile ?? vi.fn()}
       onToggleComposerCollapsed={options.onToggle ?? vi.fn()}
     >
@@ -111,6 +114,18 @@ describe("StudioComposer", () => {
       screen.getByText("Seedance reference strip").parentElement?.className,
     ).toContain("studio-composer-body");
   });
+  it("shows a temporary reference storage failure in the expanded mobile composer", () => {
+    const text = "Temporary references could not be saved.";
+    const { container } = renderComposer({
+      mobileExpanded: true,
+      status: { tone: "danger", text, visible: true, showInExpandedMobile: true },
+    });
+    const banner = container.querySelector(".studio-composer-status");
+
+    expect(banner?.textContent).toContain(text);
+    expect(banner?.classList.contains("hidden")).toBe(false);
+  });
+
   it("shows one model picker and leaves balance to the header in expanded mobile chrome", () => {
     const onToggleMobile = vi.fn();
     renderComposer({ immersive: true, mobileExpanded: true, onToggleMobile });

@@ -82,6 +82,7 @@ export type StudioReferenceManagerProps = {
   onSetDragActive: (active: boolean) => void;
   onOpenPreview: (preview: StudioReferencePreview) => void;
   feedback?: ComposerStatusMessage | null;
+  draftReferenceStatus?: ComposerStatusMessage | null;
 };
 
 type ReferenceTabsProps = {
@@ -624,6 +625,7 @@ export function StudioReferenceManager({
   onSetDragActive,
   onOpenPreview,
   feedback,
+  draftReferenceStatus,
 }: StudioReferenceManagerProps & {
   groups: StudioReferenceGroup[];
   dropOnStrip?: boolean;
@@ -672,7 +674,9 @@ export function StudioReferenceManager({
           {...viewProps}
           modelLabel={modelLabel}
           suspended={suspended}
-          feedback={feedback === feedbackAtOpen ? null : feedback}
+          feedback={
+            draftReferenceStatus ?? (feedback === feedbackAtOpen ? null : feedback)
+          }
           onClose={() => onExpandedChange(false)}
         />
       )}

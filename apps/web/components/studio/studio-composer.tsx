@@ -30,6 +30,13 @@ type StudioComposerProps = {
   children: React.ReactNode;
 };
 
+function composerStatusPlacement(mobileExpanded: boolean, showInExpandedMobile?: boolean) {
+  if (!mobileExpanded) return "mx-auto";
+  return showInExpandedMobile
+    ? "absolute inset-x-0 bottom-20 z-10 md:static md:mx-auto"
+    : "hidden md:block md:mx-auto";
+}
+
 export function StudioComposer({
   immersive,
   composerCollapsed,
@@ -81,7 +88,10 @@ export function StudioComposer({
         <div
           className={cn(
             "studio-composer-status pointer-events-none mb-3 w-full transition duration-300 ease-out",
-            mobileComposerExpanded ? "hidden md:block md:mx-auto" : "mx-auto",
+            composerStatusPlacement(
+              mobileComposerExpanded,
+              floatingComposerStatus.showInExpandedMobile,
+            ),
             immersive ? "max-w-[1480px]" : "max-w-[1240px]",
             floatingComposerStatus.visible
               ? "translate-y-0 opacity-100"

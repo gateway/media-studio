@@ -12,6 +12,7 @@ import {
   studioValidationReady,
   type StructuredPresetImageSlot,
 } from "@/lib/media-studio-helpers";
+import { pendingDraftFileError } from "@/lib/studio-composer-draft";
 import { normalizeImageFileForUpload } from "@/lib/studio-composer-file-utils";
 import type { StudioImageGuidanceInput } from "@/lib/studio-image-guidance-storage";
 import { studioDebug } from "@/lib/studio-debug";
@@ -108,6 +109,11 @@ function writeComposerRequestOptions(form: FormData, options: UseStudioComposerS
     const { source, revision } = options.imageGuidance;
     form.set("image_guidance", JSON.stringify({ source, revision }));
   }
+}
+
+function enhancementRequirement(options: UseStudioComposerSubmitOptions) {
+  return pendingDraftFileError(options.attachments) ?? options.presetRequirementError ??
+    (options.seedanceComposer ? options.missingRequiredInputError : null);
 }
 
 export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions) {
@@ -234,10 +240,11 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
       options.setEnhanceError(options.multiShotScriptError);
       return;
     }
-    if (options.presetRequirementError) {
+    const requirement = enhancementRequirement(options);
+    if (requirement) {
       options.setEnhanceDialogOpen(true);
       options.setEnhancePreview(null);
-      options.setEnhanceError(options.presetRequirementError);
+      options.setEnhanceError(requirement);
       return;
     }
     options.setEnhanceDialogOpen(true);

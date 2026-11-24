@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   FLOATING_COMPOSER_STATUS_FADE_MS,
   FLOATING_COMPOSER_STATUS_MS,
+  type AttachmentRecord,
   type ComposerStatusMessage,
 } from "@/lib/media-studio-contract";
 import {
@@ -50,14 +51,15 @@ import {
   selectedPromptObjects,
 } from "@/lib/studio-gallery";
 import {
+  pendingDraftFileError,
   readStudioComposerDraft,
-  type StudioComposerDraft,
 } from "@/lib/studio-composer-draft";
 import { resolveImageMaxBytes } from "@/lib/studio-composer-file-utils";
 import { deriveStudioEnhancementState } from "@/lib/studio-enhancement-state";
 import {
   studioPresetRequirementError,
   studioRequiredInputError,
+  seedanceInputError,
 } from "@/lib/studio-composer-requirements";
 import { insertStudioPromptSnippet } from "@/lib/studio-prompt-snippets";
 import { resolveStudioComposerInputRail } from "@/lib/studio-model-support";
@@ -80,6 +82,14 @@ import type {
   MediaQueueSettings,
   MediaSystemPrompt,
 } from "@/lib/types";
+
+function selectComposerAttachmentList<T>(seedance: boolean, dedicated: T, standard: T) {
+  return seedance ? dedicated : standard;
+}
+
+function standardComposerValue<T>(seedance: boolean, value: T) {
+  return seedance ? null : value;
+}
 
 type UseStudioComposerParams = {
   models: MediaModelSummary[];
@@ -145,7 +155,7 @@ export function useStudioComposer({
   showActivity,
   refreshCreditBalance,
 }: UseStudioComposerParams) {
-  const draftRef = useRef<StudioComposerDraft | null | undefined>(undefined);
+  const draftRef = useRef<ReturnType<typeof readStudioComposerDraft> | undefined>(undefined);
   const [draftPersistenceEnabled, setDraftPersistenceEnabled] = useState(false);
   const [imageGuidanceTargetId, setImageGuidanceTargetId] =
     useState<string | null>(null);
@@ -188,7 +198,7 @@ export function useStudioComposer({
     enhanceBusy,
     enhancePreview,
     enhanceError,
-    attachments,
+    attachments: draftAttachments,
     stagedSourceAssetSnapshot,
     isDragActive,
     validation,
@@ -211,7 +221,7 @@ export function useStudioComposer({
     setEnhanceBusy,
     setEnhancePreview,
     setEnhanceError,
-    setAttachments,
+    setAttachments: setDraftAttachments,
     setStagedSourceAssetSnapshot,
     setIsDragActive,
     setValidation,
@@ -222,6 +232,21 @@ export function useStudioComposer({
     setOpenPicker,
     setLastStructuredPresetModelKey,
   } = composerState.setters;
+
+  const [seedanceAttachments, setSeedanceAttachments] = useState<AttachmentRecord[]>([]);
+  // A pending decode can still commit to its original list after a model switch.
+  const ownedAttachments = useMemo(
+    () => [...draftAttachments, ...seedanceAttachments],
+    [draftAttachments, seedanceAttachments],
+  );
+  const seedanceComposer = isSeedanceModel(modelKey);
+  const { attachments, setAttachments } = selectComposerAttachmentList(
+    seedanceComposer,
+    { attachments: seedanceAttachments, setAttachments: setSeedanceAttachments },
+    { attachments: draftAttachments, setAttachments: setDraftAttachments },
+  );
+  const activeSourceAssetId = standardComposerValue(seedanceComposer, sourceAssetId);
+  const pendingFileError = pendingDraftFileError(attachments);
 
   useEffect(() => {
     if (draftRef.current !== undefined) {
@@ -240,7 +265,8 @@ export function useStudioComposer({
       setPresetInputValues(draft.presetInputValues);
       setPresetSlotStates(draft.presetSlotStates);
       setOptionValues(draft.optionValues);
-      setAttachments(draft.attachments);
+      setDraftAttachments(draft.attachments);
+      setSeedanceAttachments(draft.seedanceAttachments);
       setStagedSourceAssetSnapshot(draft.stagedSourceAssetSnapshot);
       setOutputCount(draft.outputCount ?? 1);
       setLastStructuredPresetModelKey(
@@ -249,7 +275,7 @@ export function useStudioComposer({
     }
     setDraftPersistenceEnabled(true);
   }, [
-    setAttachments,
+    setDraftAttachments,
     setLastStructuredPresetModelKey,
     setModelKey,
     setOptionValues,
@@ -277,7 +303,7 @@ export function useStudioComposer({
   const resolvedSourceAsset =
     findMediaAssetById(sourceAssetId, localAssets, favoriteAssets) ?? null;
   const currentSourceAsset = resolveComposerSourceAsset(
-    sourceAssetId,
+    activeSourceAssetId,
     stagedSourceAssetSnapshot,
     localAssets,
     favoriteAssets,
@@ -307,7 +333,6 @@ export function useStudioComposer({
   const currentModelSupportsStructuredPresets =
     modelSupportsStructuredImagePreset(currentModel, false) ||
     modelSupportsStructuredImagePreset(currentModel, true);
-  const seedanceComposer = isSeedanceModel(modelKey);
   const maxConcurrentJobs = Math.max(
     1,
     queueSettings?.max_concurrent_jobs ?? 10,
@@ -357,9 +382,40 @@ export function useStudioComposer({
   const stagedVideoCount =
     videoAttachments.length + (sourceAssetIsVideo ? 1 : 0);
   const stagedAudioCount = audioAttachments.length;
-  useStudioComposerDraftEffects({
+  const showFloatingComposerBanner = useCallback(
+    (
+      message: ComposerStatusMessage | null,
+      autoHideMs = FLOATING_COMPOSER_STATUS_MS,
+    ) => {
+      if (floatingComposerHideTimerRef.current) {
+        window.clearTimeout(floatingComposerHideTimerRef.current);
+        floatingComposerHideTimerRef.current = null;
+      }
+      if (floatingComposerClearTimerRef.current) {
+        window.clearTimeout(floatingComposerClearTimerRef.current);
+        floatingComposerClearTimerRef.current = null;
+      }
+      if (!message?.text) {
+        setFloatingComposerStatus(null);
+        return;
+      }
+      setFloatingComposerStatus({ ...message, visible: true });
+      floatingComposerHideTimerRef.current = window.setTimeout(() => {
+        setFloatingComposerStatus((current) =>
+          current ? { ...current, visible: false } : null,
+        );
+        floatingComposerClearTimerRef.current = window.setTimeout(() => {
+          setFloatingComposerStatus(null);
+        }, FLOATING_COMPOSER_STATUS_FADE_MS);
+      }, autoHideMs);
+    },
+    [setFloatingComposerStatus],
+  );
+
+  const draftReferenceStatus = useStudioComposerDraftEffects({
     initialDraft: draftRef.current ?? null,
-    persistenceEnabled: draftPersistenceEnabled && !presetDetailPending,
+    persistenceEnabled: draftPersistenceEnabled,
+    presetDetailPending,
     sourceAssetId,
     imageGuidanceTargetId,
     modelKey,
@@ -369,11 +425,13 @@ export function useStudioComposer({
     presetInputValues,
     presetSlotStates,
     optionValues,
-    attachments,
+    attachments: draftAttachments,
+    seedanceAttachments,
     stagedSourceAssetSnapshot,
     outputCount,
     lastStructuredPresetModelKey,
-    setAttachments,
+    setAttachments: setDraftAttachments,
+    setSeedanceAttachments,
     setPresetSlotStates,
   });
 
@@ -501,9 +559,9 @@ export function useStudioComposer({
     attachments,
     sourceAsset: currentSourceAsset,
   });
-  const missingRequiredInputError = useMemo(
+  const requiredInputError = useMemo(
     () =>
-      studioRequiredInputError({
+      seedanceInputError(currentModel, attachments) ?? studioRequiredInputError({
         slots: standardComposerLayout.slots,
         model: currentModel,
         attachments,
@@ -522,6 +580,7 @@ export function useStudioComposer({
       standardComposerLayout.slots,
     ],
   );
+  const missingRequiredInputError = pendingFileError ?? requiredInputError;
   const firstPresetSlotPreview =
     structuredPresetImageSlots
       .map((slot) => presetSlotStates[slot.key]?.previewUrl)
@@ -618,6 +677,7 @@ export function useStudioComposer({
       : Boolean(prompt.trim());
   const canSubmit =
     busyState === "idle" &&
+    !pendingFileError &&
     !presetRequirementError &&
     composerHasSubmittableInput;
   const composerStatusMessage =
@@ -650,6 +710,7 @@ export function useStudioComposer({
     maxAudioInputs > 0 && stagedAudioCount < maxAudioInputs;
 
   useStudioComposerGuardEffects({
+    draftReady: draftPersistenceEnabled,
     presetReady: draftPersistenceEnabled && !presetDetailPending,
     models,
     enabledModels,
@@ -672,7 +733,7 @@ export function useStudioComposer({
     maxImageInputs,
     maxVideoInputs,
     maxAudioInputs,
-    attachments,
+    attachments: ownedAttachments,
     presetSlotStates,
     setters: {
       setModelKey,
@@ -687,7 +748,7 @@ export function useStudioComposer({
       setOptionValues,
       setPresetInputValues,
       setPresetSlotStates,
-      setAttachments,
+      setAttachments: setDraftAttachments,
     },
   });
 
@@ -724,32 +785,6 @@ export function useStudioComposer({
     }, 4200);
   }, [busyState, formMessage, setFormMessage]);
 
-  function showFloatingComposerBanner(
-    message: ComposerStatusMessage | null,
-    autoHideMs = FLOATING_COMPOSER_STATUS_MS,
-  ) {
-    if (floatingComposerHideTimerRef.current) {
-      window.clearTimeout(floatingComposerHideTimerRef.current);
-      floatingComposerHideTimerRef.current = null;
-    }
-    if (floatingComposerClearTimerRef.current) {
-      window.clearTimeout(floatingComposerClearTimerRef.current);
-      floatingComposerClearTimerRef.current = null;
-    }
-    if (!message?.text) {
-      setFloatingComposerStatus(null);
-      return;
-    }
-    setFloatingComposerStatus({ ...message, visible: true });
-    floatingComposerHideTimerRef.current = window.setTimeout(() => {
-      setFloatingComposerStatus((current) =>
-        current ? { ...current, visible: false } : null,
-      );
-      floatingComposerClearTimerRef.current = window.setTimeout(() => {
-        setFloatingComposerStatus(null);
-      }, FLOATING_COMPOSER_STATUS_FADE_MS);
-    }, autoHideMs);
-  }
 
   function updateOption(optionKey: string, value: unknown) {
     setOptionValues((current) => {
@@ -785,7 +820,15 @@ export function useStudioComposer({
     clearPresetSlotStateValues,
   } = useStudioAttachments({
     attachments,
+    ownedAttachments,
     seedanceComposer,
+    resolveRestoreDestination(targetModelKey) {
+      const seedance = isSeedanceModel(targetModelKey);
+      return {
+        seedanceComposer: seedance,
+        setAttachments: selectComposerAttachmentList(seedance, setSeedanceAttachments, setDraftAttachments),
+      };
+    },
     maxImageInputs,
     maxVideoInputs,
     maxAudioInputs,
@@ -808,7 +851,8 @@ export function useStudioComposer({
     model: currentModel,
     output: requestOptions.output_format,
     enabled: composerInputRail === "multi-image",
-    appliedSource: imageGuidanceTargetId,
+    appliedSource: standardComposerValue(seedanceComposer, imageGuidanceTargetId),
+    restoringAttachments: Boolean(pendingFileError),
     setAppliedSource: setImageGuidanceTargetId,
     prompt,
     setPrompt,
@@ -816,12 +860,8 @@ export function useStudioComposer({
     promoteOriginal,
   });
   function clearStagedMedia() {
-    for (const attachment of attachments) {
-      if (attachment.previewUrl && attachment.file) {
-        URL.revokeObjectURL(attachment.previewUrl);
-      }
-    }
-    setAttachments([]);
+    setDraftAttachments([]);
+    setSeedanceAttachments([]);
     clearSourceAsset();
   }
 
@@ -962,7 +1002,7 @@ export function useStudioComposer({
     structuredPresetImageSlots,
     presetSlotStates,
     currentImageMaxBytes,
-    sourceAssetId,
+    sourceAssetId: activeSourceAssetId,
     attachments,
     imageGuidance: imageGuidance.guidance,
     imageGuidanceBlocked: imageGuidance.blocked,
@@ -1039,7 +1079,7 @@ export function useStudioComposer({
     optionSignature,
     selectedPresetId,
     selectedPromptSignature,
-    sourceAssetId,
+    activeSourceAssetId,
     attachmentSignature,
     imageGuidance.guidance?.revision,
     imageGuidance.blocked,
@@ -1069,7 +1109,8 @@ export function useStudioComposer({
       isDragActive,
       validation,
       busyState,
-      floatingComposerStatus,
+      floatingComposerStatus: draftReferenceStatus ?? floatingComposerStatus,
+      draftReferenceStatus,
       mobileComposerCollapsed,
       outputCount,
       openPicker,

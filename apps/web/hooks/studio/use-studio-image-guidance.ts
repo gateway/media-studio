@@ -24,6 +24,7 @@ type GuidanceOptions = {
   output: unknown;
   enabled: boolean;
   appliedSource: string | null;
+  restoringAttachments?: boolean;
   setAppliedSource: (source: string | null) => void;
   prompt: string;
   setPrompt: (prompt: string) => void;
@@ -175,14 +176,14 @@ function guidanceIncompatible(
 }
 
 function appliedImageSource(
-  { appliedSource, setAppliedSource }: GuidanceOptions,
+  { appliedSource, restoringAttachments, setAppliedSource }: GuidanceOptions,
   firstImage: ImageEditorSource | null,
   editorOpen: boolean,
 ) {
   if (firstImage?.id === appliedSource) return firstImage.draftKey;
   // A canceled editor session may put image 1 back. Other replacements and
   // removals detach the selection without deleting the saved image draft.
-  if (appliedSource && !editorOpen) setAppliedSource(null);
+  if (appliedSource && !editorOpen && !restoringAttachments) setAppliedSource(null);
   return null;
 }
 

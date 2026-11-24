@@ -1,6 +1,8 @@
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import {
   isPresetSlotFilled,
+  isSeedanceModel,
+  modelInputLimit,
   type PresetSlotState,
   type StandardComposerLayout,
   type StructuredPresetImageSlot,
@@ -72,6 +74,36 @@ function requiredImageCountError(
   return required === 1
     ? "Add a source image before generating with this image-to-image model."
     : `Add ${required} source images before generating with this image-to-image model.`;
+}
+
+function seedanceFrameError(firstFrames: number, lastFrames: number, references: number) {
+  if (lastFrames > 0 && firstFrames === 0)
+    return "Add a start frame before the end frame.";
+  if (references > 0 && firstFrames > 0)
+    return "Use either frames or references. Remove one group before generating.";
+  if (firstFrames > 1 || lastFrames > 1)
+    return "Use at most one start frame and one end frame.";
+  return null;
+}
+
+export function seedanceInputError(model: MediaModelSummary | null, attachments: AttachmentRecord[]) {
+  if (!isSeedanceModel(model?.key)) return null;
+  const firstFrames = attachments.filter(({ role }) => role === "first_frame");
+  const lastFrames = attachments.filter(({ role }) => role === "last_frame");
+  const references = attachments.filter(({ role }) => role === "reference");
+  const frameError = seedanceFrameError(firstFrames.length, lastFrames.length, references.length);
+  if (frameError) return frameError;
+  const limits = [
+    ["images", "image_inputs"],
+    ["videos", "video_inputs"],
+    ["audios", "audio_inputs"],
+  ] as const;
+  for (const [kind, input] of limits) {
+    const limit = modelInputLimit(model, input);
+    if (references.filter((attachment) => attachment.kind === kind).length > limit)
+      return `This model accepts at most ${limit} reference ${kind === "audios" ? "audio files" : kind}.`;
+  }
+  return null;
 }
 
 export function studioRequiredInputError({
