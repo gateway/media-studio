@@ -13,6 +13,7 @@ Media Studio shortcuts are ignored while you are typing in a field or when a blo
 | `P` | Open Presets |
 | `S` | Open Settings |
 | `I` | Open Reference Library |
+| `C` | Collapse or expand the Studio composer |
 | `ArrowLeft` / `ArrowRight` | Move through selected gallery assets |
 | `Escape` | Close the asset inspector or lightbox |
 | `ArrowUp` / `ArrowDown` | Move through prompt reference suggestions |
@@ -33,10 +34,15 @@ Media Studio shortcuts are ignored while you are typing in a field or when a blo
 | Click Add in an empty preset image slot | Choose **Upload file** or **Choose from library** to fill that named slot |
 | Click the dropdown in the bottom-right corner of a reference | Choose **Upload file** or **Choose from library** to replace that reference in place |
 | Drag the desktop composer divider | Resize the composer without changing the draft |
+| Click the arrow in the center of the desktop composer divider | Collapse the composer; click the left-edge arrow to reopen it at its saved width |
 | Drag a gallery image onto a staged image reference | Replace that reference in place |
 | Drop a gallery image or an image file onto the Add reference area | Append a reference if the model's reference count shows room, including while editing guidance |
 | Click Expand image references | Manage references and the image to edit in a larger view |
 | Click or drag onto a thumbnail drop area | Choose or upload a thumbnail image |
+
+### Reference recovery
+
+Uploaded reference files can survive a reload in the same browser tab. This is temporary browser storage, not a permanent library import or backup. Stored files expire seven days after their last save, and clearing browser data or losing the tab's session can prevent recovery. Studio shows pending saves and storage failures; keep the original file if you need it later. Switching between standard references and Seedance inputs preserves their separate lists.
 
 ### Image editor
 
