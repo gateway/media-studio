@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "contract": "58a8525ead0b366fd35a43137e7863b895519a9d47d1414882af6e15d7d2d1e5",
+  "contract": "622194ef88676c3abbeddeb8ba85768a449dc9f0579d4f35b7688cceb9438ac1",
   "metadata": {
     "files": {
-      "package-lock.json": "d41542b5aec0a3748ac04e5b7563c2ea719b1af731029d439ee2fdb31c86107b",
+      "package-lock.json": "8a20aa96d08c19e0bed24fb8636fd6f4de22504ee2cb6a1804552301dbf8eb50",
       "dependency-cruiser.config.cjs": "c35e33872173427b44dd540685de6e01ba5f545e40e28d208fa749144e765adf",
       "jscpd.config.json": "0bafba536df0d94f6de1ccf822d7354832b90293545ef622f9a2833c93136c49",
       "apps/web/tsconfig.json": "9d4f94ee8caca352f8d2bd015b926ed965becb47567ab794675ae2cbcbc947a7",
