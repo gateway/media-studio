@@ -87,6 +87,7 @@ const originalRevokeObjectUrl = URL.revokeObjectURL;
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.mocked(buildAttachmentPreviewUrl).mockReset();
   probeVideoMetadataMock.mockReset();
   URL.createObjectURL = originalCreateObjectUrl;
   URL.revokeObjectURL = originalRevokeObjectUrl;

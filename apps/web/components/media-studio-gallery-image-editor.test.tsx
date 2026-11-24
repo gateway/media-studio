@@ -16,7 +16,7 @@ import { MediaStudio } from "@/components/media-studio";
 import type StudioImageEditorDialog from "@/components/studio/studio-image-editor-dialog";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import { writeStudioComposerDraft } from "@/lib/studio-composer-draft";
-import { updateDraftFiles } from "@/lib/studio-composer-draft-files";
+import { readDraftFiles, updateDraftFiles } from "@/lib/studio-composer-draft-files";
 import type {
   MediaAsset,
   MediaModelSummary,
@@ -282,6 +282,8 @@ function editorDialog() {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.mocked(readDraftFiles).mockReset();
+  vi.mocked(updateDraftFiles).mockReset();
   vi.unstubAllGlobals();
   delete window.__mediaStudioComposerDraft;
   window.sessionStorage.clear();
