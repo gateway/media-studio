@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "91582be1d765844b2fcb9770ec6ce842741c47f0f6f675bc41797c5a965165ba",
+  "contract": "0ceb1a8d70dfcad57841ef4c716d113a85d3d7b384a97e29be853f73815b70fc",
   "metadata": {
     "versions": {
       "stylelint": "17.16.0",
@@ -15,7 +15,7 @@
     ],
     "files": {
       "stylelint.config.mjs": "450518f5b1f7892f36afbf5762730df8c1818f328b6c6d72576d20d02fc9d79a",
-      "package-lock.json": "e874d1beeef30924d0eb74518b177e305e045db7b9982f754579707c459b8bbd",
+      "package-lock.json": "61305c428a7723d7768953569bcc7bc33aa5da81cb87bccd9bceafd21836aa73",
       "scripts/static-analysis/css.mjs": "93277f0be38bf2e449636af9055f996f8cfb8efb6f9a416cc4eb707509ebc9ca",
       "scripts/static-analysis/css-policy.mjs": "244a770f9dfad9f20804acf5fdc3673e08e254b32d1e813092ca81bc79332c54",
       "scripts/check_style_drift.py": "697bdb704b862545c867b69113f9b2d369a742c47040b7d32494bf6c7c51545f"

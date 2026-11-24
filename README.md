@@ -12,7 +12,7 @@ Choose from GPT Image, Nano Banana, Seedance, Kling, and Suno through [Kie AI](h
 
 ## Install and start
 
-Have **Git, Python 3, and Node.js LTS** installed. For live generation, you'll also need a [Kie AI account](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42), an API key, and credits. You can complete setup without a key and add it later.
+Have **Git and Node.js 22.23.5 with npm** installed. Onboarding downloads its own Python 3.11 runtime. For live generation, you'll also need a [Kie AI account](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42), an API key, and credits. You can complete setup without a key and add it later.
 
 The onboarding helper handles dependencies, configuration, the local database, and starter presets. It prompts for your KIE API key and checks whether Codex Local is available for optional AI prompt tools.
 
@@ -95,6 +95,7 @@ Need help? Start with the [macOS guide](docs/getting-started-mac.md), [prerequis
 ## Make more with your media
 
 - **Generate and revise.** Create images from text, edit images with references, animate stills, direct video with first and last frames, or guide motion with a driving clip. Model-specific controls expose the inputs and options each model supports.
+- **Guide image edits.** Choose **Edit image** on a supported still image, paint a selection or draw annotations, then **Apply**. The original remains intact, with supporting references kept in order. Guidance does not guarantee exact targeting. See [editor controls and draft retention](docs/keyboard-mouse-controls.md#image-editor).
 - **Pick up where you left off.** Create Revision restores an earlier asset's prompt, model, settings, and reference media. Retry failed jobs or bring previous outputs back into the composer.
 - **Keep a creative library.** Browse your local gallery, organize work into Projects, and reuse images from the Reference Library without losing the global view of your work.
 - **Make a look repeatable.** Media Presets combine prompt templates, editable fields, image slots, model defaults, and thumbnails. Import and export bundles to share them between installs.
@@ -151,6 +152,8 @@ Use optional AI providers for prompt enhancement, drafting, and supported text o
 
 See [AI prompt tools](#ai-prompt-tools) for setup and supported uses. Media Assistant currently requires Codex Local.
 
+GPT Image 2.6 numeric still-image estimates require the companion SDK pricing update; see [delivery status and supported settings](docs/pricing-integration.md#sdk-delivery-for-110). Unsupported requests show usage-based pricing.
+
 Use **Models** for the current catalog and supported options, and **Pricing** for cost estimates. Pricing lists each model’s billing unit and base rate; expand a row for example totals in USD and credits, option adjustments, and source details. Recorded text-model usage appears below the catalog. Kie can change availability, rules, and credit costs; displayed prices are estimates and the final charge is determined by Kie.
 
 Media Studio is not affiliated with Kie AI. The Kie links above are affiliate links that help support the project.
@@ -185,7 +188,7 @@ The Assistant entry in Graph Studio shows setup guidance until its requirements 
 
 ## AI prompt tools
 
-Configure optional text and vision providers in **Settings → AI** (`/settings/llms`):
+Configure optional text and vision providers in **Settings → Connections**, then choose their task models in **Settings → AI Models** (`/settings/llms`):
 
 - **Codex Local** uses your local Codex login for prompt enhancement, Prompt Recipe drafting, and Graph prompt nodes.
 - **OpenRouter** provides hosted prompt enhancement and drafting, with recorded usage spending for supported Studio calls.
@@ -201,7 +204,7 @@ These providers support prompt work; image, video, and music generation use thei
 | `N` | Open Graph Studio |
 | `P` | Open Presets |
 | `S` | Open Settings |
-| `C` | Toggle the bottom console |
+| `C` | Collapse/expand the Studio composer; toggle the console in Graph Studio |
 | `M` | Minimize or restore Media Assistant in Graph Studio |
 | `Cmd/Ctrl+Z` | Undo |
 | Right-click empty Graph canvas | Open node search at the pointer |
@@ -216,7 +219,7 @@ These providers support prompt work; image, video, and music generation use thei
 - [Media Assistant setup](docs/media-assistant-setup.md) · [Media Assistant details](docs/media-assistant.md)
 - [Graph node library](docs/graph-studio-node-library.md)
 - [Advanced runtime](docs/advanced-runtime.md) · [Pricing integration](docs/pricing-integration.md)
-- [Release notes](docs/releases/v1.0.9.md)
+- [1.1.0 release candidate notes](docs/releases/v1.1.0.md) · [Safe update and rollback](docs/updating-and-rollback.md)
 
 ## License
 

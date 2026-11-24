@@ -1,5 +1,7 @@
 # Media Studio Setup for Windows
 
+Updating an existing installation? Follow [safe update and rollback](updating-and-rollback.md) first; keep your database, environment and media backups together. The verified release runtime is Node.js 22.23.5.
+
 Use this path if you want a native Windows setup without WSL2.
 
 ## 1. Install prerequisites
@@ -7,7 +9,7 @@ Use this path if you want a native Windows setup without WSL2.
 Make sure these are available in PowerShell:
 
 - `git`
-- Node.js LTS with `node` and `npm`
+- Node.js 22.23.5 with `node` and `npm`
 
 Video thumbnails, posters, and browser-friendly playback derivatives are handled by the shared `kie-api` Python environment. If you already have a system FFmpeg install, KIE API can use it, but Windows setup does not require a separate FFmpeg install.
 
@@ -66,9 +68,7 @@ You can also configure these optional advanced providers later:
 
 These are optional. Users can still generate media without them.
 
-After onboarding, the shared provider defaults live in:
-
-- the AI settings URL printed by the launcher. On a default free-port launch, that is `http://127.0.0.1:3000/settings/llms`
+After onboarding, save optional provider keys/endpoints in **Settings → Connections** (`/settings/connections`), then select task providers/models in **Settings → AI Models** (`/settings/llms`). Use the actual URL printed by the launcher.
 
 ## 6. Start the app
 
@@ -85,7 +85,7 @@ Then open the URL printed by the launcher. On a default free-port launch, those 
 
 If port `3000` is busy, the launcher picks another web port and prints the actual temporary Studio URL.
 
-The Windows start script starts the API and web app together in one PowerShell window, checks the sibling `kie-api` checkout for new releases, offers a fast-forward update when safe, checks migration safety, creates a database backup before pending migrations, refreshes shared Python dependencies and the production web build if needed, writes runtime logs under `data\runtime\`, waits for readiness, and opens Studio. Stop it with:
+The Windows start script starts the API and web app together in one PowerShell window, checks the selected `kie-api` checkout against its tracked branch, offers a fast-forward update when safe, checks migration safety, creates a database backup before pending migrations, refreshes shared Python dependencies and the production web build if needed, writes runtime logs under `data\runtime\`, waits for readiness, and opens Studio. Stop it with:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\stop_studio.ps1

@@ -18,10 +18,10 @@ Suno audio generation is available in Graph Studio. The main Studio composer rem
 
 ## Setup and operations
 
-[macOS](getting-started-mac.md) · [Windows](getting-started-windows.md) · [Linux](getting-started-linux.md) · [Prerequisites](prerequisites.md) · [Advanced runtime](advanced-runtime.md) · [Supervision](runtime-and-supervision.md) · [Pricing integration](pricing-integration.md) · [Release packaging](release-packaging.md)
+[macOS](getting-started-mac.md) · [Windows](getting-started-windows.md) · [Linux](getting-started-linux.md) · [Prerequisites](prerequisites.md) · [Safe update and rollback](updating-and-rollback.md) · [Advanced runtime](advanced-runtime.md) · [Supervision](runtime-and-supervision.md) · [Pricing integration](pricing-integration.md) · [Release packaging](release-packaging.md)
 
 ## Release notes and historical evidence
 
-Package notes are available for [v1.0.4](releases/v1.0.4.md), [v1.0.5](releases/v1.0.5.md), [v1.0.6](releases/v1.0.6.md), [v1.0.7](releases/v1.0.7.md), [v1.0.8](releases/v1.0.8.md) and [v1.0.9](releases/v1.0.9.md). A notes file or local package version does not establish that a release has been published. Check [GitHub releases](https://github.com/gateway/media-studio/releases) for published distributions.
+The [1.1.0 candidate notes](releases/v1.1.0.md) are unreleased. Publication verified during November 24 preparation extends only through v1.0.4; the later notes are retained as historical package notes. Package notes are available for [v1.0.4](releases/v1.0.4.md), [v1.0.5](releases/v1.0.5.md), [v1.0.6](releases/v1.0.6.md), [v1.0.7](releases/v1.0.7.md), [v1.0.8](releases/v1.0.8.md) and [v1.0.9](releases/v1.0.9.md). A notes file or local package version does not establish that a release has been published. Check [GitHub releases](https://github.com/gateway/media-studio/releases) for published distributions.
 
 The [September integration handoff](media-assistant-september-handoff.md) is historical. Dated acceptance logs in the Assistant guide preserve what was observed at that checkpoint, including unresolved limits; they should not be read as a new feature queue. Design proposals describe intent unless explicitly marked implemented. Current backend definitions and focused tests remain authoritative for executable node contracts.

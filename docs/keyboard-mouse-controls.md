@@ -44,11 +44,15 @@ Media Studio shortcuts are ignored while you are typing in a field or when a blo
 
 Uploaded reference files can survive a reload in the same browser tab. This is temporary browser storage, not a permanent library import or backup. Stored files expire seven days after their last save, and clearing browser data or losing the tab's session can prevent recovery. Studio shows pending saves and storage failures; keep the original file if you need it later. Switching between standard references and Seedance inputs preserves their separate lists.
 
+GIF details report the received file’s measured frame count and timing. A requested count or duration is guidance to the provider, not a fixed output guarantee. SVG preview is passive; download retains the original SVG.
+
 ### Image editor
 
 Dragging, uploading or choosing an image from the library adds a reference. To edit image 1 with a supported model, choose **Edit image** on its pencil button or in the gallery inspector. Applying a selection or annotations marks image 1 in the reference grid. If the image has a saved draft, **Edit image** opens it. If image 1 is different, confirm to replace it. Its saved draft stays with the original image and the supporting images keep their numbers. Paint the area to change or draw annotations, describe the edit in the prompt, and choose **Apply** to save the draft. Reopen the pencil after a reload to keep editing. **Cancel** restores the previous target and leaves the last applied draft intact.
 
 Image 1 is the target. Supporting images stay in displayed order. For example, draw boxes A and B on image 1, then ask Studio to place the product from image 2 in A and the artwork from image 3 in B. The model uses these as guidance, so exact placement may vary.
+
+Applied guidance is saved with its original in the local data root, separately from the seven-day browser file cache. Applying guidance to a new upload can also save its original in the Reference Library. Back up the data root and original media to preserve these drafts. GIF and SVG gallery items cannot be opened as still-image edit targets. Model capabilities determine whether selection or annotation guidance is available and which output formats remain usable.
 
 Use **Clear selection** or **Clear annotations** in the **Selected area** or **Annotated** menu on image 1 to delete the draft without removing the original. **Remove reference** detaches the image from the composer. Draft changes do not change the inputs of a job already queued. Available output formats depend on the model and the applied guidance. A model without guidance support leaves the saved draft untouched and uses the unmarked inputs.
 

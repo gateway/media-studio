@@ -10,6 +10,9 @@ These docs are intended to be safe for public release after final review:
 - `START_HERE.md`
 - `CONTRIBUTING.md`
 - `SECURITY.md`
+- `docs/releases/v1.1.0.md` (unreleased candidate)
+- `docs/updating-and-rollback.md`
+- `docs/keyboard-mouse-controls.md`
 - `docs/prerequisites.md`
 - `docs/getting-started-mac.md`
 - `docs/getting-started-linux.md`
@@ -53,3 +56,13 @@ Before publishing a public repository or source archive:
 - Confirm macOS, Linux, and Windows setup docs tell the same provider story: KIE is required for generation; Codex Local, OpenRouter, and Local OpenAI-compatible providers are optional prompt providers.
 - Confirm onboarding scripts and `/setup` use the same status language: Ready, Connecting, Running, Failed, and Not set up.
 - Confirm curated content under `content/` contains only portable exports and no local database state, generated output folders, credentials, or private reference media.
+
+## 1.1.0 preparation checkpoint
+
+Root, web and lockfile package labels target 1.1.0. This does not create a tag or establish publication; keep historical notes unchanged. SDK pricing delivery, exact-head hosted CI, user/platform acceptance, verified backup/restore coverage and the owner’s remaining development-tool advisory decision are open release gates.
+
+`package.json` points to `LICENSE`; the web package points to the root license. The README describes non-commercial source availability and links both `LICENSE` and `ADDITIONAL_TERMS.md`. Review the actual terms, required notices and third-party obligations before distribution. This consistency check does not settle the legal interpretation or approve distribution.
+
+Build a source archive from the approved commit/tree with Git so `.gitattributes` exclusions apply. A raw filesystem ZIP can include ignored private state and dependencies. Inspect the resulting archive: include source, public guides, `LICENSE`, `ADDITIONAL_TERMS.md` and the safe `.env.example`; exclude real environment files, credentials, DBs, media outputs, local agent/design/review notes, dependency environments and generated build artifacts. Inspect every portable content export for machine paths, IDs tied to local state, credentials and private reference media. The current curated content consists of four graph JSON exports and README files; no preset/recipe ZIP collection is implied.
+
+Keep operator evidence, proposed branch manifests and review logs outside public notes. A local archive inspection and synthetic restore rehearsal do not replace final published-artifact inspection or an actual installation backup.

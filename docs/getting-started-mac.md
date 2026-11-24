@@ -1,5 +1,7 @@
 # Media Studio Setup for macOS
 
+Updating an existing installation? Follow [safe update and rollback](updating-and-rollback.md) first; keep your database, environment and media backups together. The verified release runtime is Node.js 22.23.5.
+
 Use this path if you want a clean first-run setup with the required KIE API dependency and local database created for you.
 
 ## Prerequisites
@@ -7,7 +9,7 @@ Use this path if you want a clean first-run setup with the required KIE API depe
 Before you start, make sure this Mac has:
 
 - Git
-- Node.js **LTS**
+- Node.js **22.23.5** with `npm`
 
 If you want a short prerequisites page first:
 
@@ -19,9 +21,9 @@ If Git is missing, run:
 xcode-select --install
 ```
 
-If Node.js is missing, install the **LTS** release from:
+If Node.js is missing, install **22.23.5**, the verified release runtime, from the Node.js release downloads:
 
-- [nodejs.org](https://nodejs.org)
+- [Node.js 22.23.5 downloads](https://nodejs.org/dist/v22.23.5/)
 
 ## 1. Clone Media Studio
 
@@ -47,7 +49,7 @@ The script will:
 - prompt for your Kie AI API key
 - report Codex Local availability on this machine
 - optionally set Codex Local as the default local AI provider for prompt enhancement and Prompt Recipe drafting
-- leave OpenRouter and local OpenAI-compatible endpoints for later setup in `Settings -> AI`
+- leave OpenRouter and local OpenAI-compatible endpoints for later setup in `Settings → Connections`, then choose task models in `Settings → AI Models`
 
 The shared Python virtualenv includes editable installs of:
 
@@ -79,7 +81,7 @@ With a configured KIE key, click **Offline** in the Graph toolbar, then confirm 
 
 During onboarding, the macOS script checks whether Codex Local is ready. If it is ready, the script can set Codex Local as the default local provider for prompt enhancement and Prompt Recipe drafting.
 
-OpenRouter and local OpenAI-compatible endpoints are still supported, but they are advanced setup paths that should be wired later in `Settings -> AI`.
+Configure OpenRouter keys and local OpenAI-compatible endpoints in **Settings → Connections**, then select task providers/models in **Settings → AI Models**.
 
 Provider paths:
 
@@ -89,7 +91,7 @@ Provider paths:
 
 Users can still generate media without prompt enhancement.
 
-If you need to revisit any provider choice later, open the AI settings URL printed by the launcher. On a default free-port launch, that is `http://127.0.0.1:3000/settings/llms`.
+Revisit provider keys and endpoints in **Settings → Connections** (`/settings/connections`); choose task providers and models in **Settings → AI Models** (`/settings/llms`). Use the actual URL printed by the launcher.
 
 ## Terminal windows and port conflicts
 
@@ -283,4 +285,4 @@ Migration 56 adds the independent connection table and private per-provider task
 
 Claude models can be used when offered by a connected provider such as OpenRouter. This app has no Claude subscription login adapter. Anthropic distinguishes subscription billing from API billing in its [official explanation](https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-max-team-or-enterprise-plans-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan).
 
-For OpenRouter across multiple tasks, configure `OPENROUTER_API_KEY` in the existing installation’s `.env` and restart Studio. Prompt Enhance also supports a saved provider key; other AI tasks reuse it only while Prompt Enhance uses the same provider. Switching and saving that connection replaces its previous provider settings. Machine-wide configuration keeps multiple providers available independently. Graph prompt nodes choose their own provider/model inside each workflow.
+For OpenRouter across multiple tasks, save its key in **Settings → Connections**, then select it for each task in **AI Models**. Environment defaults remain available and require a restart when changed. Graph prompt nodes choose their own provider/model inside each workflow; existing task-specific overrides retain their priority.
