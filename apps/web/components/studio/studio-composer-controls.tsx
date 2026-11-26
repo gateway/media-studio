@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactElement } from "react";
 
 import { AdminToggle } from "@/components/admin-controls";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ import {
 import type { MediaModelSummary, MediaPreset } from "@/lib/types";
 import { studioOutputGroups, studioOutputSelection } from "@/lib/studio-output";
 import { cn } from "@/lib/utils";
+import { StudioComposerAdvancedOptions } from "./studio-composer-advanced-options";
 
 type StudioComposerControlsProps = {
   structuredPresetActive: boolean;
@@ -283,15 +284,15 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
 
         <StudioComposerOptionFields {...props} output={output} />
       </div>
+      <StudioComposerEstimate
+        show={showEstimate}
+        credits={estimatedCredits}
+        hasPrice={generateButtonLabel !== "Generate"}
+        usageBased={props.usageBasedPricing}
+        inputError={props.inputError}
+        autoAspect={props.optionValues.aspect_ratio === "auto"}
+      />
       <div className="studio-composer-actions flex w-full items-center gap-2 sm:w-auto sm:ml-auto">
-        <StudioComposerEstimate
-          show={showEstimate}
-          credits={estimatedCredits}
-          hasPrice={generateButtonLabel !== "Generate"}
-          usageBased={props.usageBasedPricing}
-          inputError={props.inputError}
-          autoAspect={props.optionValues.aspect_ratio === "auto"}
-        />
         <div className="studio-composer-action-group flex items-center gap-2">
           <button
             type="button"
@@ -331,10 +332,7 @@ function StudioComposerOptionFields(props: StudioComposerControlsProps & { outpu
       {regular}
       {output.loopLabel && <span className="studio-composer-loop-length" aria-live="polite">{output.loopLabel}</span>}
       {advanced.length > 0 && (
-        <details className="studio-composer-advanced-options">
-          <summary>Advanced settings</summary>
-          <div className="studio-composer-options">{advanced}</div>
-        </details>
+        <StudioComposerAdvancedOptions fields={advanced} openPicker={props.openPicker} />
       )}
       {secondary.length > 0 && <StudioComposerMoreControls options={secondary} onOptionChange={onOptionChange} />}
     </>
@@ -346,7 +344,7 @@ function buildComposerOptionFields({
   openPicker, onOpenPickerChange, onOptionChange,
 }: StudioComposerControlsProps & { output: OutputSelection }) {
   const regular: React.ReactNode[] = [];
-  const advanced: React.ReactNode[] = [];
+  const advanced: ReactElement[] = [];
   const secondary: Array<{
     key: string; label: string; icon: LucideIcon; checked: boolean;
   }> = [];

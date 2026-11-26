@@ -35,6 +35,8 @@ it.each([
   const message = "Add a source image before generating with this image-to-image model.";
   renderEstimate({ showEstimate, inputError: message, estimatedCredits, usageBasedPricing: true, canSubmit: false });
   expect(screen.getByRole("status").textContent).toBe(message);
+  expect(screen.getByRole("status").closest(".studio-composer-actions")).toBeNull();
+  expect(screen.getByRole("status").nextElementSibling?.contains(screen.getByTestId("studio-generate-button"))).toBe(true);
   expect(screen.getByRole("status").hasAttribute("title")).toBe(false);
   expect(screen.queryByText("Usage-based pricing")).toBeNull();
   expect(screen.queryByText("~7.9 credits")).toBeNull();
@@ -55,6 +57,9 @@ it("keeps valid token estimates and Auto aspect guidance", () => {
   renderEstimate({ estimatedCredits: "7.9", usageBasedPricing: true, generateButtonLabel: "Generate · ~$0.04" });
   expect(screen.getByText("~7.9 credits")).toBeTruthy();
   expect(screen.getByText("Square estimate")).toBeTruthy();
+  const estimate = screen.getByText("~7.9 credits").closest(".studio-composer-estimate")!;
+  expect(estimate.closest(".studio-composer-actions")).toBeNull();
+  expect(estimate.nextElementSibling?.contains(screen.getByTestId("studio-generate-button"))).toBe(true);
   expect(screen.getByTestId("studio-generate-button").textContent).toContain("~$0.04");
   expect(screen.queryByRole("status")).toBeNull();
 });

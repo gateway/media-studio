@@ -118,3 +118,21 @@ it("keeps a single image group in the existing format picker", () => {
   expect(screen.queryByRole("group", { name: "Output" })).toBeNull();
   expect(screen.getByTestId("studio-picker-output_format")).toBeTruthy();
 });
+
+it("preserves conditional advanced fields and their draft values across output changes", () => {
+  const advancedModel: MediaModelSummary = { ...model, studio_dynamic_options: model.studio_dynamic_options?.map((option) =>
+    option.key === "output_compression" ? { ...option, ui_group: "advanced" } : option) };
+  render(<Composer catalogModel={advancedModel} />);
+  expect(screen.queryByRole("button", { name: "Advanced settings" })).toBeNull();
+  selectChoice("output_format", "jpeg");
+  expect(screen.queryByRole("spinbutton", { name: "Compression" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Advanced settings" }));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Compression" }), { target: { value: "65" } });
+  expect(requestOptions()).toEqual({ output_format: "jpeg", output_compression: 65 });
+  fireEvent.click(screen.getByRole("button", { name: "GIF" }));
+  expect(screen.queryByLabelText("Compression")).toBeNull();
+  expect(requestOptions().output_compression).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Image", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Advanced settings" }));
+  expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Compression" }).value).toBe("65");
+});
