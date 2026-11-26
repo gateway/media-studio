@@ -32,6 +32,8 @@ Examples use the existing `estimateFromPricingSnapshot(...)` preview helper and 
 
 ## Estimate Rules
 
+Input requirements disable Generate and appear directly in the Studio estimate footer. The existing message explains whether to add media, wait, or resolve conflicting inputs; it wraps above the actions and is available without hovering. Resolving the requirement resumes request validation and estimation. `Usage-based pricing` and `Estimate unavailable` remain pricing fallbacks for requests without input requirements.
+
 Server estimates are canonical. The frontend helper `estimateFromPricingSnapshot(...)` exists only for instant local preview and testable UI fallbacks.
 
 For GPT Image 2, the current KIE site-pricing snapshot exposes observed, non-authoritative planning estimates:

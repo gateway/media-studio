@@ -641,7 +641,7 @@ export function useStudioComposer({
       : Boolean(prompt.trim());
   const canSubmit =
     busyState === "idle" &&
-    !pendingFileError &&
+    !missingRequiredInputError &&
     !presetRequirementError &&
     composerHasSubmittableInput;
   const composerStatusMessage =

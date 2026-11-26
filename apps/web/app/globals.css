@@ -3279,6 +3279,21 @@ textarea {
   white-space: nowrap;
 }
 
+.studio-composer-actions:has(.studio-composer-estimate-input-error) {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.studio-composer-estimate-input-error {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  align-items: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .studio-composer-estimate-credits {
   color: var(--accent-strong);
 }

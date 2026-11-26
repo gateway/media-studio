@@ -2309,6 +2309,7 @@ export function MediaStudio({
                   showEstimate={immersive}
                   estimatedCredits={estimatedCredits}
                   usageBasedPricing={usageBasedPricing}
+                  inputError={composer.derived.missingRequiredInputError ?? composer.derived.presetRequirementError}
                   modelMaxOutputs={modelMaxOutputs}
                   outputCount={outputCount}
                   compactOptionEntries={compactOptionEntries}

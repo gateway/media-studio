@@ -15,6 +15,14 @@ const models = [
     input_patterns: ["prompt_only"],
     defaults: {},
   },
+  {
+    key: "gpt-image-2-6-flare-image-to-image",
+    generation_kind: "image",
+    studio_exposed: true,
+    input_patterns: ["image_edit"],
+    image_inputs: { required_min: 1, required_max: 16 },
+    defaults: { output_format: "png", aspect_ratio: "auto", resolution: "1K", background: "auto", quality: "medium" },
+  },
 ] as MediaModelSummary[];
 const empty: never[] = [];
 const callbacks = {
@@ -40,6 +48,9 @@ function useComposer() {
     enhancementConfigs: empty,
     queueSettings: null,
     queuePolicies: empty,
+    pricingSnapshot: {
+      rules: [{ model_key: "gpt-image-2-6-flare-image-to-image", billing_unit: "million_tokens" }],
+    },
     localBatches: empty,
     localAssets: empty,
     favoriteAssets: null,
@@ -97,4 +108,61 @@ it("debounces changed input for 180ms without retriggering on callback identitie
     await vi.advanceTimersByTimeAsync(500);
   });
   expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+
+it("blocks missing image inputs, restores token estimation with a reference, and clears it when removed", async () => {
+  vi.useFakeTimers();
+  const fetchMock = vi.fn<typeof fetch>(async () => Response.json({
+    ok: true,
+    validation: {
+      state: "ready",
+      pricing_summary: {
+        billing_unit: "million_tokens",
+        total: { estimated_credits: 7.9, estimated_cost_usd: 0.0395 },
+      },
+    },
+  }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { result } = renderHook(useComposer);
+  act(() => {
+    result.current.actions.setModelKey("gpt-image-2-6-flare-image-to-image");
+    result.current.actions.setPrompt("Preserve the existing image composition.");
+  });
+  const message = "Add a source image before generating with this image-to-image model.";
+  expect(result.current.derived.missingRequiredInputError).toBe(message);
+  expect(result.current.derived.canSubmit).toBe(false);
+  expect(result.current.derived.usageBasedPricing).toBe(true);
+  expect(result.current.derived.estimatedCredits).toBeNull();
+  expect(result.current.derived.generateButtonLabel).toBe("Generate");
+  await act(async () => { await vi.advanceTimersByTimeAsync(180); });
+  expect(fetchMock).not.toHaveBeenCalled();
+  // The existing submit guard also protects keyboard/programmatic submission.
+  await act(async () => { await result.current.actions.submitMedia("submit"); });
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  act(() => result.current.actions.setAttachments([
+    { id: "source", kind: "images", referenceId: "existing-reference", previewUrl: "/source.png" },
+  ]));
+  expect(result.current.derived.missingRequiredInputError).toBeNull();
+  expect(result.current.derived.canSubmit).toBe(true);
+  await act(async () => { await vi.advanceTimersByTimeAsync(180); });
+  expect(fetchMock).toHaveBeenCalledOnce();
+  const form = fetchMock.mock.calls[0][1]?.body as FormData;
+  expect(form.get("intent")).toBe("validate");
+  expect(JSON.parse(String(form.get("attachment_manifest")))[0].reference_id).toBe("existing-reference");
+  expect(result.current.derived.generateButtonLabel).toBe("Generate · ~$0.04");
+  expect(result.current.derived.estimatedCredits).toBe("7.9");
+
+  act(() => result.current.actions.setAttachments([]));
+  expect(result.current.derived.missingRequiredInputError).toBe(message);
+  expect(result.current.derived.canSubmit).toBe(false);
+  expect(result.current.derived.estimatedCredits).toBeNull();
+  await act(async () => { await vi.advanceTimersByTimeAsync(180); });
+  expect(fetchMock).toHaveBeenCalledOnce();
+
+  act(() => result.current.actions.setModelKey("gpt-image-2-text-to-image"));
+  expect(result.current.derived.missingRequiredInputError).toBeNull();
+  expect(result.current.derived.canSubmit).toBe(true);
+  expect(result.current.state.prompt).toBe("Preserve the existing image composition.");
 });

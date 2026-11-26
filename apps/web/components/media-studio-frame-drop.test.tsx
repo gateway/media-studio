@@ -386,8 +386,7 @@ it("stages, replaces, validates and removes a Turbo source image with no provide
   });
   const requestsBeforeClick = fetch.mock.calls.length;
   fireEvent.click(screen.getByTestId("studio-generate-button"));
-  expect(
-    screen.getAllByText("Add source image before generating with this model."),
-  ).not.toHaveLength(0);
+  expect((screen.getByTestId("studio-generate-button") as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("Add source image before generating with this model.")).toBeTruthy();
   expect(fetch.mock.calls).toHaveLength(requestsBeforeClick);
 });

@@ -49,6 +49,7 @@ type StudioComposerControlsProps = {
   showEstimate?: boolean;
   estimatedCredits?: string | null;
   usageBasedPricing?: boolean;
+  inputError?: string | null;
   modelMaxOutputs: number;
   outputCount: number;
   compactOptionEntries: Array<[string, Record<string, unknown>]>;
@@ -288,6 +289,7 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
           credits={estimatedCredits}
           hasPrice={generateButtonLabel !== "Generate"}
           usageBased={props.usageBasedPricing}
+          inputError={props.inputError}
           autoAspect={props.optionValues.aspect_ratio === "auto"}
         />
         <div className="studio-composer-action-group flex items-center gap-2">
@@ -423,13 +425,23 @@ function StudioComposerEstimate({
   hasPrice,
   usageBased,
   autoAspect,
+  inputError,
 }: {
   show: boolean;
   credits?: string | null;
   hasPrice: boolean;
   usageBased?: boolean;
   autoAspect: boolean;
+  inputError?: string | null;
 }) {
+  if (inputError) {
+    return (
+      <div className="studio-composer-estimate studio-composer-estimate-input-error" role="status">
+        <Info aria-hidden="true" />
+        <span>{inputError}</span>
+      </div>
+    );
+  }
   if (!show) return null;
   if (credits) {
     return (
