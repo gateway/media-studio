@@ -53,11 +53,12 @@ it.each([
   expect((screen.getByTestId("studio-generate-button") as HTMLButtonElement).disabled).toBe(false);
 });
 
-it("keeps valid token estimates and Auto aspect guidance", () => {
+it("shows only credits while keeping Auto aspect guidance in the tooltip", () => {
   renderEstimate({ estimatedCredits: "7.9", usageBasedPricing: true, generateButtonLabel: "Generate · ~$0.04" });
   expect(screen.getByText("~7.9 credits")).toBeTruthy();
-  expect(screen.getByText("Square estimate")).toBeTruthy();
   const estimate = screen.getByText("~7.9 credits").closest(".studio-composer-estimate")!;
+  expect(estimate.textContent).toBe("~7.9 credits");
+  expect(estimate.getAttribute("title")).toBe("Auto aspect uses a square image for this estimate. Actual cost depends on token usage.");
   expect(estimate.closest(".studio-composer-actions")).toBeNull();
   expect(estimate.nextElementSibling?.contains(screen.getByTestId("studio-generate-button"))).toBe(true);
   expect(screen.getByTestId("studio-generate-button").textContent).toContain("~$0.04");

@@ -448,10 +448,7 @@ function StudioComposerEstimate({
         title={composerEstimateHelp(usageBased, autoAspect)}
       >
         <Coins aria-hidden="true" />
-        <span className="grid">
-          <span>~{credits} credits</span>
-          {usageBased && autoAspect ? <small>Square estimate</small> : null}
-        </span>
+        <span>~{credits} credits</span>
       </div>
     );
   }
