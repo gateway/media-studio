@@ -3277,7 +3277,7 @@ def test_graph_video_model_pricing_matrix_responds_to_option_changes(client, nod
 
 
 def test_graph_estimate_sums_enabled_kie_model_nodes(client, monkeypatch) -> None:
-    def fake_estimate_request_cost(raw_request):
+    def fake_estimate_request_cost(raw_request, *, snapshot=None):
         model_key = raw_request["model_key"]
         if model_key == "nano-banana-pro":
             assert raw_request["images"][0]["url"].startswith("https://example.com/")
@@ -3384,7 +3384,7 @@ def test_graph_estimate_carries_load_video_reference_duration(
             }
         return None
 
-    def fake_estimate_request_cost(raw_request):
+    def fake_estimate_request_cost(raw_request, *, snapshot=None):
         captured_requests.append(raw_request)
         assert raw_request["model_key"] == model_key
         assert raw_request["task_mode"] == "motion_control"
@@ -3477,7 +3477,7 @@ def test_graph_estimate_carries_video_transform_trim_duration(
             }
         return None
 
-    def fake_estimate_request_cost(raw_request):
+    def fake_estimate_request_cost(raw_request, *, snapshot=None):
         captured_requests.append(raw_request)
         assert raw_request["model_key"] == model_key
         assert raw_request["task_mode"] == "motion_control"
@@ -3619,7 +3619,7 @@ def test_graph_estimate_prices_media_preset_render_nodes(client, monkeypatch) ->
         ],
     )
 
-    def fake_estimate_request_cost(raw_request):
+    def fake_estimate_request_cost(raw_request, *, snapshot=None):
         captured_requests.append(raw_request)
         return {
             "model_key": raw_request["model_key"],
@@ -3686,7 +3686,7 @@ def test_graph_estimate_prices_media_preset_render_nodes(client, monkeypatch) ->
 def test_graph_estimate_warns_unknown_pricing_and_skips_frozen_nodes(client, monkeypatch) -> None:
     calls = []
 
-    def fake_estimate_request_cost(raw_request):
+    def fake_estimate_request_cost(raw_request, *, snapshot=None):
         calls.append(raw_request["model_key"])
         return {
             "model_key": raw_request["model_key"],

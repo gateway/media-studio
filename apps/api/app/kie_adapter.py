@@ -262,16 +262,33 @@ def get_credit_balance() -> Dict[str, Any]:
     return _dump(get_kie_module().get_credit_balance())
 
 
-def estimate_request_cost(raw_request: Dict[str, Any]) -> Dict[str, Any]:
+def estimate_request_cost(raw_request: Dict[str, Any], *, snapshot: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     kie_api = get_kie_module()
+    snapshot = snapshot if snapshot is not None else pricing_snapshot(force_refresh=False)
     estimate_request = _request_with_derived_pricing_options(raw_request)
     estimated = _dump(
         kie_api.estimate_request_cost(
             kie_api.RawUserRequest(**estimate_request),
             get_registry(),
+            pricing_registry=_active_pricing_registry(snapshot),
         )
     )
-    return _with_second_billing_duration_fallback(estimated, estimate_request)
+    return _with_second_billing_duration_fallback(estimated, estimate_request, snapshot)
+
+
+def _active_pricing_registry(snapshot: Dict[str, Any]):
+    # Reuse the admin snapshot, excluding Studio-only cache/display metadata.
+    get_kie_module()
+    pricing_models = importlib.import_module("kie_api.registry.models")
+    pricing_service = importlib.import_module("kie_api.services.pricing")
+    payload = {
+        name: snapshot[name]
+        for name in pricing_models.PricingSnapshot.model_fields
+        if snapshot.get(name) is not None
+    }
+    payload.setdefault("version", "unavailable")
+    payload.setdefault("label", "Unavailable pricing")
+    return pricing_service.PricingRegistry(pricing_models.PricingSnapshot(**payload))
 
 
 def needs_duration_aware_estimate(raw_request: Dict[str, Any]) -> bool:
@@ -323,12 +340,12 @@ def _number_or_none(value: Any) -> Optional[float]:
     return None
 
 
-def _with_second_billing_duration_fallback(estimated: Dict[str, Any], raw_request: Dict[str, Any]) -> Dict[str, Any]:
+def _with_second_billing_duration_fallback(estimated: Dict[str, Any], raw_request: Dict[str, Any], snapshot: Dict[str, Any]) -> Dict[str, Any]:
     model_key = str(raw_request.get("model_key") or "").strip()
     duration = _number_or_none((raw_request.get("options") or {}).get("duration") if isinstance(raw_request.get("options"), dict) else None)
     if not model_key or duration is None or duration <= 0:
         return estimated
-    rule = _pricing_rule_for_model(model_key)
+    rule = _pricing_rule_for_model(model_key, snapshot)
     if not rule or str(rule.get("billing_unit") or "").strip().lower() != "second":
         return estimated
     duration_multiplier = _pricing_multiplier(rule, "duration", raw_request, fallback=math.ceil(duration))
@@ -364,11 +381,8 @@ def _with_second_billing_duration_fallback(estimated: Dict[str, Any], raw_reques
     return resolved
 
 
-def _pricing_rule_for_model(model_key: str) -> Optional[Dict[str, Any]]:
-    try:
-        rules = pricing_snapshot(force_refresh=False).get("rules") or []
-    except Exception:
-        return None
+def _pricing_rule_for_model(model_key: str, snapshot: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    rules = snapshot.get("rules") or []
     for rule in rules:
         if isinstance(rule, dict) and str(rule.get("model_key") or "") == model_key:
             return rule
@@ -409,14 +423,19 @@ def validate_request(raw_request: Dict[str, Any]) -> Dict[str, Any]:
     return _dump(get_kie_module().validate_request(get_kie_module().RawUserRequest(**raw_request), get_registry()))
 
 
-def run_preflight(validation_or_request: Any) -> Dict[str, Any]:
+def run_preflight(validation_or_request: Any, *, snapshot: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     kie_api = get_kie_module()
     if isinstance(validation_or_request, dict):
         if "state" in validation_or_request:
             validation_or_request = kie_api.ValidationResult(**validation_or_request)
         else:
             validation_or_request = kie_api.RawUserRequest(**validation_or_request)
-    return _dump(kie_api.run_preflight(validation_or_request, get_registry()))
+    snapshot = snapshot if snapshot is not None else pricing_snapshot(force_refresh=False)
+    return _dump(kie_api.run_preflight(
+        validation_or_request,
+        get_registry(),
+        pricing_registry=_active_pricing_registry(snapshot),
+    ))
 
 
 def dry_run_prompt_enhancement(raw_request: Dict[str, Any]) -> Dict[str, Any]:

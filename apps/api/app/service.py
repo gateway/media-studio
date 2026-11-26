@@ -763,8 +763,9 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
     prompt_budget = enforce_prompt_budget(request.model_key, str(raw_request.get("prompt") or ""))
     prompt_context = kie_adapter.resolve_prompt_context(raw_request)
     validation = kie_adapter.validate_request(raw_request)
+    snapshot = kie_adapter.pricing_snapshot(force_refresh=False)
     try:
-        preflight = kie_adapter.run_preflight(validation)
+        preflight = kie_adapter.run_preflight(validation, snapshot=snapshot)
     except Exception as exc:
         preflight = {
             "decision": "reject",
@@ -787,7 +788,7 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
     has_numeric_estimate = bool(estimated_cost and estimated_cost.get("has_numeric_estimate"))
     if not has_numeric_estimate or kie_adapter.needs_duration_aware_estimate(raw_request):
         try:
-            preflight["estimated_cost"] = kie_adapter.estimate_request_cost(raw_request)
+            preflight["estimated_cost"] = kie_adapter.estimate_request_cost(raw_request, snapshot=snapshot)
         except Exception:
             pass
     preflight = attach_pricing_summary(preflight, output_count=request.output_count)

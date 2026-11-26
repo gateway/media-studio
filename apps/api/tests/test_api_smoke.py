@@ -506,7 +506,7 @@ def test_submit_preflight_preserves_reference_video_metadata_for_kling_motion(cl
         captured["raw_request"] = raw_request
         return {"state": "ready", "normalized_request": raw_request}
 
-    def fake_run_preflight(_validation):
+    def fake_run_preflight(_validation, *, snapshot=None):
         return {
             "decision": "accept",
             "can_submit": True,
@@ -522,7 +522,7 @@ def test_submit_preflight_preserves_reference_video_metadata_for_kling_motion(cl
             },
         }
 
-    def fake_estimate_request_cost(raw_request):
+    def fake_estimate_request_cost(raw_request, *, snapshot=None):
         derived_request = service.kie_adapter._request_with_derived_pricing_options(raw_request)
         captured["estimate_request"] = derived_request
         assert derived_request["videos"][0]["duration_seconds"] == 5.0
@@ -2093,6 +2093,7 @@ def test_second_billing_fallback_uses_derived_pricing_variant(app_modules, monke
             "model_key": "seedance-2.0-mini",
             "options": {"duration": 10, "resolution": "720p"},
         },
+        kie_adapter.pricing_snapshot(),
     )
 
     assert resolved["estimated_credits"] == pytest.approx(205.0, rel=1e-6)

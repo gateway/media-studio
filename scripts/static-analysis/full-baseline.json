@@ -40,23 +40,23 @@
   "reason": "Reviewed one unchanged search-pattern helper pair after moving project reads; duplicate function ASTs and 79-token/15-line metrics unchanged, only adjacent declaration and file context changed",
   "findings": [
     {
-      "id": "018000aa7e94b7d2471a711835a3fe1a477ac09ca0e2399b91b5c24cc6db0347",
+      "id": "78c3a8a22fc6b8564e2b08de83083b3e6732e4dcc3c653dbd2f0d1ddbffdfbb2",
       "endpoints": [
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 531,
-          "end": 551,
-          "context": "a759fd1d5f6038b6a545e7452534c451fdedef4cc75301f3a89dc843d0c484ca"
+          "start": 643,
+          "end": 653,
+          "context": "87d70307205c9f5a14ad16c905cdf36421995014d363f4ce4bba92d20fd0582f"
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 631,
-          "end": 651,
-          "context": "eb88fe8241db8d5cf9991426a544337142f11894693d882d7e9f841b3a1fd174"
+          "start": 553,
+          "end": 563,
+          "context": "c397cf8d2ba7c97c2e07fb1cf54a244ea9c059432209a5a25adcf87e7cecf709"
         }
       ],
-      "tokens": 178,
-      "lines": 21,
+      "tokens": 51,
+      "lines": 11,
       "format": "python"
     },
     {
@@ -1020,7 +1020,7 @@
       "format": "python"
     },
     {
-      "id": "2b2c469dc9c6530c11fd8441c79efb46e4784f5061ecc732d475339a191ecdfe",
+      "id": "17aa11137433060dfb1ed1e64238962e88a1c85e45e9108058e527a5708d7e3c",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/preset_ops.py",
@@ -1030,9 +1030,9 @@
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 659,
-          "end": 670,
-          "context": "7a6127e0ba4bd0c1e762e254d375da64800e69e73ee844e78440d47d5477a28b"
+          "start": 661,
+          "end": 672,
+          "context": "5d32d53c315760faf0343b872c66701bdf59804469a43b2c1db6ad801f344250"
         }
       ],
       "tokens": 128,
@@ -1660,7 +1660,7 @@
       "format": "tsx"
     },
     {
-      "id": "4e226c8e611679f70e9ca89567a1e89d7405aff4c637f9e362d6f46abc1a5282",
+      "id": "62ecb7119d67187ed88fbf610de1b8f453b158632dfe7d17067619f1634e8c5f",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/preset_ops.py",
@@ -1670,9 +1670,9 @@
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 670,
-          "end": 682,
-          "context": "1731bb89d81db1e3a457877fae1e0aae43fc8bd450211a0d4b25e840289faa56"
+          "start": 672,
+          "end": 684,
+          "context": "86cac3d83147baa772b1b65c8120d4eb7c01df69a556e38512ed8281242e759e"
         }
       ],
       "tokens": 129,
@@ -1940,19 +1940,19 @@
       "format": "typescript"
     },
     {
-      "id": "5cb250a1878f741a6b8699d7e3ed869bf98f65d046645588c1b6dd8354d2419e",
+      "id": "2ea4b3281f0e6ff8f5cccd61d215724aa6149e3dd612b7970bfedae5a0daa0c8",
       "endpoints": [
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 502,
-          "end": 511,
-          "context": "50da4dc288c9ff4a6763afa05ac3818ef7c9987570812a052a0148ba5819dc97"
+          "start": 524,
+          "end": 533,
+          "context": "80427eab580cb969ae7eabeba240a1a51e68261805207a89ad2fd1abae5d1ccd"
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 568,
-          "end": 577,
-          "context": "982da09534dcb38a80953616ce69d911beab4b50702b0730c151e133a3109783"
+          "start": 580,
+          "end": 589,
+          "context": "815b1c4236e89ff7d34262b75f9a8275df1ca0703a5147bd424d77a6c25577f1"
         }
       ],
       "tokens": 62,
@@ -2040,7 +2040,7 @@
       "format": "javascript"
     },
     {
-      "id": "614540f1d79fc4d8e5e8a4202438a32c69a4c40d890d6bef68731883f7b0ed4e",
+      "id": "d5cfc8d6ffcc4934db4af3b495e528f5685d958c3c611c219d729a3d939c2a3f",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/preset_ops.py",
@@ -2050,9 +2050,9 @@
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 690,
-          "end": 700,
-          "context": "63fbee8dbac4e1ba4e01bbd011a250db366d499fd1fdf031c6860bb4b446f785"
+          "start": 692,
+          "end": 702,
+          "context": "0e10952ad84828e97ffef6f821cf0e9699930266387f3e9a0f7dde3826b5457a"
         }
       ],
       "tokens": 112,
@@ -4240,19 +4240,19 @@
       "format": "python"
     },
     {
-      "id": "c8bc0d5d001dad068e80ad5f815230a3a195daeaf1846c70b845cfdbe314e966",
+      "id": "6132a3c8e70a1cc17bf2e5e5e5ac8ed483a6b1d698e1a28707a420e53b17674d",
       "endpoints": [
-        {
-          "file": "apps/api/app/graph/pricing.py",
-          "start": 437,
-          "end": 442,
-          "context": "b63a8adfc4ddb0ba84018144c09859620637642ed915b6ad540a44dd92350bef"
-        },
         {
           "file": "apps/api/app/graph/pricing.py",
           "start": 359,
           "end": 364,
-          "context": "d4ab70a26cb1058967f74265a52da9f62439b81f847392df31505f5e64c24160"
+          "context": "16fcb8756515969e2372562225fd255393ed139d9befa381c130571207e8de6b"
+        },
+        {
+          "file": "apps/api/app/graph/pricing.py",
+          "start": 437,
+          "end": 442,
+          "context": "4e190b6d0aa4fbe1081626a5864b6a07fd231b2d73512a69cca6d270fd27cf17"
         }
       ],
       "tokens": 53,

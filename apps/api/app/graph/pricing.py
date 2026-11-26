@@ -489,6 +489,28 @@ def _incoming_edge_count_for_ports(
     )
 
 
+def _estimate_kie_request(
+    raw_request: Dict[str, Any],
+    snapshot: Dict[str, Any],
+    output_count: int,
+    node_id: str,
+    node_warnings: List[GraphError],
+) -> Dict[str, Any]:
+    model_key = str(raw_request["model_key"])
+    try:
+        summary = summarize_estimated_cost(kie_adapter.estimate_request_cost(raw_request, snapshot=snapshot), output_count=output_count)
+    except Exception as exc:
+        summary = summarize_estimated_cost(None, output_count=output_count)
+        node_warnings.append(GraphError(code="graph_pricing_estimate_failed", message=str(exc), node_id=node_id))
+
+    missing_keys = set(str(item) for item in (snapshot.get("missing_model_keys") or []))
+    if model_key in missing_keys or not summary.get("has_numeric_estimate"):
+        node_warnings.append(GraphError(code="missing_model_pricing", message=f"Missing pricing for {model_key}.", node_id=node_id))
+    if snapshot.get("is_stale"):
+        node_warnings.append(GraphError(code="stale_pricing", message="Pricing snapshot is stale for this estimate.", node_id=node_id))
+    return summary
+
+
 def _estimate_model_node(
     workflow: GraphWorkflow,
     node: GraphWorkflowNode,
@@ -530,17 +552,7 @@ def _estimate_model_node(
         "options": _model_options(node, definition),
         "metadata": {"output_count": output_count},
     }
-    try:
-        summary = summarize_estimated_cost(kie_adapter.estimate_request_cost(raw_request), output_count=output_count)
-    except Exception as exc:
-        summary = summarize_estimated_cost(None, output_count=output_count)
-        node_warnings.append(GraphError(code="graph_pricing_estimate_failed", message=str(exc), node_id=node.id))
-
-    missing_keys = set(str(item) for item in (snapshot.get("missing_model_keys") or []))
-    if model_key in missing_keys or not summary.get("has_numeric_estimate"):
-        node_warnings.append(GraphError(code="missing_model_pricing", message=f"Missing pricing for {model_key}.", node_id=node.id))
-    if snapshot.get("is_stale"):
-        node_warnings.append(GraphError(code="stale_pricing", message="Pricing snapshot is stale for this estimate.", node_id=node.id))
+    summary = _estimate_kie_request(raw_request, snapshot, output_count, node.id, node_warnings)
     return GraphEstimateNode(
         node_id=node.id,
         node_type=node.type,
@@ -630,17 +642,7 @@ def _estimate_media_preset_node(
         "metadata": {"output_count": output_count},
         "preset_id": preset_id,
     }
-    try:
-        summary = summarize_estimated_cost(kie_adapter.estimate_request_cost(raw_request), output_count=output_count)
-    except Exception as exc:
-        summary = summarize_estimated_cost(None, output_count=output_count)
-        node_warnings.append(GraphError(code="graph_pricing_estimate_failed", message=str(exc), node_id=node.id))
-
-    missing_keys = set(str(item) for item in (snapshot.get("missing_model_keys") or []))
-    if model_key in missing_keys or not summary.get("has_numeric_estimate"):
-        node_warnings.append(GraphError(code="missing_model_pricing", message=f"Missing pricing for {model_key}.", node_id=node.id))
-    if snapshot.get("is_stale"):
-        node_warnings.append(GraphError(code="stale_pricing", message="Pricing snapshot is stale for this estimate.", node_id=node.id))
+    summary = _estimate_kie_request(raw_request, snapshot, output_count, node.id, node_warnings)
     return GraphEstimateNode(
         node_id=node.id,
         node_type=node.type,
