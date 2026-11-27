@@ -43,3 +43,17 @@ def test_fixture_reuses_schemas_but_isolates_application_and_database(tmp_path):
         two = graph_schemas.GraphWorkflow(name="two")
         one.metadata["fixture_probe"] = True
         assert "fixture_probe" not in two.metadata
+
+
+def test_fixture_resets_installer_and_launcher_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEDIA_STUDIO_INSTALL_ID", "ambient-installation")
+    monkeypatch.setenv("MEDIA_STUDIO_SUPERVISOR", "manual")
+    monkeypatch.setenv("MEDIA_LOCAL_OPENAI_BASE_URL", "")
+    fixture = contextmanager(app_modules_fixture.__wrapped__)
+    with fixture(tmp_path) as modules:
+        settings = modules["main"].settings
+        assert (
+            settings.media_studio_install_id,
+            settings.media_studio_supervisor,
+            settings.local_openai_base_url,
+        ) == ("install-test", "", "http://127.0.0.1:8080/v1")
