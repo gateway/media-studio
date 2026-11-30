@@ -10,7 +10,7 @@ Use this guide for an existing installation. The 1.1.0 candidate is not publishe
 4. Make a complete, dated recovery copy outside the checkout: `.env` and other private configuration, the entire data root, all externally configured original/generated media directories, portable workflow/recipe/preset exports where needed, and a consistent SQLite backup. Preserve browser drafts separately by retaining original files and applying/exporting work through normal controls; browser storage is not part of a filesystem backup.
 5. Keep an off-machine copy and verify it is readable. A backup on the same disk alone does not cover disk loss. Record checksums/file counts and test restoration into an explicitly disposable location before approving the update. Never test a restore over the working library.
 
-The database helper uses SQLite’s backup API. From the original checkout on macOS/Linux, with its existing shared environment, pass the actual paths explicitly:
+The database helper uses SQLite’s backup API and writes a new backup file; its source connection is not opened with an enforced SQLite read-only URI. Run read-only integrity/content checks against the returned copy. A strictly read-only source extraction uses the same SQLite backup API with `mode=ro`, without starting the app or changing its configuration. From the original checkout on macOS/Linux, with its existing shared environment, pass the actual paths explicitly:
 
 ```bash
 npm run db:backup -- --source "/absolute/path/to/current.db" --backup-dir "/absolute/path/to/new-backup-directory"
@@ -38,7 +38,7 @@ git merge --ff-only APPROVED_COMMIT
 git rev-parse HEAD
 ```
 
-If a fast-forward is impossible, stop and resolve source ownership separately. Do not force it. Deliver the [SDK pricing dependency](pricing-integration.md#sdk-delivery-for-110) before claiming numeric 2.6 estimates on fresh/default-branch installs. The launcher updates the selected SDK’s branch, not a Studio release’s matching SDK version; hold `MEDIA_STUDIO_UPDATE_KIE_API=never` in the process environment while verifying pinned revisions.
+If a fast-forward is impossible, stop and resolve source ownership separately. Do not force it. The [SDK pricing dependency](pricing-integration.md#sdk-delivery-for-110) was delivered as `284136515bc98e9e0ed1ce45283e7580dac18654`, and actual public-default fresh setup and fast-forward update verification passed. This does not update a dirty, opted-out or already running installation; verify its selected checkout and loaded revision before acceptance. The launcher updates the selected SDK’s branch, not a Studio release’s matching SDK version; hold `MEDIA_STUDIO_UPDATE_KIE_API=never` in the process environment while verifying pinned revisions.
 
 Keep existing `.env`, database and media paths. With Node.js 22.23.5, install locked web dependencies using `npm ci`. Refresh the shared Python packages using `npm run setup:shared-env` on macOS/Linux, or `node scripts/setup_python.mjs . "C:\absolute\path\to\selected-kie-api"` on Windows. The latter path must match the selected SDK in `.env`/the process environment. These steps change dependency environments; they do not back up the library. If the existing Python environment is rejected, preserve it as described in [prerequisites](prerequisites.md#python-is-managed-by-onboarding) rather than deleting it.
 

@@ -59,7 +59,7 @@ Before publishing a public repository or source archive:
 
 ## 1.1.0 preparation checkpoint
 
-Root, web and lockfile package labels target 1.1.0. This does not create a tag or establish publication; keep historical notes unchanged. SDK pricing delivery, exact-head hosted CI, user/platform acceptance, verified backup/restore coverage and the owner’s remaining development-tool advisory decision are open release gates.
+Root, web and lockfile package labels target 1.1.0. This does not create a tag or establish publication; keep historical notes unchanged. As of November 30, 2026, KIE library default-branch delivery, its hosted CI and public-default fresh/update proof are complete. The five supplied development-tool advisories were repaired in the reviewed tooling slice. Studio exact-candidate hosted CI has not run and remains held with publication; current populated-browser acceptance, user/platform limitation decisions, actual-installation/off-machine backup and restore acceptance, distribution review and owner release approval remain open. Reuse the valid full local application checks for unchanged executable source; documentation-only reconciliation does not establish new runtime or browser proof.
 
 `package.json` points to `LICENSE`; the web package points to the root license. The README describes non-commercial source availability and links both `LICENSE` and `ADDITIONAL_TERMS.md`. Review the actual terms, required notices and third-party obligations before distribution. This consistency check does not settle the legal interpretation or approve distribution.
 
