@@ -880,19 +880,19 @@
       "format": "tsx"
     },
     {
-      "id": "27d4805ebc26038ccf5de50898bd6c3ece911f9591deabc05f2a05a9fb5f6424",
+      "id": "ba1126c00fd5ffe87e08bfd6c20416a0d14fe752d1962a0233c98f924fe4a0b1",
       "endpoints": [
-        {
-          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 461,
-          "end": 469,
-          "context": "4d2194e7b60c5d32ac70b56c3c54267d1f17dfb63b3f9ae8d98a953d28e9bdf7"
-        },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 169,
           "end": 177,
-          "context": "bd414e044a6adf892c345406dffd1fc105802ff6645fbc1954b65d49feb40e55"
+          "context": "441c9b9b0fb5f6ff99fa626028f4c5382fc70102f1b01bcb156f276d6b20f074"
+        },
+        {
+          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
+          "start": 482,
+          "end": 490,
+          "context": "f724b9444e5241c80cf5b1b1d0ba2b983ba9dbf364d1920fe6d276b2800e3ec8"
         }
       ],
       "tokens": 52,
@@ -1180,7 +1180,7 @@
       "format": "typescript"
     },
     {
-      "id": "342f7917a6c2e19932226853b22f118ab901696f3e23f7787c74d36cd9fe0ea5",
+      "id": "7fe6a56fe01027e9eabe9373814e91930aa25b641d5dc29802cc69e391df784a",
       "endpoints": [
         {
           "file": "apps/web/components/graph-studio/graph-markdown-note.tsx",
@@ -1190,9 +1190,9 @@
         },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 409,
-          "end": 418,
-          "context": "6c1af916d173dc4417d429ebec46ba6154281609a22c030da2b06c19b49aee19"
+          "start": 430,
+          "end": 439,
+          "context": "c171295e37c73e4f41dbbfc2a70e5e7446b4ce2c6aef7a22d982a8a2a57aa50c"
         }
       ],
       "tokens": 85,
@@ -3120,19 +3120,19 @@
       "format": "typescript"
     },
     {
-      "id": "92a96402694143d77950fa660307ba0131b978f498d3cb10b13851dc16d9990c",
+      "id": "9b574d58016cf1849dc12e62688749daad4955a082f92214f618fa346b520318",
       "endpoints": [
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 244,
-          "end": 260,
-          "context": "9b767516d1ea176a6a91c058ee021c615fc8176ceec9bb8818c038b7ef864f20"
+          "start": 255,
+          "end": 271,
+          "context": "50d0d912b47047379bfa785ae44518cc0dc1a4880e40673b0377c172d23adf68"
         },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 82,
           "end": 98,
-          "context": "bfd68d6b4680ca198d9cac6e550e6e8051a9112cb75121bf2e883deaac2da795"
+          "context": "fe007e635f23b746e5b826deb419149957fa71ffd1a6e20cb2e28d640f828081"
         }
       ],
       "tokens": 74,
@@ -4080,19 +4080,19 @@
       "format": "python"
     },
     {
-      "id": "c15c9a076a47eb4cf9a14301367af8b18af00a4133f1bf307d7972aa6fb59797",
+      "id": "8fd35fc951257b0eb3fbbd8c30eb25190014c3c91cbdd750b83ed683e8e98402",
       "endpoints": [
+        {
+          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
+          "start": 333,
+          "end": 342,
+          "context": "9397e5753c51840d374a14c5f95fd23a95b2a8c4dafb024393d3ae361e9e856c"
+        },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 166,
           "end": 175,
-          "context": "0277bcd5a155b486270e7e932f2a893a2451290a48776a10ee8dcffc2aa63cae"
-        },
-        {
-          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 312,
-          "end": 321,
-          "context": "c37ca170aa289f657b0474bfbd09d603a8ec6dd30188d380108ea07a9e15a0b7"
+          "context": "c222c81d10f24639445a44d9c6ab0132d999c94165a8c34ceacbde6fdc8d2798"
         }
       ],
       "tokens": 61,
@@ -5040,19 +5040,19 @@
       "format": "python"
     },
     {
-      "id": "f18046bc7658af664716c4e290e4e13906c875518428846422cf79f1df399b20",
+      "id": "8ba340cfd0d94e7184a36d913f762b9db030d66e894af0267845b2dd7dbb582e",
       "endpoints": [
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 450,
-          "end": 468,
-          "context": "5e11a4362055c324c2324b61abb13fdb68728d50d0c7488e484841bce48a46b6"
+          "start": 471,
+          "end": 489,
+          "context": "26cde903da022c45f27e8dc5b3f64cc50135c007cfd5d6e1b283cd1eef6ad6a6"
         },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 158,
           "end": 176,
-          "context": "89746a133672190257d69ccd2b851c88d31a822d0cd99660890a04c21457ba0f"
+          "context": "544d36eadfb2ad4d2486e6a1f9163bf036fe270dd42f2db032fbb595974d1911"
         }
       ],
       "tokens": 81,

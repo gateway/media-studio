@@ -89,21 +89,58 @@ export function useGraphToolbarWorkflowActions(params: UseGraphToolbarWorkflowAc
     return false;
   }, []);
 
+  const clearFailedSave = useCallback((request: SaveRequest) => {
+    if (pendingSaveByTab.current.get(request.tabId) === request.token) {
+      pendingSaveByTab.current.delete(request.tabId);
+    }
+  }, []);
+
+  const reportSaveFailure = useCallback((action: string, error: unknown) => {
+    const detail = error instanceof Error ? error.message : "Please try again.";
+    latest.current.appendConsole(`${action} failed: ${detail}`);
+  }, []);
+
   const saveOwnedWorkflow = useCallback(async () => {
     const request = beginSave(workflowId, workflowName);
-    const record = await saveWorkflow();
-    completeSave(request, record);
-    return record;
-  }, [beginSave, completeSave, saveWorkflow, workflowId, workflowName]);
+    try {
+      const record = await saveWorkflow();
+      completeSave(request, record);
+      return record;
+    } catch (error) {
+      clearFailedSave(request);
+      throw error;
+    }
+  }, [
+    beginSave,
+    clearFailedSave,
+    completeSave,
+    saveWorkflow,
+    workflowId,
+    workflowName,
+  ]);
 
   const onSave = useCallback(() => {
-    void saveOwnedWorkflow();
-  }, [saveOwnedWorkflow]);
+    saveOwnedWorkflow().catch((error: unknown) =>
+      reportSaveFailure("Save", error),
+    );
+  }, [reportSaveFailure, saveOwnedWorkflow]);
 
   const onSaveAs = useCallback(() => {
     const request = beginSave(null, `${workflowName || "Workflow"} Copy`);
-    void saveWorkflowAs().then((record) => completeSave(request, record));
-  }, [beginSave, completeSave, saveWorkflowAs, workflowName]);
+    saveWorkflowAs()
+      .then((record) => completeSave(request, record))
+      .catch((error: unknown) => {
+        clearFailedSave(request);
+        reportSaveFailure("Save As", error);
+      });
+  }, [
+    beginSave,
+    clearFailedSave,
+    completeSave,
+    reportSaveFailure,
+    saveWorkflowAs,
+    workflowName,
+  ]);
 
   const onOpenRename = useCallback(() => {
     openRenameWorkflow(setRenameDraft);
@@ -113,13 +150,26 @@ export function useGraphToolbarWorkflowActions(params: UseGraphToolbarWorkflowAc
     const name = renameDraft.trim();
     if (!name) return;
     const request = workflowId ? beginSave(workflowId, name) : null;
-    void commitRenameWorkflow().then((record) => {
-      if (request && record && completeSave(request, record)) {
-        latest.current.appendConsole(`Renamed workflow to ${name}.`);
-        latest.current.setRenameDialogOpen(false);
-      }
-    });
-  }, [beginSave, commitRenameWorkflow, completeSave, renameDraft, workflowId]);
+    commitRenameWorkflow()
+      .then((record) => {
+        if (request && record && completeSave(request, record)) {
+          latest.current.appendConsole(`Renamed workflow to ${name}.`);
+          latest.current.setRenameDialogOpen(false);
+        }
+      })
+      .catch((error: unknown) => {
+        if (request) clearFailedSave(request);
+        reportSaveFailure("Rename", error);
+      });
+  }, [
+    beginSave,
+    clearFailedSave,
+    commitRenameWorkflow,
+    completeSave,
+    renameDraft,
+    reportSaveFailure,
+    workflowId,
+  ]);
 
   return { saveOwnedWorkflow, onSave, onSaveAs, onOpenRename, onCommitRename };
 }
