@@ -10,13 +10,11 @@ Choose from GPT Image, Nano Banana, Seedance, Kling, and Suno through [Kie AI](h
 
 [Install](#install-and-start) · [Features](#make-more-with-your-media) · [Models](#supported-models) · [Graph Studio](#graph-studio-experimental) · [Media Assistant](#media-assistant-experimental)
 
-This branch contains the unreleased 1.1.0 candidate. See the [release notes](docs/releases/v1.1.0.md) for verification status and known limits.
-
 ## Install and start
 
-Have **Git and Node.js 22.23.5 with npm** installed. Onboarding downloads its own Python 3.11 runtime. For live generation, you'll also need a [Kie AI account](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42), an API key, and credits. You can complete setup without a key and add it later.
+Install **Git and Node.js 22.23.5 with npm** first. Setup installs the Python tools Media Studio needs. To generate media, you'll also need a [Kie AI account](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42), an API key, and credits. You can complete setup without a key and add it later.
 
-The onboarding helper handles dependencies, configuration, the local database, and starter presets. It prompts for your KIE API key and checks whether Codex Local is available for optional AI prompt tools.
+The setup helper prepares Media Studio and its starter presets. It asks for your KIE API key and checks whether Codex is available for optional AI prompt tools.
 
 ### macOS
 
@@ -34,7 +32,7 @@ Start whenever you're ready:
 ./scripts/run_studio_mac.sh
 ```
 
-Onboarding offers a **Media Studio.app** Desktop icon. Double-click it to open the launcher and browser automatically. Existing users can add it with `npm run desktop:install:mac`. You can also double-click **Start Media Studio.command** in the project folder. Use **Stop Media Studio.command** or Ctrl+C in the launcher Terminal to stop it. See the [macOS desktop instructions](docs/getting-started-mac.md#5-start-the-app).
+Setup offers a **Media Studio.app** Desktop icon. Double-click it to start Studio and open your browser. Existing users can add it with `npm run desktop:install:mac`. You can also double-click **Start Media Studio.command** in the Media Studio folder. To stop Studio, close the Terminal window that started it, press Ctrl+C in that window, or use **Stop Media Studio.command**. See the [macOS desktop instructions](docs/getting-started-mac.md#5-start-the-app).
 
 <details>
 <summary><strong>Windows — native PowerShell setup</strong></summary>
@@ -90,49 +88,49 @@ Stop:
 
 </details>
 
-The launcher starts the app and opens Studio in your browser. If the default ports are busy, it selects available ports and prints the actual URL. Video thumbnails and playback derivatives use the shared KIE API Python environment; a separate system FFmpeg installation is optional.
+The launcher starts Studio and opens it in your browser. If another app is using its usual address, it chooses an available one and shows the link. Media Studio handles video previews automatically; a separate FFmpeg installation is optional.
 
-Need help? Start with the [macOS guide](docs/getting-started-mac.md), [prerequisites](docs/prerequisites.md), or [advanced runtime guide](docs/advanced-runtime.md).
+Need help? Start with the [macOS guide](docs/getting-started-mac.md), [prerequisites](docs/prerequisites.md), or [more setup options](docs/advanced-runtime.md).
 
 ## Make more with your media
 
-- **Generate and revise.** Create images from text, edit images with references, animate stills, direct video with first and last frames, or guide motion with a driving clip. Model-specific controls expose the inputs and options each model supports.
+- **Generate and revise.** Create images from text, edit images with references, animate stills, direct video with first and last frames, or guide motion with a video clip. Each model shows the inputs and options it supports.
 - **Guide image edits.** Choose **Edit image** on a supported still image, paint a selection or draw annotations, then **Apply**. The original remains intact, with supporting references kept in order. Guidance does not guarantee exact targeting. See [editor controls and draft retention](docs/keyboard-mouse-controls.md#image-editor).
-- **Pick up where you left off.** Create Revision restores an earlier asset's prompt, model, settings, and reference media. Retry failed jobs or bring previous outputs back into the composer.
+- **Pick up where you left off.** Create Revision restores an earlier result's prompt, model, settings, and references. Retry failed jobs or use previous results as the starting point for something new.
 - **Keep a creative library.** Browse your local gallery, organize work into Projects, and reuse images from the Reference Library without losing the global view of your work.
 - **Make a look repeatable.** Media Presets combine prompt templates, editable fields, image slots, model defaults, and thumbnails. Import and export bundles to share them between installs.
-- **Give prompts a reusable structure.** Prompt Recipes capture LLM instructions and inputs for repeatable drafting and Graph workflows. Use Codex Local, OpenRouter, or a local OpenAI-compatible endpoint for supported prompt tasks.
-- **Know what is happening.** Follow queued, running, completed, and failed jobs in compact rows. Expand a batch for large output previews, prompt context, saved estimates and visible failures; open an output in the full viewer or expand Run details for IDs and queue counts. Review KIE credit and USD estimates before generation; recorded spending for successful OpenRouter-backed Studio runs appears separately.
-- **Own your working library.** Your database, projects, uploads, presets, and outputs stay in your local data folder. Generation and hosted AI services use their configured providers.
+- **Give prompts a reusable structure.** Prompt Recipes save instructions and inputs for repeatable drafting and visual workflows. Choose Codex, OpenRouter, or a compatible AI service running on your computer for supported prompt tasks.
+- **Know what is happening.** Follow queued, running, completed, and failed jobs. Expand a batch to see large previews, prompts, estimates, and any errors. Open a result in the full viewer. Review estimated credits and USD costs before generation; recorded OpenRouter spending appears separately.
+- **Own your working library.** Your projects, uploads, presets, and results stay in your local data folder. AI requests go to the provider you choose.
 
 Starter presets include **Photo Restoration**, **3D Caricature Style**, **2x2 Pose Grid**, **Exploding Food**, **Food Recipe Infographic**, **Giant Animal Anywhere**, and **Selfie with Movie Character**. Build your own from the Presets page and choose compatible image models.
 
 ## Supported models
 
-Media Studio reads its model catalog from the companion [`kie-api`](https://github.com/gateway/kie-api) project. The categories below cover the integrated image and video models in Studio, audio generation in Graph Studio, and optional text and vision providers. The available KIE catalog can expand as that integration is updated.
+Choose image and video models in Studio, music in Graph Studio, and optional AI tools for writing prompts or understanding images. Open **Models** in the app to see the available choices and their options.
 
 ### Image models
 
 | Model | What you can do |
 | --- | --- |
-| **GPT Image 2** | Text-to-image and image editing with ordered references |
-| **GPT Image 2.5 Flare** | Text-to-image and image editing |
-| **GPT Image 2.5 Sunburst** | Text-to-image and image editing |
-| **GPT Image 2.6 Sunburst and Flare** | Text-to-image and image editing with PNG, JPEG, WebP, GIF and SVG output |
-| **Nano Banana 2** | Text-to-image and image editing |
-| **Nano Banana Pro** | Text-to-image and image editing |
+| **GPT Image 2** | Create and edit images with references in your chosen order |
+| **GPT Image 2.5 Flare** | Create and edit images |
+| **GPT Image 2.5 Sunburst** | Create and edit images |
+| **GPT Image 2.6 Sunburst and Flare** | Create and edit images, including PNG, JPEG, WebP, GIF and SVG files |
+| **Nano Banana 2** | Create and edit images |
+| **Nano Banana Pro** | Create and edit images |
 
 ### Video models
 
 | Model | What you can do |
 | --- | --- |
-| **Seedance 2.0 Standard** | Text-to-video, image-to-video, first/last frames, and multimodal references |
-| **Seedance 2.0 Fast** | Text-to-video, image-to-video, first/last frames, and multimodal references |
-| **Seedance 2.0 Mini** | Text-to-video, image-to-video, first/last frames, and multimodal references |
-| **Seedance 2.5** | Text-to-video, image-to-video, first/last frames, and multimodal references |
-| **Kling 2.6** | Text-to-video, image-to-video, and motion control using an image and driving video |
-| **Kling 3.0** | Text-to-video, image-to-video with optional end frame, and motion control |
-| **Kling 3.0 Turbo** | Image-to-video with start and optional end frames |
+| **Seedance 2.0 Standard** | Make videos from text or images, set first/last frames, and guide results with image, video or audio references |
+| **Seedance 2.0 Fast** | Make videos from text or images, set first/last frames, and guide results with image, video or audio references |
+| **Seedance 2.0 Mini** | Make videos from text or images, set first/last frames, and guide results with image, video or audio references |
+| **Seedance 2.5** | Make videos from text or images, set first/last frames, and guide results with image, video or audio references |
+| **Kling 2.6** | Make videos from text or images, or guide movement with a reference video |
+| **Kling 3.0** | Make videos from text or images, choose an optional end frame, or guide movement with a reference video |
+| **Kling 3.0 Turbo** | Animate an image with an optional end frame |
 
 ### Audio models
 
@@ -140,21 +138,21 @@ Media Studio reads its model catalog from the companion [`kie-api`](https://gith
 | --- | --- |
 | **Suno Music Generation** | Generate music in Graph Studio, preview and save tracks, then process audio locally |
 
-Suno is available as a Graph Studio model node rather than in the main Studio image/video composer.
+Use Suno in Graph Studio. The main Studio workspace is for images and video.
 
-### Other — text and vision models
+### AI tools for text and images
 
-Use optional AI providers for prompt enhancement, drafting, and supported text or vision workflows. Model names depend on your provider configuration; these are separate from KIE media generation.
+Connect an optional AI provider to improve prompts, draft ideas, and help with text or images. The available models depend on the service you choose. KIE handles media generation separately.
 
-| Provider | Model selection |
+| Provider | How to choose a model |
 | --- | --- |
-| **Codex Local** | Your configured Codex model through the local Codex login |
+| **Codex Local** | Choose a model available through your Codex login |
 | **OpenRouter** | The text or vision model selected in AI Settings |
-| **Local OpenAI-compatible endpoint** | A model served by your configured endpoint |
+| **Local OpenAI-compatible service** | Connect a compatible AI service running on your computer |
 
 See [AI prompt tools](#ai-prompt-tools) for setup and supported uses. Media Assistant currently requires Codex Local.
 
-GPT Image 2.6 numeric still-image estimates require the companion SDK pricing update; see [delivery status and supported settings](docs/pricing-integration.md#sdk-delivery-for-110). Unsupported requests show usage-based pricing.
+GPT Image 2.6 shows estimated still-image costs for supported settings. Other requests show usage-based pricing. See the [pricing guide](docs/pricing-integration.md) for details.
 
 Use **Models** for the current catalog and supported options, and **Pricing** for cost estimates. Pricing lists each model’s billing unit and base rate; expand a row for example totals in USD and credits, option adjustments, and source details. Recorded text-model usage appears below the catalog. Kie can change availability, rules, and credit costs; displayed prices are estimates and the final charge is determined by Kie.
 
@@ -165,12 +163,12 @@ Media Studio is not affiliated with Kie AI. The Kie links above are affiliate li
 Build the pipeline behind the result. Graph Studio connects prompts, references, AI models, previews, and saved outputs on a visual canvas.
 
 - Chain image generation into video, reuse existing images, and connect Prompt Recipes or Media Presets to model runs.
-- Compile storyboards, create storyboard sheets, slice image grids, and organize scenes with groups and notes.
+- Turn shot plans into storyboards, create storyboard sheets, split image grids, and organize scenes with groups and notes.
 - Trim, resize, and convert video; combine ordered clips with optional transitions; extract frames, audio, or metadata.
 - Trim, convert, normalize, and inspect audio, including music created through Suno.
-- Review estimates and run diagnostics, then save workflows locally or export portable templates for another install.
+- Review cost estimates and errors, then save workflows locally or export templates for another installation.
 
-Graph Studio and Prompt Recipe graph execution remain experimental. See the [node library](docs/graph-studio-node-library.md) for the current building blocks.
+Graph Studio and running Prompt Recipes within it are experimental. See the [node library](docs/graph-studio-node-library.md) for the available building blocks.
 
 ## Media Assistant (experimental)
 
@@ -180,23 +178,23 @@ It keeps requests with their original workflow when you switch tabs. Returning o
 
 Graph proposals are reviewed before you apply them. Applying graph changes and starting a generation run are separate actions, so you can inspect the canvas and cost before proceeding.
 
-Media Assistant is an opt-in pilot and currently requires a ready local Codex CLI/App Server login. To enable it, add this to `.env` and restart Media Studio:
+Media Assistant is experimental and requires Codex installed and signed in on your computer. To enable it, add this line to Media Studio's `.env` settings file and restart the app:
 
 ```env
 NEXT_PUBLIC_MEDIA_STUDIO_ASSISTANT_DEBUG=1
 ```
 
-The Assistant entry in Graph Studio shows setup guidance until its requirements are met. Follow [Media Assistant setup](docs/media-assistant-setup.md) for the full path. Normal Studio generation and manual Graph workflows work without Codex.
+The Assistant in Graph Studio shows setup help until it is ready. Follow [Media Assistant setup](docs/media-assistant-setup.md) for instructions. You can generate media and build workflows yourself without Codex.
 
 ## AI prompt tools
 
-Configure optional text and vision providers in **Settings → Connections**, then choose their task models in **Settings → AI Models** (`/settings/llms`):
+Connect an optional AI service in **Settings → Connections**, then choose a model for each task in **Settings → AI Models**:
 
 - **Codex Local** uses your local Codex login for prompt enhancement, Prompt Recipe drafting, and Graph prompt nodes.
-- **OpenRouter** provides hosted prompt enhancement and drafting, with recorded usage spending for supported Studio calls.
-- **Local OpenAI-compatible endpoints** let you connect a configured endpoint for supported prompt workflows.
+- **OpenRouter** provides prompt enhancement and drafting, with recorded spending for supported prompt requests.
+- **Local OpenAI-compatible services** let you use a compatible AI service running on your computer for supported prompt tasks.
 
-These providers support prompt work; image, video, and music generation use their KIE model nodes or Studio generation models. See [Media Assistant setup](docs/media-assistant-setup.md) for the Assistant's distinct runtime requirements.
+Use these services for prompt work. KIE creates your images, videos, and music. See [Media Assistant setup](docs/media-assistant-setup.md) to get the Assistant ready.
 
 ## Shortcuts
 
@@ -220,8 +218,8 @@ These providers support prompt work; image, video, and music generation use thei
 - [macOS setup](docs/getting-started-mac.md) · [Windows setup](docs/getting-started-windows.md) · [Linux setup](docs/getting-started-linux.md)
 - [Media Assistant setup](docs/media-assistant-setup.md) · [Media Assistant details](docs/media-assistant.md)
 - [Graph node library](docs/graph-studio-node-library.md)
-- [Advanced runtime](docs/advanced-runtime.md) · [Pricing integration](docs/pricing-integration.md)
-- [1.1.0 release candidate notes](docs/releases/v1.1.0.md) · [Safe update and rollback](docs/updating-and-rollback.md)
+- [More setup options](docs/advanced-runtime.md) · [How pricing works](docs/pricing-integration.md)
+- [What's new](docs/releases/v1.1.0.md) · [Update safely](docs/updating-and-rollback.md)
 
 ## License
 
