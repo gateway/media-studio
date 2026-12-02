@@ -2407,7 +2407,6 @@ export function MediaStudio({
           presets={availableStudioPresets}
           models={models}
           composerPresetPicker={immersive ? composerPresetPicker : null}
-          navigation={immersive ? renderStudioHeader : undefined}
           returnFocusFallback={studioLibraryTriggerRef}
           returnToHref={
             typeof window === "undefined"

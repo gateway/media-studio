@@ -55,7 +55,6 @@ type StudioPresetBrowserProps = {
   models: MediaModelSummary[];
   returnToHref?: string | null;
   composerPresetPicker?: ReactNode;
-  navigation?: (actions: ReactNode) => ReactNode;
   returnFocusFallback?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onSelectPreset: (preset: MediaPreset) => void;
@@ -126,7 +125,6 @@ export function StudioPresetBrowser({
   models,
   returnToHref = null,
   composerPresetPicker,
-  navigation,
   returnFocusFallback,
   onClose,
   onSelectPreset,
@@ -232,10 +230,10 @@ export function StudioPresetBrowser({
         zIndexClassName="z-[118]"
         onClose={onClose}
         suspended={previewItem != null}
-        title="Media Presets"
+        title="Media presets"
+        description="Choose a preset to get started."
         returnFocusFallback={returnFocusFallback}
         layout="presets"
-        navigation={navigation?.(browserActions)}
         actions={browserActions}
       >
         <PresetBrowserToolbar
@@ -510,16 +508,6 @@ function PresetBrowserToolbar({
       }
     >
       <div className="studio-browser-filters">
-        <span className="studio-preset-browser-title" aria-hidden="true">
-          Media Presets
-        </span>
-        <StudioBrowserSearchInput
-          id="studio-preset-browser-search"
-          label="Search presets"
-          value={query}
-          onChange={onQueryChange}
-          placeholder="Search"
-        />
         <div className="studio-preset-category-controls">
           <div
             className="studio-browser-category-shortcuts"
@@ -538,7 +526,6 @@ function PresetBrowserToolbar({
                   variant={
                     selectedCategory === category.value ? "primary" : "subtle"
                   }
-                  size="compact"
                   aria-label={`Filter presets: ${category.label}`}
                   aria-pressed={selectedCategory === category.value}
                   onClick={() => onCategoryChange(category.value)}
@@ -565,6 +552,13 @@ function PresetBrowserToolbar({
             }}
           />
         </div>
+        <StudioBrowserSearchInput
+          id="studio-preset-browser-search"
+          label="Search presets"
+          value={query}
+          onChange={onQueryChange}
+          placeholder="Search presets"
+        />
         {showModelPresets ? composerPresetPicker : null}
       </div>
     </StudioBrowserToolbar>
