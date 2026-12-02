@@ -10,6 +10,8 @@ Choose from GPT Image, Nano Banana, Seedance, Kling, and Suno through [Kie AI](h
 
 [Install](#install-and-start) · [Features](#make-more-with-your-media) · [Models](#supported-models) · [Graph Studio](#graph-studio-experimental) · [Media Assistant](#media-assistant-experimental)
 
+This branch contains the unreleased 1.1.0 candidate. See the [release notes](docs/releases/v1.1.0.md) for verification status and known limits.
+
 ## Install and start
 
 Have **Git and Node.js 22.23.5 with npm** installed. Onboarding downloads its own Python 3.11 runtime. For live generation, you'll also need a [Kie AI account](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42), an API key, and credits. You can complete setup without a key and add it later.
