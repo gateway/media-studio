@@ -54,6 +54,7 @@ function jsonResponse(payload: unknown, init: ResponseInit = {}) {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -211,6 +212,12 @@ describe("StudioReferenceLibrary", () => {
 
     await screen.findByTestId("studio-reference-library-backfill-summary");
     expect(screen.getByText(/Scanned 4 uploads/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss scan summary" }),
+    );
+    expect(
+      screen.queryByTestId("studio-reference-library-backfill-summary"),
+    ).toBeNull();
     expect(
       await screen.findByTestId("studio-reference-library-item-reference-1"),
     ).toBeTruthy();
@@ -586,4 +593,137 @@ it("continues generated pages with the existing opaque cursor", async () => {
       );
     }),
   ).toBe(true);
+});
+
+it("browses all media globally while preserving image-target selection restrictions", async () => {
+  const video = {
+    ...makeReference(701),
+    kind: "video" as const,
+    original_filename: "clip.mp4",
+  };
+  const audio = {
+    ...makeReference(702),
+    kind: "audio" as const,
+    original_filename: "voice.wav",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://localhost");
+      const kind = url.searchParams.get("kind");
+      return jsonResponse({
+        ok: true,
+        assets: [],
+        items: [referenceItem, video, audio].filter(
+          (item) => !kind || item.kind === kind,
+        ),
+      });
+    }),
+  );
+  const onAdd = vi.fn();
+  render(
+    <StudioReferenceLibrary
+      title="Pick an image for this input."
+      kind="image"
+      browseAllKinds
+      onAdd={onAdd}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByText("Choose references for your next creation."),
+  ).toBeTruthy();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Videos", exact: true }),
+  );
+  const select = await screen.findByRole("button", { name: "Select clip.mp4" });
+  expect((select as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(select);
+  expect(screen.getByText("0 selected")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Preview clip.mp4" }));
+  expect(screen.getByTestId("studio-image-lightbox")).toBeTruthy();
+  fireEvent.keyDown(window, { key: "Escape" });
+  fireEvent.click(screen.getByRole("button", { name: "Audio", exact: true }));
+  expect(
+    await screen.findByRole("button", { name: "Preview voice.wav" }),
+  ).toBeTruthy();
+  expect(onAdd).not.toHaveBeenCalled();
+});
+
+it("explains unidentified legacy uploads and returns to All sources without scanning", async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), "http://localhost");
+    return jsonResponse({
+      ok: true,
+      assets: [],
+      items:
+        url.searchParams.get("source") === "uploaded" ? [] : [referenceItem],
+    });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <StudioReferenceLibrary
+      title="Reference Library"
+      onClose={vi.fn()}
+      onSelect={vi.fn()}
+    />,
+  );
+  await screen.findByRole("button", { name: "Select reference-one.png" });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Uploaded", exact: true }),
+  );
+  await screen.findByText("No uploads are identified yet.");
+  expect(
+    screen.getByText(/Older saved references without source information/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "View all sources" }));
+  expect(
+    await screen.findByRole("button", { name: "Select reference-one.png" }),
+  ).toBeTruthy();
+  expect(
+    fetchMock.mock.calls.every(
+      ([input]) => !String(input).includes("/backfill"),
+    ),
+  ).toBe(true);
+});
+
+it("automatically clears a successful scan notice using the existing notice duration", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith("/backfill")
+        ? jsonResponse({
+            ok: true,
+            scanned: 0,
+            imported: 0,
+            reused: 0,
+            skipped: 0,
+          })
+        : jsonResponse({ ok: true, items: [referenceItem], assets: [] }),
+    ),
+  );
+  render(
+    <StudioReferenceLibrary
+      title="Reference Library"
+      onClose={vi.fn()}
+      onSelect={vi.fn()}
+    />,
+  );
+  await screen.findByRole("button", { name: "Select reference-one.png" });
+  vi.useFakeTimers();
+  await act(async () => {
+    fireEvent.click(screen.getByTestId("studio-reference-library-scan"));
+  });
+  expect(
+    screen.getByTestId("studio-reference-library-backfill-summary"),
+  ).toBeTruthy();
+  act(() => {
+    vi.advanceTimersByTime(2400);
+  });
+  expect(
+    screen.queryByTestId("studio-reference-library-backfill-summary"),
+  ).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Select reference-one.png" }),
+  ).toBeTruthy();
 });

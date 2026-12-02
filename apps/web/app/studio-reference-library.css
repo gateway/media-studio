@@ -1,7 +1,5 @@
 /* Approved reference library: header sources, square previews, fixed selection footer. */
 .studio-browser-panel-references {
-  max-width: 1336px;
-  height: min(834px, calc(100dvh - 48px));
   border: 1px solid var(--border-strong);
   background: var(--admin-canvas);
 }
@@ -255,10 +253,6 @@
 }
 
 @media (width <= 639px) {
-  .studio-browser-panel-references {
-    height: calc(100dvh - 32px);
-  }
-
   .studio-browser-panel-references .studio-browser-header {
     margin-inline: 16px;
     padding-block: 16px;
@@ -319,4 +313,19 @@
     padding-inline: 12px;
     font-size: 13px;
   }
+}
+
+.studio-library-scan-summary {
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.studio-library-scan-summary-message {
+  padding-right: 56px;
+}
+
+.studio-library-scan-dismiss {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }

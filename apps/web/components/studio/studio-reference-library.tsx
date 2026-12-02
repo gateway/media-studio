@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ToastBanner } from "@/components/ui/toast-banner";
 import { useStudioLibraryFeed } from "@/hooks/studio/use-studio-library-feed";
+import { useAdminActionNotice } from "@/hooks/use-admin-action-notice";
 import {
   libraryItemId,
   libraryItemKind,
@@ -30,6 +31,7 @@ import type { MediaReference } from "@/lib/types";
 
 type StudioReferenceLibraryProps = {
   kind?: StudioLibraryKind | "all";
+  browseAllKinds?: boolean;
   allowedKinds?: StudioLibraryKind[];
   capacity?: StudioLibraryCapacity;
   maxSelection?: number;
@@ -85,6 +87,7 @@ function LibraryFilters<T extends string>({
 
 export function StudioReferenceLibrary({
   kind = "image",
+  browseAllKinds = false,
   allowedKinds,
   capacity,
   maxSelection = 1,
@@ -96,6 +99,7 @@ export function StudioReferenceLibrary({
   returnFocusFallback,
 }: StudioReferenceLibraryProps) {
   const eligibleKinds = allowedKinds ?? libraryKinds(kind);
+  const visibleKinds = browseAllKinds ? ALL_KINDS : eligibleKinds;
   const [mediaFilter, setMediaFilter] = useState<StudioLibraryKind | "all">(
     "all",
   );
@@ -109,16 +113,17 @@ export function StudioReferenceLibrary({
     null,
   );
   const [backfilling, setBackfilling] = useState(false);
-  const [backfillSummary, setBackfillSummary] = useState<string | null>(null);
+  const scanNotice = useAdminActionNotice();
   const [adding, setAdding] = useState(false);
   const searchId = useId();
-  const queryKind = libraryQueryKind(mediaFilter, eligibleKinds);
-  const feed = useStudioLibraryFeed(queryKind, source, search, eligibleKinds);
+  const queryKind = libraryQueryKind(mediaFilter, visibleKinds);
+  const feed = useStudioLibraryFeed(queryKind, source, search, visibleKinds);
 
   function canSelect(item: StudioLibraryItem) {
     if (selected.some((entry) => libraryItemId(entry) === libraryItemId(item)))
       return true;
     const itemKind = libraryItemKind(item);
+    if (!eligibleKinds.includes(itemKind)) return false;
     return (
       selected.length < maxSelection &&
       selected.filter((entry) => libraryItemKind(entry) === itemKind).length <
@@ -152,9 +157,10 @@ export function StudioReferenceLibrary({
   }
   async function triggerBackfill() {
     setBackfilling(true);
+    scanNotice.clearNotice();
     feed.setError(null);
     try {
-      setBackfillSummary(await scanUploads());
+      scanNotice.showNotice("healthy", await scanUploads());
       feed.refresh();
     } catch (cause) {
       feed.setError(
@@ -213,7 +219,7 @@ export function StudioReferenceLibrary({
         returnFocusFallback={returnFocusFallback}
         suspended={previewItem != null}
         title="Reference library"
-        description={libraryDescription(title)}
+        description={libraryDescription(title, browseAllKinds)}
         center={
           <LibraryFilters
             label="Reference sources"
@@ -237,7 +243,7 @@ export function StudioReferenceLibrary({
           <div className="studio-library-toolbar">
             <LibraryFilters
               label="Reference media types"
-              values={["all", ...eligibleKinds]}
+              values={["all", ...visibleKinds]}
               labels={KIND_LABELS}
               value={mediaFilter}
               onChange={setMediaFilter}
@@ -264,7 +270,9 @@ export function StudioReferenceLibrary({
       >
         <LibraryContents
           feed={feed}
-          summary={backfillSummary}
+          summary={scanNotice.notice?.text ?? null}
+          onDismissScan={scanNotice.clearNotice}
+          onShowAllSources={() => setSource("all")}
           search={search}
           source={source}
           scanning={backfilling}
@@ -311,8 +319,8 @@ function libraryQueryKind(
 ) {
   return filter === "all" && kinds.length === 1 ? kinds[0] : filter;
 }
-function libraryDescription(title: string) {
-  return title.toLowerCase() === "reference library"
+function libraryDescription(title: string, browseAllKinds: boolean) {
+  return browseAllKinds || title.toLowerCase() === "reference library"
     ? "Choose references for your next creation."
     : title;
 }
@@ -422,14 +430,17 @@ function LibraryFooter({
 function LibraryContents({
   feed,
   summary,
+  onDismissScan,
   children,
   ...emptyProps
 }: {
   feed: ReturnType<typeof useStudioLibraryFeed>;
   summary: string | null;
+  onDismissScan: () => void;
   children: import("react").ReactNode;
   search: string;
   source: StudioLibrarySource;
+  onShowAllSources: () => void;
   scanning: boolean;
   onScan: () => void;
 }) {
@@ -439,13 +450,24 @@ function LibraryContents({
         {libraryCountLabel(feed.items.length, feed.hasMore)}
       </div>
       {summary ? (
-        <ToastBanner
-          data-testid="studio-reference-library-backfill-summary"
-          tone="healthy"
-          title="Scan complete"
-          message={summary}
-          className="mb-4"
-        />
+        <div className="studio-library-scan-summary">
+          <ToastBanner
+            data-testid="studio-reference-library-backfill-summary"
+            tone="healthy"
+            title="Scan complete"
+            message={summary}
+            className="studio-library-scan-summary-message"
+          />
+          <IconButton
+            icon={X}
+            appearance="admin"
+            quiet
+            size="compact"
+            className="studio-library-scan-dismiss"
+            onClick={onDismissScan}
+            aria-label="Dismiss scan summary"
+          />
+        </div>
       ) : null}
       {feed.error ? (
         <ToastBanner
@@ -486,16 +508,36 @@ function LibraryEmptyState({
   visible,
   search,
   source,
+  onShowAllSources,
   scanning,
   onScan,
 }: {
   visible: boolean;
   search: string;
   source: StudioLibrarySource;
+  onShowAllSources: () => void;
   scanning: boolean;
   onScan: () => void;
 }) {
   if (!visible) return null;
+  if (source === "uploaded" && !search)
+    return (
+      <StudioStatusCallout
+        tone="muted"
+        title="No uploads are identified yet."
+        description="Older saved references without source information remain available in All sources."
+        action={
+          <Button
+            appearance="admin"
+            variant="subtle"
+            onClick={onShowAllSources}
+          >
+            View all sources
+          </Button>
+        }
+        className="studio-browser-feedback"
+      />
+    );
   return (
     <StudioStatusCallout
       tone="muted"

@@ -748,3 +748,13 @@ it("counts Seedance reference groups independently of frame slots for the librar
   expect(studioReferenceLibraryCapacity(state)).toEqual({ image: 3, video: 1, audio: 1 });
   expect(studioReferenceLibraryCapacity({ ...state, seedanceComposer: false })).toEqual({ image: 1, video: 1, audio: 1 });
 });
+
+it("opens the global reference library across media types and keeps contextual menus constrained", () => {
+  const staging = renderFileStaging([], 0, 3);
+  act(() => staging.current.library.openContextualReferenceLibrary());
+  expect(staging.current.library.referenceLibraryProps.browseAllKinds).toBe(true);
+  expect(staging.current.library.referenceLibraryProps.allowedKinds).toEqual(["image"]);
+  act(() => staging.current.library.openComposerReferenceLibrary("images"));
+  expect(staging.current.library.referenceLibraryProps.browseAllKinds).toBe(false);
+  expect(staging.current.library.referenceLibraryProps.allowedKinds).toEqual(["image"]);
+});

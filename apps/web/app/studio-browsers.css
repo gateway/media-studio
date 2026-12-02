@@ -340,14 +340,18 @@ html:has(.studio-browser-backdrop) {
   overflow-wrap: anywhere;
 }
 
+.studio-browser-panel-presets,
+.studio-browser-panel-references {
+  max-width: 1200px;
+  height: calc(100dvh - 80px);
+}
+
 /* Approved preset browser: one continuous sage card for each preset. */
 .studio-browser-panel-presets {
   --action-primary-fill: var(--ms-action-primary-fill-strong);
   --action-primary-fill-strong: var(--ms-action-primary-fill-highlight);
   --action-subtle-text: var(--text-primary);
 
-  max-width: 1200px;
-  height: calc(100dvh - 80px);
   border: 1px solid var(--border-strong);
   background: var(--admin-canvas);
 }
@@ -516,7 +520,8 @@ html:has(.studio-browser-backdrop) {
 }
 
 @media (width <= 760px) {
-  .studio-browser-panel-presets {
+  .studio-browser-panel-presets,
+  .studio-browser-panel-references {
     height: calc(100dvh - 48px);
   }
 
