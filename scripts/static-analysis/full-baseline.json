@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "contract": "04c4d9791d96db0201fb65aba632a4e462b0d47c3f01397c44c886f7edb448bf",
+  "contract": "e4281bb0c098a6edd573b64e9b98af0511f9a02fd22c1fc30268767a421eb1b9",
   "metadata": {
     "files": {
-      "package-lock.json": "69ecfadbfdae254cba80ccf5fb06cab08e506f9b5a8470b1008a5c7f3fe342f6",
+      "package-lock.json": "2b4f24f715cbd7ac140cc28c1ba4b7f3fce2ff8b5ce1be610258057c42ecfb5d",
       "dependency-cruiser.config.cjs": "c35e33872173427b44dd540685de6e01ba5f545e40e28d208fa749144e765adf",
       "jscpd.config.json": "0bafba536df0d94f6de1ccf822d7354832b90293545ef622f9a2833c93136c49",
       "apps/web/tsconfig.json": "9d4f94ee8caca352f8d2bd015b926ed965becb47567ab794675ae2cbcbc947a7",
@@ -37,7 +37,7 @@
     "minLines": 5,
     "mode": "mild"
   },
-  "reason": "Reviewed one unchanged search-pattern helper pair after moving project reads; duplicate function ASTs and 79-token/15-line metrics unchanged, only adjacent declaration and file context changed",
+  "reason": "R18: add pinned test-only IndexedDB and File-clone tooling; dependency contract hash only, existing findings and rules unchanged.",
   "findings": [
     {
       "id": "78c3a8a22fc6b8564e2b08de83083b3e6732e4dcc3c653dbd2f0d1ddbffdfbb2",

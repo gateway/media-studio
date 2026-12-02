@@ -21,6 +21,7 @@ npm run lint
 - `apps/web/package.json`
 - `apps/web/lib/dependency-ownership.test.ts`
 - `apps/web/lib/studio-composer-draft-files.ts`
+- `apps/web/lib/studio-composer-draft-files.test.ts`
 - `scripts/static-analysis/FORMATTING.md`
 
 Root `lint` starts with `format:check`, so `lint:full` and the existing required

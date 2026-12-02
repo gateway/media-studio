@@ -60,16 +60,18 @@
     "test:focused-harness": "node --test scripts/test-focused-web.test.mjs",
     "lint:unused": "node scripts/static-analysis/knip.mjs",
     "test:static-analysis:knip": "node --test scripts/static-analysis/knip.test.mjs",
-    "format": "prettier --write .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts apps/web/lib/studio-composer-draft-files.ts scripts/static-analysis/FORMATTING.md",
-    "format:check": "prettier --check .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts apps/web/lib/studio-composer-draft-files.ts scripts/static-analysis/FORMATTING.md"
+    "format": "prettier --write .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts apps/web/lib/studio-composer-draft-files.ts apps/web/lib/studio-composer-draft-files.test.ts scripts/static-analysis/FORMATTING.md",
+    "format:check": "prettier --check .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts apps/web/lib/studio-composer-draft-files.ts apps/web/lib/studio-composer-draft-files.test.ts scripts/static-analysis/FORMATTING.md"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "^1.57.0",
+    "core-js": "3.48.0",
     "dependency-cruiser": "17.4.3",
     "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-sonarjs": "4.2.2",
+    "fake-indexeddb": "6.2.7",
     "jscpd": "5.4.1",
     "knip": "6.42.0",
     "postcss": "8.5.26",
