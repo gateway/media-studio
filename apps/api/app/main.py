@@ -593,13 +593,14 @@ def delete_project(project_id: str, permanent: bool = Query(default=False)):
 
 @app.get("/media/reference-media", response_model=ReferenceMediaListResponse)
 def list_reference_media(
+    source: Optional[str] = Query(default=None, pattern="^(generated|uploaded)?$"),
     kind: Optional[str] = Query(default=None),
     project_id: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     q: Optional[str] = Query(default=None),
 ):
-    items = service.list_available_reference_media(kind=kind, limit=limit, offset=offset, project_id=project_id, q=q)
+    items = service.list_available_reference_media(kind=kind, limit=limit, offset=offset, project_id=project_id, q=q, source=source)
     return ReferenceMediaListResponse(
         items=[ReferenceMediaRecord(**item) for item in items],
         limit=limit,

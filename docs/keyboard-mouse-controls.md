@@ -44,6 +44,10 @@ Media Studio shortcuts are ignored while you are typing in a field or when a blo
 
 ### Reference recovery
 
+The Reference library combines generated gallery assets and saved references. Use **All sources**, **Generated** or **Uploaded** independently of the media-type buttons and search. Older saved references without reliable source information remain available under **All sources**. Select thumbnails in the order you want to attach them, then choose **Add references**; selections remain while browsing filters and pages. **Cancel** leaves the composer unchanged. Slot and replacement pickers allow one item, and models retain their image, video and audio limits.
+
+Click a preview to inspect it. **Scan uploads** imports existing upload files through the reference library. A trash button removes a saved reference from the library; generated gallery originals have no trash action in this picker.
+
 Uploaded reference files can survive a reload in the same browser tab. This is temporary browser storage, not a permanent library import or backup. Stored files expire seven days after their last save, and clearing browser data or losing the tab's session can prevent recovery. Studio shows pending saves and storage failures; keep the original file if you need it later. Switching between standard references and Seedance inputs preserves their separate lists.
 
 GIF details report the received file’s measured frame count and timing. A requested count or duration is guidance to the provider, not a fixed output guarantee. SVG preview is passive; download retains the original SVG.

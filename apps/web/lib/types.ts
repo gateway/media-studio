@@ -1189,6 +1189,7 @@ export type MediaAssetSummaryItem = MediaAssetPickerItem & {
 };
 
 export type MediaReference = {
+  source?: "generated" | "uploaded" | "saved";
   reference_id: string;
   kind: "image" | "video" | "audio";
   status: string;

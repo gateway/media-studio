@@ -15,6 +15,12 @@ import type {
   StudioReferencePreview,
 } from "@/lib/media-studio-helpers";
 import type { MediaReference } from "@/lib/types";
+import {
+  libraryItemKind,
+  type StudioLibraryCapacity,
+  type StudioLibraryItem,
+} from "@/lib/studio-library-items";
+import type { useStudioAttachments } from "@/hooks/studio/use-studio-attachments";
 
 export type ReferenceLibraryTarget =
   | { type: "browse"; title: string }
@@ -40,10 +46,30 @@ const libraryKindByAttachmentKind = {
   audios: "audio",
 } as const;
 
-export function studioReferenceLibraryKind(target: ReferenceLibraryTarget) {
-  const kind =
-    target.type === "attachment" ? target.allowedKinds?.[0] : undefined;
-  return kind ? libraryKindByAttachmentKind[kind] : "image";
+export function studioReferenceLibraryCapacity(state: {
+  maxImageInputs: number;
+  maxVideoInputs: number;
+  maxAudioInputs: number;
+  stagedImageCount: number;
+  stagedVideoCount: number;
+  stagedAudioCount: number;
+  seedanceComposer: boolean;
+  seedanceReferenceImages: readonly unknown[];
+  seedanceReferenceVideos: readonly unknown[];
+  seedanceReferenceAudios: readonly unknown[];
+}): StudioLibraryCapacity {
+  const counts = state.seedanceComposer
+    ? [
+        state.seedanceReferenceImages.length,
+        state.seedanceReferenceVideos.length,
+        state.seedanceReferenceAudios.length,
+      ]
+    : [state.stagedImageCount, state.stagedVideoCount, state.stagedAudioCount];
+  return {
+    image: Math.max(0, state.maxImageInputs - counts[0]),
+    video: Math.max(0, state.maxVideoInputs - counts[1]),
+    audio: Math.max(0, state.maxAudioInputs - counts[2]),
+  };
 }
 
 function recordReferenceUse(referenceId: string) {
@@ -116,6 +142,13 @@ type AddReferenceMediaOptions = StudioAttachmentReplacement & {
 
 type UseStudioReferenceLibraryOptions = {
   canOpenReferenceLibrary: boolean;
+  capacity: StudioLibraryCapacity;
+  assignPresetSlotAsset: ReturnType<
+    typeof useStudioAttachments
+  >["assignPresetSlotAsset"];
+  addGalleryAssetAsAttachment: ReturnType<
+    typeof useStudioAttachments
+  >["addGalleryAssetAsAttachment"];
   structuredPresetActive: boolean;
   structuredPresetImageSlots: StructuredPresetImageSlot[];
   presetSlotStates: Record<string, PresetSlotState>;
@@ -144,6 +177,9 @@ type UseStudioReferenceLibraryOptions = {
 
 export function useStudioReferenceLibrary({
   canOpenReferenceLibrary,
+  capacity,
+  assignPresetSlotAsset,
+  addGalleryAssetAsAttachment,
   structuredPresetActive,
   structuredPresetImageSlots,
   presetSlotStates,
@@ -303,64 +339,51 @@ export function useStudioReferenceLibrary({
     structuredPresetImageSlots,
   ]);
 
-  const handleReferenceLibrarySelect = useCallback(
-    (reference: MediaReference) => {
-      const target = consumeTarget(
-        referenceLibraryTarget,
-        consumedTarget.current,
-      );
-      if (!target) return;
-      consumedTarget.current = target;
-      setReferenceLibraryTarget(null);
-      recordReferenceUse(reference.reference_id).catch(() => {});
-      if (target.type === "browse") {
-        setFormMessage({
-          tone: "warning",
-          text: "This model cannot use image references. Switch to a model with image inputs to stage a library image.",
-        });
-        return;
-      }
-      if (target.type === "preset-slot") {
-        assignPresetSlotReference(target.slotKey, reference);
-        setFormMessage({
-          tone: "healthy",
-          text: "Reference image loaded into the preset slot.",
-        });
-        return;
-      }
-      if (target.type === "standard-slot") {
-        if (target.slotIndex > orderedImageInputs.length) {
-          setFormMessage({
-            tone: "warning",
-            text: "Fill the earlier image slot first.",
-          });
-          return;
-        }
-        const input = orderedImageInputs[target.slotIndex];
-        addReferenceMediaAsAttachment(reference, {
-          allowedKinds: target.allowedKinds,
-          ...(input
-            ? orderedImageReplacement(input)
-            : { insertImageIndex: target.slotIndex }),
-          successMessage: `Reference image loaded into ${target.label}.`,
-        });
-        return;
-      }
-      addReferenceMediaAsAttachment(reference, {
-        role: target.role ?? undefined,
-        allowedKinds: target.allowedKinds,
-        ...target.replacement,
-      });
-    },
-    [
-      addReferenceMediaAsAttachment,
-      assignPresetSlotReference,
-      orderedImageInputs,
-      orderedImageReplacement,
+  const { singleSelection, referenceLibraryCapacity, allowedKinds } =
+    librarySelectionSettings(referenceLibraryTarget, capacity);
+  async function handleReferenceLibraryAdd(items: StudioLibraryItem[]) {
+    const target = consumeTarget(
       referenceLibraryTarget,
-      setFormMessage,
-    ],
-  );
+      consumedTarget.current,
+    );
+    if (!target || !items.length) return;
+    if (target.type === "browse") {
+      setFormMessage({
+        tone: "warning",
+        text: "This model cannot use image references. Switch to a model with image inputs to stage a library image.",
+      });
+      setReferenceLibraryTarget(null);
+      return;
+    }
+    const selected = eligibleLibrarySelection(
+      items,
+      allowedKinds,
+      referenceLibraryCapacity,
+      singleSelection,
+    );
+    if (!selected.length) return;
+    consumedTarget.current = target;
+    for (const item of selected) {
+      const pending = stageLibraryItem(target, item, {
+        assignPresetSlotAsset,
+        assignPresetSlotReference,
+        addGalleryAssetAsAttachment,
+        addReferenceMediaAsAttachment,
+        orderedImageInputs,
+        orderedImageReplacement,
+        setFormMessage,
+      });
+      if (pending) await pending;
+      if (item.reference)
+        recordReferenceUse(item.reference.reference_id).catch(() => {});
+    }
+    setReferenceLibraryTarget(null);
+  }
+  const handleReferenceLibrarySelect = (reference: MediaReference) => {
+    handleReferenceLibraryAdd([{ reference }]).catch((cause) =>
+      setFormMessage({ tone: "warning", text: String(cause) }),
+    );
+  };
 
   return {
     selectedReferencePreview,
@@ -374,5 +397,127 @@ export function useStudioReferenceLibrary({
     openPresetSlotReferenceLibrary,
     openStandardSlotReferenceLibrary,
     handleReferenceLibrarySelect,
+    handleReferenceLibraryAdd,
+    referenceLibraryProps: {
+      kind: allowedKinds.length === 1 ? allowedKinds[0] : ("all" as const),
+      capacity: referenceLibraryCapacity,
+      allowedKinds: [...allowedKinds],
+      maxSelection: singleSelection
+        ? 1
+        : Object.values(referenceLibraryCapacity).reduce(
+            (sum, count) => sum + count,
+            0,
+          ),
+      onAdd: handleReferenceLibraryAdd,
+    },
   };
+}
+
+function libraryAllowedKinds(
+  target: ReferenceLibraryTarget | null,
+): ("image" | "video" | "audio")[] {
+  if (target?.type === "browse") return ["image", "video", "audio"];
+  if (target?.type === "attachment" && target.allowedKinds?.length)
+    return target.allowedKinds.map((kind) => libraryKindByAttachmentKind[kind]);
+  return ["image"];
+}
+
+function librarySelectionSettings(
+  target: ReferenceLibraryTarget | null,
+  capacity: StudioLibraryCapacity,
+) {
+  const attachment = target?.type === "attachment" ? target : null;
+  const singleSelection =
+    !attachment ||
+    Boolean(
+      attachment.replacement ||
+      (attachment.role && attachment.role !== "reference"),
+    );
+  return {
+    singleSelection,
+    referenceLibraryCapacity: singleSelection
+      ? { image: 1, video: 1, audio: 1 }
+      : capacity,
+    allowedKinds: libraryAllowedKinds(target),
+  };
+}
+
+function eligibleLibrarySelection(
+  items: StudioLibraryItem[],
+  allowedKinds: ("image" | "video" | "audio")[],
+  capacity: StudioLibraryCapacity,
+  single: boolean,
+) {
+  const limits = { ...capacity };
+  return items.slice(0, single ? 1 : items.length).filter((item) => {
+    const kind = libraryItemKind(item);
+    if (!allowedKinds.includes(kind) || limits[kind] <= 0) return false;
+    limits[kind] -= 1;
+    return true;
+  });
+}
+
+type LibraryStaging = Pick<
+  UseStudioReferenceLibraryOptions,
+  | "assignPresetSlotAsset"
+  | "assignPresetSlotReference"
+  | "addGalleryAssetAsAttachment"
+  | "addReferenceMediaAsAttachment"
+  | "orderedImageInputs"
+  | "orderedImageReplacement"
+  | "setFormMessage"
+>;
+type LibraryStagingTarget = Exclude<ReferenceLibraryTarget, { type: "browse" }>;
+
+function libraryAttachmentPlacement(
+  target: Exclude<LibraryStagingTarget, { type: "preset-slot" }>,
+  staging: LibraryStaging,
+): AddReferenceMediaOptions | null {
+  if (target.type === "attachment")
+    return {
+      role: target.role ?? undefined,
+      allowedKinds: target.allowedKinds,
+      ...target.replacement,
+    };
+  if (target.slotIndex > staging.orderedImageInputs.length) {
+    staging.setFormMessage({
+      tone: "warning",
+      text: "Fill the earlier image slot first.",
+    });
+    return null;
+  }
+  const input = staging.orderedImageInputs[target.slotIndex];
+  return {
+    allowedKinds: target.allowedKinds,
+    ...(input
+      ? staging.orderedImageReplacement(input)
+      : { insertImageIndex: target.slotIndex }),
+    successMessage: `Reference image loaded into ${target.label}.`,
+  };
+}
+
+function stageLibraryItem(
+  target: LibraryStagingTarget,
+  item: StudioLibraryItem,
+  staging: LibraryStaging,
+) {
+  if (target.type === "preset-slot") {
+    if (item.asset) staging.assignPresetSlotAsset(target.slotKey, item.asset);
+    else staging.assignPresetSlotReference(target.slotKey, item.reference);
+    staging.setFormMessage({
+      tone: "healthy",
+      text: "Reference image loaded into the preset slot.",
+    });
+    return;
+  }
+  const placement = libraryAttachmentPlacement(target, staging);
+  if (!placement) return;
+  if (item.asset)
+    return staging.addGalleryAssetAsAttachment(
+      item.asset,
+      placement.role ?? null,
+      placement.allowedKinds,
+      placement,
+    );
+  else staging.addReferenceMediaAsAttachment(item.reference, placement);
 }

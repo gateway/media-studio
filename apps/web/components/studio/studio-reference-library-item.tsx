@@ -1,105 +1,177 @@
 "use client";
 
-import { Square, LoaderCircle, Trash2 } from "lucide-react";
-
-import { MediaBrowserItem } from "@/components/media/media-browser-item";
+import {
+  AudioLines,
+  Check,
+  ImageIcon,
+  LoaderCircle,
+  Play,
+  Square,
+  Trash2,
+} from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
-import type { MediaReference } from "@/lib/types";
-import { formatDateTime } from "@/lib/utils";
-
-type StudioReferenceLibraryItemProps = {
-  item: MediaReference;
-  kind: "image" | "video" | "audio" | "all";
-  actionLabel?: string;
-  deleting: boolean;
-  onPreview: (item: MediaReference) => void;
-  onSelect: (item: MediaReference) => void;
-  onDelete: (referenceId: string) => void;
-};
-
-function referenceDimensions(item: MediaReference) {
-  if (!item.width || !item.height) return "Unknown size";
-  return `${item.width}x${item.height}`;
-}
-
-function referencePreviewUrl(item: MediaReference) {
-  if (item.kind === "audio") return null;
-  return (
-    item.thumb_url ??
-    item.poster_url ??
-    (item.kind === "image" ? item.stored_url : null)
-  );
-}
-
-function defaultActionLabel(kind: StudioReferenceLibraryItemProps["kind"]) {
-  if (kind === "all") return "Use reference";
-  if (kind === "video") return "Use video";
-  if (kind === "audio") return "Use audio";
-  return "Use image";
-}
+import {
+  libraryItemId,
+  libraryItemKind,
+  libraryItemLabel,
+  libraryItemPreview,
+  libraryItemSource,
+  type StudioLibraryItem,
+} from "@/lib/studio-library-items";
 
 export function StudioReferenceLibraryItem({
   item,
-  kind,
-  actionLabel,
+  selectedOrder,
+  disabled,
   deleting,
+  actionLabel,
   onPreview,
   onSelect,
   onDelete,
-}: StudioReferenceLibraryItemProps) {
-  const audio = item.kind === "audio";
-  const label = item.original_filename ?? item.reference_id;
-  const selectLabel = actionLabel ?? defaultActionLabel(kind);
-  const lastUsedLabel = item.last_used_at
-    ? formatDateTime(item.last_used_at)
-    : "never";
-  const sizeLabel = `${Math.max(1, Math.round(item.file_size_bytes / 1024))} KB`;
-  const details = audio
-    ? sizeLabel
-    : `${referenceDimensions(item)} · ${sizeLabel}`;
-
+}: {
+  item: StudioLibraryItem;
+  selectedOrder: number;
+  disabled: boolean;
+  deleting: boolean;
+  actionLabel?: string;
+  onPreview: (item: StudioLibraryItem) => void;
+  onSelect: (item: StudioLibraryItem) => void;
+  onDelete: (id: string) => void;
+}) {
+  const label = libraryItemLabel(item);
+  const kind = libraryItemKind(item);
+  const source = libraryItemSource(item);
+  const id = item.asset
+    ? `asset-${item.asset.asset_id}`
+    : item.reference.reference_id;
   return (
-    <MediaBrowserItem
-      testId={`studio-reference-library-item-${item.reference_id}`}
-      label={label}
-      layout={audio ? "audio" : "tile"}
-      previewUrl={referencePreviewUrl(item)}
-      previewLabel={`Preview ${label}`}
-      previewTitle={`${label} · ${details} · Last used ${lastUsedLabel}`}
-      onPreview={() => onPreview(item)}
-      metadata={
+    <article
+      data-testid={`studio-reference-library-item-${id}`}
+      data-selected={Boolean(selectedOrder)}
+      className="studio-library-tile"
+    >
+      <TilePreview item={item} onPreview={onPreview} />
+      <TileSelection
+        label={actionLabel ?? `Select ${label}`}
+        order={selectedOrder}
+        disabled={deleting || disabled}
+        onSelect={() => onSelect(item)}
+      />
+      <TileDelete item={item} deleting={deleting} onDelete={onDelete} />
+      <TileMedia item={item} />
+      <span className="sr-only">
+        {libraryItemId(item)} ·{" "}
+        {source === "saved" ? "Saved reference; source unknown" : source} ·{" "}
+        {kind}
+      </span>
+    </article>
+  );
+}
+
+const MEDIA_ICONS = { image: ImageIcon, video: Play, audio: AudioLines };
+function TilePreview({
+  item,
+  onPreview,
+}: {
+  item: StudioLibraryItem;
+  onPreview: (item: StudioLibraryItem) => void;
+}) {
+  const label = libraryItemLabel(item);
+  const kind = libraryItemKind(item);
+  const preview = libraryItemPreview(item);
+  const source = libraryItemSource(item);
+  const Icon = MEDIA_ICONS[kind];
+  return (
+    <button
+      type="button"
+      className="studio-library-preview"
+      aria-label={`Preview ${label}`}
+      title={`${label} · ${source === "saved" ? "Saved reference (source unknown)" : source}`}
+      onClick={() => onPreview(item)}
+    >
+      {preview && kind !== "audio" ? (
+        <img src={preview} alt={label} loading="lazy" decoding="async" />
+      ) : (
+        <Icon aria-hidden="true" className="studio-library-placeholder" />
+      )}
+    </button>
+  );
+}
+function TileSelection({
+  label,
+  order,
+  disabled,
+  onSelect,
+}: {
+  label: string;
+  order: number;
+  disabled: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="studio-library-select"
+      aria-label={label}
+      aria-pressed={Boolean(order)}
+      disabled={disabled}
+      onClick={onSelect}
+    >
+      {order ? (
         <>
-          <div>{details}</div>
-          <div>Last used {lastUsedLabel}</div>
+          <Check aria-hidden="true" />
+          <span>{order}</span>
         </>
-      }
-      actions={
-        <>
-          <IconButton
-            icon={Square}
-            tone="primary"
-            onClick={() => onSelect(item)}
-            appearance="admin"
-            size="compact"
-            quiet
-            disabled={deleting}
-            aria-label={selectLabel}
-            title={selectLabel}
-          />
-          <IconButton
-            icon={deleting ? LoaderCircle : Trash2}
-            onClick={() => onDelete(item.reference_id)}
-            disabled={deleting}
-            tone="danger"
-            appearance="admin"
-            size="compact"
-            quiet
-            iconClassName={deleting ? "animate-spin" : undefined}
-            aria-label={`Delete ${label} from the library`}
-            title="Delete from library"
-          />
-        </>
-      }
+      ) : (
+        <Square aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+function TileDelete({
+  item,
+  deleting,
+  onDelete,
+}: {
+  item: StudioLibraryItem;
+  deleting: boolean;
+  onDelete: (id: string) => void;
+}) {
+  if (!item.reference) return null;
+  const reference = item.reference;
+  return (
+    <IconButton
+      icon={deleting ? LoaderCircle : Trash2}
+      className="studio-library-delete"
+      onClick={() => onDelete(reference.reference_id)}
+      disabled={deleting}
+      appearance="admin"
+      size="compact"
+      quiet
+      aria-label={`Delete ${libraryItemLabel(item)} from the library`}
+      title="Remove saved reference from library"
+      iconClassName={deleting ? "animate-spin" : undefined}
     />
+  );
+}
+function TileMedia({ item }: { item: StudioLibraryItem }) {
+  const kind = libraryItemKind(item);
+  const Icon = MEDIA_ICONS[kind];
+  const duration = item.asset
+    ? item.asset.duration_seconds
+    : item.reference.duration_seconds;
+  return (
+    <>
+      <span className="studio-library-media" title={kind}>
+        <Icon aria-hidden="true" />
+        <span className="sr-only">{kind}</span>
+      </span>
+      {kind !== "image" && duration != null ? (
+        <span className="studio-library-duration">
+          {Math.floor(duration / 60)}:
+          {String(Math.floor(duration % 60)).padStart(2, "0")}
+        </span>
+      ) : null}
+    </>
   );
 }

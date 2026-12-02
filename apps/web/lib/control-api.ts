@@ -578,6 +578,7 @@ function mapReferenceMediaRecord(reference: ControlApiRawRecord): MediaReference
   const thumbPath = reference.thumb_path ?? null;
   const posterPath = reference.poster_path ?? null;
   return {
+    source: reference.source as MediaReference["source"],
     reference_id: String(reference.reference_id),
     kind: String(reference.kind ?? "image") as "image" | "video" | "audio",
     status: String(reference.status ?? "active"),
@@ -1085,17 +1086,19 @@ export async function listReferenceMedia({
   limit = 100,
   offset = 0,
   q,
+  source,
 }: {
   kind?: string | null;
   projectId?: string | null;
   limit?: number;
   offset?: number;
   q?: string | null;
+  source?: string | null;
 } = {}) {
   const params = new URLSearchParams();
-  if (kind) params.set("kind", kind);
-  if (projectId) params.set("project_id", projectId);
-  if (q?.trim()) params.set("q", q.trim());
+  for (const [key, value] of Object.entries({ kind, source, project_id: projectId, q: q?.trim() })) {
+    if (value) params.set(key, value);
+  }
   params.set("limit", String(limit));
   params.set("offset", String(offset));
   const result = await fetchControlApiJson<ControlApiRawRecord>(`/media/reference-media?${params.toString()}`);

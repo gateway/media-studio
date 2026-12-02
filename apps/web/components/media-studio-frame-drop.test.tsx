@@ -221,6 +221,7 @@ it("replaces only the full Driving video slot using the shared file and library 
   const fetchLibrary = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input) => {
+      if (String(input).startsWith("/api/control/media-assets?")) return Response.json({ ok: true, assets: [] });
       if (String(input).startsWith("/api/control/reference-media?")) {
         return Response.json({ ok: true, items: [reference] });
       }
@@ -277,7 +278,8 @@ it("replaces only the full Driving video slot using the shared file and library 
 
   fireEvent.click(replaceButton());
   fireEvent.click(screen.getByText("Choose from library"));
-  fireEvent.click(await screen.findByRole("button", { name: "Use video" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Select / }));
+  fireEvent.click(screen.getByRole("button", { name: "Add 1 reference" }));
   expect(fetchLibrary).toHaveBeenCalledWith(
     expect.stringMatching(/reference-media\?.*kind=video/),
     expect.anything(),
@@ -315,6 +317,7 @@ it("stages, replaces, validates and removes a Turbo source image with no provide
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input) => {
       const url = String(input);
+      if (url.startsWith("/api/control/media-assets?")) return Response.json({ ok: true, assets: [] });
       if (url.startsWith("/api/control/reference-media?")) {
         return Response.json({ ok: true, items: [reference] });
       }
@@ -358,7 +361,8 @@ it("stages, replaces, validates and removes a Turbo source image with no provide
   );
   fireEvent.click(tile().getByRole("button", { name: "Replace Source image" }));
   fireEvent.click(screen.getByText("Choose from library"));
-  fireEvent.click(await screen.findByRole("button", { name: "Use image" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Select / }));
+  fireEvent.click(screen.getByRole("button", { name: "Add 1 reference" }));
   expect(preview().getAttribute("src")).toBe(reference.thumb_url);
 
   await waitFor(() => {

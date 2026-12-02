@@ -143,7 +143,7 @@ def list_reference_media(
             ")"
         )
         params.extend([search_pattern] * 5)
-    query = "SELECT rm.* FROM reference_media rm %s WHERE %s ORDER BY rm.last_used_at DESC, rm.created_at DESC LIMIT ? OFFSET ?" % (
+    query = "SELECT rm.*, EXISTS (SELECT 1 FROM media_assets ma WHERE ma.hero_original_path = rm.stored_path) AS _generated_asset FROM reference_media rm %s WHERE %s ORDER BY rm.last_used_at DESC, rm.created_at DESC LIMIT ? OFFSET ?" % (
         join,
         " AND ".join(clauses),
     )

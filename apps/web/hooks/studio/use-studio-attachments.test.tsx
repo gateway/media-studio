@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useStudioAttachments } from "@/hooks/studio/use-studio-attachments";
-import { useStudioReferenceLibrary } from "@/hooks/studio/use-studio-reference-library";
+import { studioReferenceLibraryCapacity, useStudioReferenceLibrary } from "@/hooks/studio/use-studio-reference-library";
 import { useStudioSourceAsset } from "@/hooks/studio/use-studio-source-asset";
 import { buildAttachmentPreviewUrl } from "@/lib/studio-composer-file-utils";
 import type {
@@ -171,6 +171,9 @@ function renderFileStaging(
       setPresetSlotStates: vi.fn(),
     });
     const library = useStudioReferenceLibrary({
+      capacity: { image: 1, video: 1, audio: 1 },
+      assignPresetSlotAsset: actions.assignPresetSlotAsset,
+      addGalleryAssetAsAttachment: actions.addGalleryAssetAsAttachment,
       canOpenReferenceLibrary: true,
       structuredPresetActive: false,
       structuredPresetImageSlots: [],
@@ -696,6 +699,9 @@ it("replaces the requested filled preset slot while an earlier slot is empty", (
       setPresetSlotStates,
     });
     const library = useStudioReferenceLibrary({
+      capacity: { image: 1, video: 1, audio: 1 },
+      assignPresetSlotAsset: actions.assignPresetSlotAsset,
+      addGalleryAssetAsAttachment: actions.addGalleryAssetAsAttachment,
       canOpenReferenceLibrary: true,
       structuredPresetActive: true,
       structuredPresetImageSlots: [portrait, scene],
@@ -735,4 +741,10 @@ it("replaces the requested filled preset slot while an earlier slot is empty", (
   expect(result.current.attachments).toEqual([]);
   expect(result.current.library.referenceLibraryTarget).toBeNull();
   expect(fetchUsage).toHaveBeenCalledOnce();
+});
+
+it("counts Seedance reference groups independently of frame slots for the library", () => {
+  const state = { maxImageInputs: 4, maxVideoInputs: 2, maxAudioInputs: 1, stagedImageCount: 3, stagedVideoCount: 1, stagedAudioCount: 0, seedanceComposer: true, seedanceReferenceImages: [{}], seedanceReferenceVideos: [{}], seedanceReferenceAudios: [] };
+  expect(studioReferenceLibraryCapacity(state)).toEqual({ image: 3, video: 1, audio: 1 });
+  expect(studioReferenceLibraryCapacity({ ...state, seedanceComposer: false })).toEqual({ image: 1, video: 1, audio: 1 });
 });

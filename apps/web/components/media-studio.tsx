@@ -67,8 +67,8 @@ import { useStudioInspectorState } from "@/hooks/studio/use-studio-inspector-sta
 import { useStudioPolling } from "@/hooks/studio/use-studio-polling";
 import { useStudioProjectWorkspace } from "@/hooks/studio/use-studio-project-workspace";
 import {
-  studioReferenceLibraryKind,
   useStudioReferenceLibrary,
+  studioReferenceLibraryCapacity,
 } from "@/hooks/studio/use-studio-reference-library";
 import { useStudioRestoreCoordination } from "@/hooks/studio/use-studio-restore-coordination";
 import { useStudioSelection } from "@/hooks/studio/use-studio-selection";
@@ -759,11 +759,14 @@ export function MediaStudio({
     setReferenceLibraryTarget,
     openReferencePreview,
     openContextualReferenceLibrary,
-    handleReferenceLibrarySelect,
+    referenceLibraryProps,
     openComposerReferenceLibrary,
     openPresetSlotReferenceLibrary,
     openStandardSlotReferenceLibrary,
   } = useStudioReferenceLibrary({
+    capacity: studioReferenceLibraryCapacity(composer.derived),
+    assignPresetSlotAsset,
+    addGalleryAssetAsAttachment,
     canOpenReferenceLibrary,
     structuredPresetActive,
     structuredPresetImageSlots,
@@ -2440,10 +2443,9 @@ export function MediaStudio({
       {referenceLibraryTarget ? (
         <StudioReferenceLibrary
           title={referenceLibraryTarget.title}
-          kind={studioReferenceLibraryKind(referenceLibraryTarget)}
+          {...referenceLibraryProps}
           returnFocusFallback={referenceLibraryReturnFocus}
           onClose={() => setReferenceLibraryTarget(null)}
-          onSelect={handleReferenceLibrarySelect}
         />
       ) : null}
 

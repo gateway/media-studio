@@ -53,6 +53,7 @@ describe("reference media web routes", () => {
     expect(listReferenceMedia).toHaveBeenCalledWith({
       kind: "image",
       projectId: null,
+      source: null,
       limit: 40,
       offset: 20,
     });
@@ -87,6 +88,7 @@ describe("reference media web routes", () => {
     expect(listReferenceMedia).toHaveBeenCalledWith({
       kind: "image",
       projectId: null,
+      source: null,
       limit: 200,
       offset: 0,
     });
@@ -116,6 +118,7 @@ describe("reference media web routes", () => {
     expect(listReferenceMedia).toHaveBeenCalledWith({
       kind: "image",
       projectId: null,
+      source: null,
       limit: 24,
       offset: 0,
       q: "Sadi",

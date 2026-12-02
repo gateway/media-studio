@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
@@ -850,6 +849,7 @@ class ReferenceMediaRegisterRequest(BaseModel):
 
 
 class ReferenceMediaRecord(BaseModel):
+    source: Literal["generated", "uploaded", "saved"] = "saved"
     reference_id: str
     kind: str
     status: str = "active"

@@ -144,6 +144,12 @@ function upload(id: string): AttachmentRecord {
   };
 }
 
+function mockLibraryResponse(path: string) {
+  if (path.startsWith("/api/control/media-assets?")) return Response.json({ ok: true, assets: [] });
+  if (path.startsWith("/api/control/reference-media?")) return Response.json({ ok: true, items: [libraryImage] });
+  return null;
+}
+
 function mockDraftRequests(failedSource?: string) {
   const drafts = new Map(
     [savedDraft, libraryDraft].map((draft) => [draft.source, draft]),
@@ -157,9 +163,8 @@ function mockDraftRequests(failedSource?: string) {
           headers: { "content-type": "image/png" },
         });
       }
-      if (path.startsWith("/api/control/reference-media?")) {
-        return Response.json({ ok: true, items: [libraryImage] });
-      }
+      const libraryResponse = mockLibraryResponse(path);
+      if (libraryResponse) return libraryResponse;
       const prefix = "/api/control/image-guidance/";
       if (!path.startsWith(prefix)) return new Response(null, { status: 404 });
       const source = decodeURIComponent(path.slice(prefix.length));
@@ -729,7 +734,8 @@ async function addLibraryImage() {
   const tile = await screen.findByTestId(
     "studio-reference-library-item-library-image",
   );
-  fireEvent.click(within(tile).getByRole("button", { name: "Use image" }));
+  fireEvent.click(within(tile).getByRole("button", { name: /Select / }));
+  fireEvent.click(screen.getByRole("button", { name: "Add 1 reference" }));
 }
 
 it.each(["gallery", "library"] as const)(
@@ -1000,8 +1006,9 @@ it("adds a library image without reviving its draft until Edit image and Apply",
     "studio-reference-library-item-library-image",
   );
   fireEvent.click(
-    within(libraryReplacement).getByRole("button", { name: "Use image" }),
+    within(libraryReplacement).getByRole("button", { name: /Select / }),
   );
+  fireEvent.click(screen.getByRole("button", { name: "Add 1 reference" }));
   expectOrdinaryReference();
 });
 

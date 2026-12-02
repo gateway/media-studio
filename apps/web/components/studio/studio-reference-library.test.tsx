@@ -52,14 +52,14 @@ function jsonResponse(payload: unknown, init: ResponseInit = {}) {
   });
 }
 
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
 describe("StudioReferenceLibrary", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
   });
 
   it("dismisses only the preview on Escape before dismissing the library", async () => {
@@ -76,7 +76,7 @@ describe("StudioReferenceLibrary", () => {
       />,
     );
     expect(
-      screen.getByText("Choose an image to reuse in Studio."),
+      screen.getByText("Choose references for your next creation."),
     ).toBeTruthy();
     fireEvent.click(
       await screen.findByRole("button", { name: "Preview reference-one.png" }),
@@ -93,16 +93,23 @@ describe("StudioReferenceLibrary", () => {
 
   it("preserves preview, contextual select, and delete behavior", async () => {
     const onSelect = vi.fn();
+    let deleted = false;
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
+        if (url.includes("/api/control/media-assets?"))
+          return jsonResponse({ ok: true, assets: [] });
         if (url.includes("/api/control/reference-media?")) {
-          return jsonResponse({ ok: true, items: [referenceItem] });
+          return jsonResponse({
+            ok: true,
+            items: deleted ? [] : [referenceItem],
+          });
         }
         if (
           url === "/api/control/reference-media/reference-1" &&
           init?.method === "DELETE"
         ) {
+          deleted = true;
           return jsonResponse({ ok: true });
         }
         throw new Error(`Unexpected fetch: ${url}`);
@@ -128,6 +135,8 @@ describe("StudioReferenceLibrary", () => {
     fireEvent.keyDown(window, { key: "Escape" });
 
     fireEvent.click(screen.getByRole("button", { name: "Attach image" }));
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 reference" }));
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ reference_id: "reference-1" }),
     );
@@ -158,6 +167,8 @@ describe("StudioReferenceLibrary", () => {
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
+        if (url.includes("/api/control/media-assets?"))
+          return jsonResponse({ ok: true, assets: [] });
         if (url.includes("/api/control/reference-media?")) {
           const hasBackfilled = fetchMock.mock.calls.some(
             ([calledUrl, calledInit]) =>
@@ -260,10 +271,10 @@ describe("StudioReferenceLibrary", () => {
       ).toHaveLength(65);
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/control/reference-media?limit=60&offset=60&kind=image",
+      "/api/control/reference-media?limit=60&kind=image&offset=60",
       expect.objectContaining({ credentials: "same-origin" }),
     );
-    expect(screen.getByText("Showing 65 reference items")).toBeTruthy();
+    expect(screen.getByText("65 references")).toBeTruthy();
   });
 });
 
@@ -299,13 +310,20 @@ it("shows read errors and leaves stored deletion failures visible without select
 it("keeps kind-constrained reads and offers manual paging when automatic paging is unavailable", async () => {
   vi.stubGlobal("IntersectionObserver", undefined);
   const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
-    jsonResponse({
-      ok: true,
-      items: [
-        String(input).includes("offset=60") ? makeReference(2) : referenceItem,
-      ],
-      next_offset: String(input).includes("offset=60") ? null : 60,
-    }),
+    String(input).includes("/media-assets?")
+      ? jsonResponse({ ok: true, assets: [] })
+      : jsonResponse({
+          ok: true,
+          items: [
+            {
+              ...(String(input).includes("offset=60")
+                ? makeReference(2)
+                : referenceItem),
+              kind: "video",
+            },
+          ],
+          next_offset: String(input).includes("offset=60") ? null : 60,
+        }),
   );
   vi.stubGlobal("fetch", fetchMock);
   render(
@@ -319,7 +337,7 @@ it("keeps kind-constrained reads and offers manual paging when automatic paging 
   fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
   await waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/control/reference-media?limit=60&offset=60&kind=video",
+      "/api/control/reference-media?limit=60&kind=video&offset=60",
       expect.objectContaining({ credentials: "same-origin" }),
     ),
   );
@@ -329,4 +347,243 @@ it("keeps kind-constrained reads and offers manual paging when automatic paging 
     ).toHaveLength(2),
   );
   expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+});
+
+it("keeps ordered mixed-media selections across independent source, type and search filters", async () => {
+  const upload = { ...referenceItem, source: "uploaded" as const };
+  const audio = {
+    ...makeReference(2),
+    kind: "audio" as const,
+    source: "uploaded" as const,
+    original_filename: "voice.wav",
+    stored_url: "/voice.wav",
+    duration_seconds: 5,
+  };
+  const legacy = {
+    ...makeReference(3),
+    original_filename: "older.png",
+    source: "saved" as const,
+  };
+  const generated = {
+    asset_id: "generated-video",
+    generation_kind: "video",
+    created_at: "2026-07-01",
+    prompt_summary: "River scene",
+    hero_original_url: "/api/control/files/river.mp4",
+    hero_original_path: "outputs/river.mp4",
+    hero_poster_path: "outputs/river.jpg",
+    hero_poster_url: "/api/control/files/river.jpg",
+    duration_seconds: 14,
+  };
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), "http://localhost");
+    const params = url.searchParams;
+    const kind = params.get("kind") || params.get("generation_kind");
+    const query = String(params.get("q") || "").toLowerCase();
+    if (url.pathname.endsWith("/media-assets"))
+      return jsonResponse({
+        ok: true,
+        assets:
+          (!kind || kind === "video") && "river scene".includes(query)
+            ? [generated]
+            : [],
+      });
+    const sourcePages = {
+      generated: [],
+      uploaded: [upload, audio],
+      all: [upload, audio, legacy],
+    };
+    const refs =
+      sourcePages[params.get("source") as keyof typeof sourcePages] ||
+      sourcePages.all;
+    return jsonResponse({
+      ok: true,
+      items: refs.filter(
+        (item) =>
+          (!kind || item.kind === kind) &&
+          item.original_filename.toLowerCase().includes(query),
+      ),
+    });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const onAdd = vi.fn();
+  const onSelect = vi.fn();
+  render(
+    <StudioReferenceLibrary
+      kind="all"
+      title="Reference Library"
+      maxSelection={3}
+      capacity={{ image: 1, video: 1, audio: 1 }}
+      onSelect={onSelect}
+      onAdd={onAdd}
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select reference-one.png" }),
+  );
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Select older.png",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Generated", exact: true }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Videos", exact: true }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Search references" }), {
+    target: { value: "River" },
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select River scene" }),
+  );
+  expect(
+    screen.queryByRole("button", { name: /Delete River scene/ }),
+  ).toBeNull();
+  expect(screen.getByText("0:14")).toBeTruthy();
+  expect(
+    fetchMock.mock.calls.some(([input]) => {
+      const url = new URL(String(input), "http://localhost");
+      return (
+        url.searchParams.get("source") === "generated" &&
+        url.searchParams.get("kind") === "video" &&
+        url.searchParams.get("q") === "River"
+      );
+    }),
+  ).toBe(true);
+  fireEvent.change(screen.getByRole("textbox", { name: "Search references" }), {
+    target: { value: "" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Uploaded", exact: true }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Audio", exact: true }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select voice.wav" }),
+  );
+  expect(screen.getByText("3 selected")).toBeTruthy();
+  expect(onSelect).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Add 3 references" }));
+  expect(onAdd).toHaveBeenCalledWith([
+    { reference: upload },
+    { asset: generated },
+    { reference: audio },
+  ]);
+});
+
+it("cancels staged selections without attaching anything", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      jsonResponse({ ok: true, items: [referenceItem], assets: [] }),
+    ),
+  );
+  const onSelect = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <StudioReferenceLibrary
+      title="Reference Library"
+      onSelect={onSelect}
+      onClose={onClose}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select reference-one.png" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+it("deduplicates a saved alias of a generated original while keeping selection across sources", async () => {
+  const asset = {
+    asset_id: "original",
+    generation_kind: "image",
+    created_at: "2026-07-01",
+    prompt_summary: "Original",
+    hero_original_path: referenceItem.stored_path,
+    hero_original_url: referenceItem.stored_url,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/media-assets?")
+        ? jsonResponse({ ok: true, assets: [asset] })
+        : jsonResponse({ ok: true, items: [referenceItem] }),
+    ),
+  );
+  const onAdd = vi.fn();
+  render(
+    <StudioReferenceLibrary
+      title="Reference Library"
+      maxSelection={2}
+      onSelect={vi.fn()}
+      onAdd={onAdd}
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select Original" }),
+  );
+  expect(screen.getAllByTestId(/studio-reference-library-item-/)).toHaveLength(
+    1,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Uploaded", exact: true }),
+  );
+  const select = await screen.findByRole("button", {
+    name: "Select reference-one.png",
+  });
+  expect(select.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("1 selected")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Add 1 reference" }));
+  expect(onAdd).toHaveBeenCalledWith([{ asset }]);
+});
+
+it("continues generated pages with the existing opaque cursor", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), "http://localhost");
+    if (!url.pathname.endsWith("/media-assets"))
+      return jsonResponse({ ok: true, items: [] });
+    const more = url.searchParams.has("cursor");
+    return jsonResponse({
+      ok: true,
+      assets: [
+        {
+          asset_id: more ? "second" : "first",
+          generation_kind: "image",
+          created_at: "2026-07-01",
+          hero_original_path: more ? "outputs/second.png" : "outputs/first.png",
+        },
+      ],
+      next_cursor: more ? null : "opaque-continuation",
+    });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <StudioReferenceLibrary
+      title="Reference Library"
+      onSelect={vi.fn()}
+      onAdd={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+  await screen.findByTestId("studio-reference-library-item-asset-second");
+  expect(screen.getAllByTestId(/studio-reference-library-item-/)).toHaveLength(
+    2,
+  );
+  expect(
+    fetchMock.mock.calls.some(([input]) => {
+      const url = new URL(String(input), "http://localhost");
+      return (
+        url.searchParams.get("pagination") === "cursor" &&
+        url.searchParams.get("cursor") === "opaque-continuation" &&
+        !url.searchParams.has("offset")
+      );
+    }),
+  ).toBe(true);
 });

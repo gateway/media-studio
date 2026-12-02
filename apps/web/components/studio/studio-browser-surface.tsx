@@ -22,6 +22,7 @@ export function StudioBrowserOverlay({
   description,
   heading,
   navigation,
+  center,
   actions,
   toolbar,
   footer,
@@ -37,13 +38,14 @@ export function StudioBrowserOverlay({
   description?: ReactNode;
   heading?: ReactNode;
   navigation?: ReactNode;
+  center?: ReactNode;
   actions?: ReactNode;
   toolbar?: ReactNode;
   footer?: ReactNode;
   returnFocusFallback?: RefObject<HTMLElement | null>;
   onClose: () => void;
   suspended?: boolean;
-  layout?: "grid" | "list" | "presets";
+  layout?: "grid" | "list" | "presets" | "references";
 }) {
   const titleId = useId();
   const panelRef = useDialogFocus(onClose, suspended, returnFocusFallback);
@@ -59,6 +61,7 @@ export function StudioBrowserOverlay({
         "studio-browser-panel",
         layout === "list" && "studio-browser-panel-list",
         layout === "presets" && "studio-browser-panel-presets",
+        layout === "references" && "studio-browser-panel-references",
       )}
     >
       <div
@@ -76,6 +79,7 @@ export function StudioBrowserOverlay({
           title={title}
           heading={heading}
           navigation={navigation}
+          center={center}
           description={description}
           actions={actions}
         />
@@ -92,6 +96,7 @@ function StudioBrowserHeader({
   title,
   heading,
   navigation,
+  center,
   description,
   actions,
 }: {
@@ -99,6 +104,7 @@ function StudioBrowserHeader({
   title: string;
   heading?: ReactNode;
   navigation?: ReactNode;
+  center?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -120,6 +126,7 @@ function StudioBrowserHeader({
         {heading}
         {description ? <p>{description}</p> : null}
       </div>
+      {center}
       <div className="studio-browser-header-actions">{actions}</div>
     </header>
   );

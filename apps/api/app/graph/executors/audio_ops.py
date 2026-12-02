@@ -72,6 +72,7 @@ def _codec_args(format_preset: str) -> List[str]:
 
 def _import_audio(path: Path, node: GraphWorkflowNode, source_ref: GraphOutputRef, *, transform_type: str, transform_params: Dict) -> GraphOutputRef:
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=path.read_bytes(),
         source_name=f"graph-audio-transform-{node.id}{path.suffix}",
         source_mime_type=_mime_for_suffix(path.suffix.lower()),
