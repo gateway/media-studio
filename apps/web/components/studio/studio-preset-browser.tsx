@@ -15,7 +15,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -54,7 +53,6 @@ type StudioPresetBrowserProps = {
   presets: MediaPreset[];
   models: MediaModelSummary[];
   returnToHref?: string | null;
-  composerPresetPicker?: ReactNode;
   returnFocusFallback?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onSelectPreset: (preset: MediaPreset) => void;
@@ -124,7 +122,6 @@ export function StudioPresetBrowser({
   presets,
   models,
   returnToHref = null,
-  composerPresetPicker,
   returnFocusFallback,
   onClose,
   onSelectPreset,
@@ -133,7 +130,6 @@ export function StudioPresetBrowser({
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
-  const [showModelPresets, setShowModelPresets] = useState(false);
   const [previewItem, setPreviewItem] = useState<{
     src: string;
     label: string;
@@ -213,14 +209,12 @@ export function StudioPresetBrowser({
 
   const browserActions = (
     <PresetBrowserActions
-      composerPresetPicker={composerPresetPicker}
       onClose={onClose}
       onCreate={() =>
         router.push(
           `/presets/new?returnTo=${encodeURIComponent(studioReturnToHref)}`,
         )
       }
-      onShowModelPresets={() => setShowModelPresets(true)}
     />
   );
   return (
@@ -245,8 +239,6 @@ export function StudioPresetBrowser({
           onCategoryPickerOpenChange={setCategoryPickerOpen}
           visibleCount={visiblePresets.length}
           totalPresets={totalPresets}
-          showModelPresets={showModelPresets}
-          composerPresetPicker={composerPresetPicker}
         />
         {loadError ? (
           <CalloutPanel tone="warning" className="mb-4">
@@ -335,15 +327,11 @@ export function StudioPresetBrowser({
 }
 
 function PresetBrowserActions({
-  composerPresetPicker,
   onClose,
   onCreate,
-  onShowModelPresets,
 }: {
-  composerPresetPicker?: ReactNode;
   onClose: () => void;
   onCreate: () => void;
-  onShowModelPresets: () => void;
 }) {
   const [actionsOpen, setActionsOpen] = useState(false);
   return (
@@ -358,16 +346,8 @@ function PresetBrowserActions({
         open={actionsOpen}
         onToggle={() => setActionsOpen((open) => !open)}
         onClose={() => setActionsOpen(false)}
-        choices={[
-          { value: "new", label: "New preset" },
-          ...(composerPresetPicker
-            ? [{ value: "model", label: "Presets for this model" }]
-            : []),
-        ]}
-        onSelect={(value) => {
-          if (value === "model") onShowModelPresets();
-          else onCreate();
-        }}
+        choices={[{ value: "new", label: "New preset" }]}
+        onSelect={onCreate}
       />
       <IconButton
         icon={X}
@@ -477,8 +457,6 @@ function PresetBrowserToolbar({
   onCategoryPickerOpenChange,
   visibleCount,
   totalPresets,
-  showModelPresets,
-  composerPresetPicker,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
@@ -488,8 +466,6 @@ function PresetBrowserToolbar({
   onCategoryPickerOpenChange: (open: boolean) => void;
   visibleCount: number;
   totalPresets: number;
-  showModelPresets: boolean;
-  composerPresetPicker?: ReactNode;
 }) {
   const categoryChoices = [
     { value: "all", label: "All categories" },
@@ -559,7 +535,6 @@ function PresetBrowserToolbar({
           onChange={onQueryChange}
           placeholder="Search presets"
         />
-        {showModelPresets ? composerPresetPicker : null}
       </div>
     </StudioBrowserToolbar>
   );

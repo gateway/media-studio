@@ -278,6 +278,7 @@ it("replaces only the full Driving video slot using the shared file and library 
 
   fireEvent.click(replaceButton());
   fireEvent.click(screen.getByText("Choose from library"));
+  fireEvent.click(within(await screen.findByTestId("studio-reference-library")).getByRole("button", { name: "Videos", exact: true }));
   fireEvent.click(await screen.findByRole("button", { name: /Select / }));
   fireEvent.click(screen.getByRole("button", { name: "Add 1 reference" }));
   expect(fetchLibrary).toHaveBeenCalledWith(

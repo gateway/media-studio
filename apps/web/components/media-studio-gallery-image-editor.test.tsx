@@ -731,6 +731,9 @@ function referenceDropTarget(scope: Pick<typeof screen, "getByRole"> = screen) {
 async function addLibraryImage() {
   fireEvent.click(screen.getByRole("button", { name: "Add image references" }));
   fireEvent.click(screen.getByText("Choose from library"));
+  const library = within(await screen.findByTestId("studio-reference-library"));
+  expect(library.getByRole("button", { name: "Videos", exact: true })).toBeTruthy();
+  expect(library.getByRole("button", { name: "Audio", exact: true })).toBeTruthy();
   const tile = await screen.findByTestId(
     "studio-reference-library-item-library-image",
   );
@@ -1005,6 +1008,7 @@ it("adds a library image without reviving its draft until Edit image and Apply",
   const libraryReplacement = await screen.findByTestId(
     "studio-reference-library-item-library-image",
   );
+  expect(within(screen.getByTestId("studio-reference-library")).getByRole("button", { name: "Videos", exact: true })).toBeTruthy();
   fireEvent.click(
     within(libraryReplacement).getByRole("button", { name: /Select / }),
   );

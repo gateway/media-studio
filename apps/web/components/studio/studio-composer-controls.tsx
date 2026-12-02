@@ -189,7 +189,6 @@ export function StudioComposerPresetPicker({
   modelPresets,
   selectedPresetId,
   structuredPresetActive,
-  inBrowser,
   open,
   onOpenChange,
   onSelect,
@@ -198,7 +197,6 @@ export function StudioComposerPresetPicker({
   modelPresets: MediaPreset[];
   selectedPresetId: string;
   structuredPresetActive: boolean;
-  inBrowser: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (value: string, options: { preferredModelKey: string }) => void;
@@ -211,8 +209,8 @@ export function StudioComposerPresetPicker({
   return (
     <PillSelect
       pickerId="preset"
-      viewportOverlay={!inBrowser}
-      appearance={inBrowser ? "admin" : "studio"}
+      viewportOverlay
+      appearance="studio"
       open={open}
       onToggle={() => onOpenChange(!open)}
       onClose={() => onOpenChange(false)}
@@ -221,7 +219,7 @@ export function StudioComposerPresetPicker({
       label={composerPresetLabel(
         modelPresets,
         selectedPresetId,
-        inBrowser ? "Presets for this model" : "Preset",
+        "Preset",
       )}
       selectedValue={selectedPresetId}
       menuTitle="Preset"

@@ -102,28 +102,20 @@ describe("StudioPresetBrowser", () => {
     );
   });
 
-  it("keeps creation and model-specific presets reachable from the compact actions menu", () => {
+  it("keeps New preset in the actions menu without the model shortcut", () => {
     render(
       <StudioPresetBrowser
         presets={presets}
         models={models}
         returnToHref="/studio?project=project-42"
-        composerPresetPicker={<button>Model preset picker</button>}
         onClose={vi.fn()}
         onSelectPreset={vi.fn()}
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Preset actions" }));
     expect(
-      screen.queryByRole("button", { name: "Model preset picker" }),
+      screen.queryByRole("button", { name: "Presets for this model" }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Preset actions" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Presets for this model" }),
-    );
-    expect(
-      screen.getByRole("button", { name: "Model preset picker" }),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Preset actions" }));
     fireEvent.click(screen.getByRole("button", { name: "New preset" }));
     expect(pushMock).toHaveBeenCalledWith(
       "/presets/new?returnTo=%2Fstudio%3Fproject%3Dproject-42",

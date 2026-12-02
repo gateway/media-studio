@@ -22,7 +22,7 @@ import {
 } from "@/lib/studio-library-items";
 import type { useStudioAttachments } from "@/hooks/studio/use-studio-attachments";
 
-export type ReferenceLibraryTarget = { browseAllKinds?: boolean } & (
+export type ReferenceLibraryTarget =
   | { type: "browse"; title: string }
   | {
       type: "attachment";
@@ -38,8 +38,7 @@ export type ReferenceLibraryTarget = { browseAllKinds?: boolean } & (
       label: string;
       allowedKinds?: AttachmentRecord["kind"][];
     }
-  | { type: "preset-slot"; title: string; slotKey: string }
-);
+  | { type: "preset-slot"; title: string; slotKey: string };
 
 const libraryKindByAttachmentKind = {
   images: "image",
@@ -280,7 +279,7 @@ export function useStudioReferenceLibrary({
     [openReferenceLibrary],
   );
 
-  const openContextualReferenceTarget = useCallback(() => {
+  const openContextualReferenceLibrary = useCallback(() => {
     if (!canOpenReferenceLibrary) {
       openReferenceLibrary({
         type: "browse",
@@ -339,14 +338,6 @@ export function useStudioReferenceLibrary({
     structuredPresetActive,
     structuredPresetImageSlots,
   ]);
-
-  const openContextualReferenceLibrary = useCallback(() => {
-    openContextualReferenceTarget();
-    // Browse every type from the header while retaining the target's attachment rules.
-    setReferenceLibraryTarget((target) =>
-      target ? { ...target, browseAllKinds: true } : target,
-    );
-  }, [openContextualReferenceTarget]);
 
   const { singleSelection, referenceLibraryCapacity, allowedKinds } =
     librarySelectionSettings(referenceLibraryTarget, capacity);
@@ -408,7 +399,6 @@ export function useStudioReferenceLibrary({
     handleReferenceLibrarySelect,
     handleReferenceLibraryAdd,
     referenceLibraryProps: {
-      browseAllKinds: referenceLibraryTarget?.browseAllKinds ?? false,
       kind: allowedKinds.length === 1 ? allowedKinds[0] : ("all" as const),
       capacity: referenceLibraryCapacity,
       allowedKinds: [...allowedKinds],

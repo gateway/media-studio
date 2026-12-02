@@ -31,7 +31,6 @@ import type { MediaReference } from "@/lib/types";
 
 type StudioReferenceLibraryProps = {
   kind?: StudioLibraryKind | "all";
-  browseAllKinds?: boolean;
   allowedKinds?: StudioLibraryKind[];
   capacity?: StudioLibraryCapacity;
   maxSelection?: number;
@@ -87,7 +86,6 @@ function LibraryFilters<T extends string>({
 
 export function StudioReferenceLibrary({
   kind = "image",
-  browseAllKinds = false,
   allowedKinds,
   capacity,
   maxSelection = 1,
@@ -99,7 +97,6 @@ export function StudioReferenceLibrary({
   returnFocusFallback,
 }: StudioReferenceLibraryProps) {
   const eligibleKinds = allowedKinds ?? libraryKinds(kind);
-  const visibleKinds = browseAllKinds ? ALL_KINDS : eligibleKinds;
   const [mediaFilter, setMediaFilter] = useState<StudioLibraryKind | "all">(
     "all",
   );
@@ -116,8 +113,7 @@ export function StudioReferenceLibrary({
   const scanNotice = useAdminActionNotice();
   const [adding, setAdding] = useState(false);
   const searchId = useId();
-  const queryKind = libraryQueryKind(mediaFilter, visibleKinds);
-  const feed = useStudioLibraryFeed(queryKind, source, search, visibleKinds);
+  const feed = useStudioLibraryFeed(mediaFilter, source, search, ALL_KINDS);
 
   function canSelect(item: StudioLibraryItem) {
     if (selected.some((entry) => libraryItemId(entry) === libraryItemId(item)))
@@ -219,7 +215,9 @@ export function StudioReferenceLibrary({
         returnFocusFallback={returnFocusFallback}
         suspended={previewItem != null}
         title="Reference library"
-        description={libraryDescription(title, browseAllKinds)}
+        description={
+          <span title={title}>Choose references for your next creation.</span>
+        }
         center={
           <LibraryFilters
             label="Reference sources"
@@ -243,7 +241,7 @@ export function StudioReferenceLibrary({
           <div className="studio-library-toolbar">
             <LibraryFilters
               label="Reference media types"
-              values={["all", ...visibleKinds]}
+              values={["all", ...ALL_KINDS]}
               labels={KIND_LABELS}
               value={mediaFilter}
               onChange={setMediaFilter}
@@ -313,18 +311,6 @@ export function StudioReferenceLibrary({
 function libraryKinds(kind: StudioLibraryKind | "all") {
   return kind === "all" ? ALL_KINDS : [kind];
 }
-function libraryQueryKind(
-  filter: StudioLibraryKind | "all",
-  kinds: StudioLibraryKind[],
-) {
-  return filter === "all" && kinds.length === 1 ? kinds[0] : filter;
-}
-function libraryDescription(title: string, browseAllKinds: boolean) {
-  return browseAllKinds || title.toLowerCase() === "reference library"
-    ? "Choose references for your next creation."
-    : title;
-}
-
 async function scanUploads() {
   const response = await fetch("/api/control/reference-media/backfill", {
     method: "POST",

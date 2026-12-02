@@ -2094,7 +2094,6 @@ export function MediaStudio({
       modelPresets={modelPresets}
       selectedPresetId={selectedPresetId}
       structuredPresetActive={structuredPresetActive}
-      inBrowser={immersive}
       open={openPicker === "preset"}
       onOpenChange={(open) => {
         if (open) expandStudioComposer();
@@ -2103,7 +2102,6 @@ export function MediaStudio({
       onSelect={(value, options) => {
         expandStudioComposer();
         applyPresetSelection(value, options);
-        if (immersive) setPresetBrowserOpen(false);
       }}
     />
   );
@@ -2406,7 +2404,6 @@ export function MediaStudio({
         <StudioPresetBrowser
           presets={availableStudioPresets}
           models={models}
-          composerPresetPicker={immersive ? composerPresetPicker : null}
           returnFocusFallback={studioLibraryTriggerRef}
           returnToHref={
             typeof window === "undefined"

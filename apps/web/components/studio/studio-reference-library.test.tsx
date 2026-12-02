@@ -278,7 +278,7 @@ describe("StudioReferenceLibrary", () => {
       ).toHaveLength(65);
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/control/reference-media?limit=60&kind=image&offset=60",
+      "/api/control/reference-media?limit=60&offset=60",
       expect.objectContaining({ credentials: "same-origin" }),
     );
     expect(screen.getByText("65 references")).toBeTruthy();
@@ -314,7 +314,7 @@ it("shows read errors and leaves stored deletion failures visible without select
   expect(onSelect).not.toHaveBeenCalled();
 });
 
-it("keeps kind-constrained reads and offers manual paging when automatic paging is unavailable", async () => {
+it("keeps the chosen media filter while paging a constrained target", async () => {
   vi.stubGlobal("IntersectionObserver", undefined);
   const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
     String(input).includes("/media-assets?")
@@ -341,6 +341,7 @@ it("keeps kind-constrained reads and offers manual paging when automatic paging 
       onSelect={vi.fn()}
     />,
   );
+  fireEvent.click(screen.getByRole("button", { name: "Videos", exact: true }));
   fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
   await waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
@@ -595,7 +596,7 @@ it("continues generated pages with the existing opaque cursor", async () => {
   ).toBe(true);
 });
 
-it("browses all media globally while preserving image-target selection restrictions", async () => {
+it("browses all media from an image target while preserving selection restrictions", async () => {
   const video = {
     ...makeReference(701),
     kind: "video" as const,
@@ -625,7 +626,6 @@ it("browses all media globally while preserving image-target selection restricti
     <StudioReferenceLibrary
       title="Pick an image for this input."
       kind="image"
-      browseAllKinds
       onAdd={onAdd}
       onClose={vi.fn()}
     />,
