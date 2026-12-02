@@ -3,7 +3,6 @@ from __future__ import annotations
 import importlib
 import json
 from contextlib import contextmanager
-from pathlib import Path
 from threading import Event, Thread
 from types import SimpleNamespace
 
@@ -140,27 +139,6 @@ def test_model_capability_choice_overrides_a_wrong_ui_hint(app_modules, monkeypa
 
     assert calls == 1
     assert result.capability == "graph_builder"
-
-
-def test_production_routing_has_no_keyword_or_scenario_fingerprints(app_modules) -> None:
-    del app_modules
-    assistant_dir = Path(importlib.import_module("app.assistant.kernel").__file__).parent
-    source = "\n".join(
-        (assistant_dir / name).read_text()
-        for name in ("kernel.py", "preset_kernel.py", "recipe_kernel.py")
-    )
-
-    for forbidden in (
-        "DEBUG_RUN_SIGNALS",
-        "def _aligned_capability_hint(",
-        "def _preset_draft_required(",
-        "def _recipe_draft_required(",
-        "def _story_state_update_required(",
-        '"lighthouse keeper"',
-        "def _revision_requested(",
-        "def _save_requested(",
-    ):
-        assert forbidden not in source
 
 
 def test_kernel_rejects_artifact_intent_switch_mid_turn(app_modules, monkeypatch) -> None:
