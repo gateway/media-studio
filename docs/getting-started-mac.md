@@ -111,8 +111,9 @@ Before launching, the script checks whether the configured API and web ports are
 Onboarding offers to add **Media Studio.app** to your Desktop. Double-click the icon
 to start the API and web app, then open Studio in your default browser. It opens
 Terminal automatically to show startup progress and errors; you do not need to
-open Terminal or type a command yourself. Press **Ctrl+C** in that window to stop
-Studio, or use `Stop Media Studio.command` in the checkout.
+open Terminal or type a command yourself. To stop Studio, close the Terminal window
+that started it (confirm **Terminate** if macOS asks), press **Ctrl+C** in that window,
+or use `Stop Media Studio.command` in the checkout.
 
 For an existing installation, create the icon once from the repo folder:
 
@@ -135,7 +136,8 @@ move `Media Studio.app` to Trash; this does not remove Studio or your data.
 If macOS asks whether Media Studio may control Terminal, allow it to launch the
 startup command. Clicking the icon again after Studio is ready reopens the running
 instance, including when startup selected temporary ports. Wait for startup to
-finish before launching it again.
+finish before launching it again. If it reopens an already running Studio, the new
+Terminal command finishes immediately; the original launcher window still owns it.
 
 Friend-friendly launchers from the repo root:
 

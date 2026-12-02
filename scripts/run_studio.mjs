@@ -735,7 +735,7 @@ async function launchStudio(runtime, options, sessionFile, apiHealthUrl) {
   const paths = runtimePaths(mediaRoot, runtime.env);
   activeRuntime = runtime;
   activePaths = paths;
-  for (const signal of ["SIGINT", "SIGTERM"]) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => shutdown(paths, 0));
   }
 

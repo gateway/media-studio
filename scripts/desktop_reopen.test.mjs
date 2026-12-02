@@ -1,11 +1,68 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { createContext, runInContext } from "node:vm";
 import { startupModeEnv, startupModeIssue } from "./studio_startup_mode.mjs";
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  test(`launcher ${signal} stops its owned children and clears PID files`, async () => {
+    const handlers = new Map();
+    const killed = [];
+    const removed = [];
+    const exits = [];
+    const children = [];
+    const paths = {
+      apiPidFile: "api.pid", webPidFile: "web.pid", launcherPidFile: "launcher.pid",
+      apiLog: "api.log", webLog: "web.log", dataRoot: "data",
+    };
+    const context = createContext({
+      process: {
+        platform: "darwin", pid: 100,
+        on: (name, handler) => handlers.set(name, handler),
+        kill: (pid, name) => killed.push([pid, name]),
+        exit: code => exits.push(code),
+      },
+      console: { log() {}, error() {} },
+      path, mediaRoot: "/isolated-studio", AbortController,
+      runtimePaths: () => paths, runtimeAccessHost: host => host,
+      npmInvocation: args => ({ command: "fake-npm", args }),
+      spawn: () => {
+        const child = Object.assign(new EventEmitter(), {
+          pid: 101 + children.length,
+          stdout: new EventEmitter(), stderr: new EventEmitter(),
+        });
+        children.push(child);
+        return child;
+      },
+      spawnSync: () => ({ status: 1 }),
+      createWriteStream: () => ({ write() {}, end() {} }),
+      writeFileSync() {}, rmSync: file => removed.push(file),
+      fetch: async () => ({ ok: true }),
+      setTimeout: () => ({ unref() {} }), clearTimeout() {},
+    });
+    // Evaluate the real launcher definitions without imports or main: every
+    // process, file and network boundary above is a test double.
+    const source = readFileSync(new URL("./run_studio.mjs", import.meta.url), "utf8");
+    runInContext(source.slice(source.indexOf("const children ="), source.indexOf("\nmain().catch")), context);
+    await context.launchStudio({
+      env: {}, apiHost: "127.0.0.1", apiPort: "18000",
+      webHost: "127.0.0.1", webPort: "13000", controlApiBaseUrl: "http://127.0.0.1:18000",
+    }, { production: true }, "session.json", "http://127.0.0.1:18000/health");
+    assert.equal(children.length, 2);
+    removed.length = 0; // Exclude the normal log reset before startup.
+    assert.equal(typeof handlers.get(signal), "function");
+    handlers.get(signal)();
+    handlers.get(signal)();
+    assert.deepEqual(killed, [[101, "SIGTERM"], [102, "SIGTERM"]]);
+    assert.deepEqual(removed, [paths.apiPidFile, paths.webPidFile, paths.launcherPidFile]);
+    assert.deepEqual(exits, [0]);
+  });
+}
 
 function reopenArgs(port, mode, forceOtherPort) {
   const args = [
