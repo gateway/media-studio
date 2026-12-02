@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronRight,
   CircleAlert,
-  Clapperboard,
   Download,
   FileText,
   Heart,
@@ -66,7 +65,8 @@ export function StudioGalleryTile({
   onToggleFavorite,
 }: StudioGalleryTileProps) {
   const format = studioAssetFormat(tile.asset);
-  const svgDownload = format === "SVG" ? mediaDownloadUrl(tile.asset) : null;
+  const download = mediaVariantUrl(tile.asset, "original") ? mediaDownloadUrl(tile.asset) : null;
+  const [hovered, setHovered] = useState(false);
   const batchTile = tile.batch;
   const batchJob = tile.job;
   const assetId = tile.asset?.asset_id;
@@ -97,6 +97,11 @@ export function StudioGalleryTile({
       data-generation-kind={tile.asset?.generation_kind ?? undefined}
       draggable={inspectableAsset && format !== "SVG"}
       onDragStart={(event) => onDragAsset(event, tile.asset)}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") setHovered(true);
+      }}
+      onPointerLeave={() => setHovered(false)}
+      onPointerCancel={() => setHovered(false)}
       className={cn(
         "studio-gallery-tile group",
         tileBandClassName(tile),
@@ -106,7 +111,7 @@ export function StudioGalleryTile({
         inspectableAsset ? "cursor-grab active:cursor-grabbing" : "",
       )}
     >
-      <StudioGalleryTilePreview tile={tile} eager={index < 4} format={format} />
+      <StudioGalleryTilePreview tile={tile} eager={index < 4} format={format} hovered={hovered && !batchTile} />
       <div className="studio-gallery-scrim" />
       {canInspect ? (
         <button
@@ -121,14 +126,6 @@ export function StudioGalleryTile({
           onClick={selectTile}
         />
       ) : null}
-      {(tile.asset?.generation_kind === "video" || format === "GIF") &&
-      !batchTile ? (
-        <div className="studio-gallery-video-overlay">
-          <span className="studio-icon-button studio-gallery-icon-button-md">
-            <Play className="ml-0.5 size-5" />
-          </span>
-        </div>
-      ) : null}
       {batchTile ? (
         <StudioGalleryJobState
           status={status}
@@ -139,6 +136,22 @@ export function StudioGalleryTile({
       {!batchTile ? (
         <div className="studio-gallery-footer">
           <div className="studio-gallery-icon-row">
+            <div className="studio-icon-button studio-gallery-icon-button-sm">
+              <StudioGalleryTileIcon
+                format={format}
+                kind={tile.asset?.generation_kind}
+              />
+            </div>
+            {download ? (
+              <a
+                href={download}
+                download
+                aria-label={`Download ${format ?? "original media"}`}
+                className="studio-icon-button studio-gallery-icon-button-sm pointer-events-auto"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+              </a>
+            ) : null}
             {tile.asset?.asset_id != null ? (
               <button
                 type="button"
@@ -170,22 +183,6 @@ export function StudioGalleryTile({
                 />
               </button>
             ) : null}
-            {svgDownload ? (
-              <a
-                href={svgDownload}
-                download
-                aria-label="Download SVG"
-                className="studio-icon-button studio-gallery-icon-button-sm pointer-events-auto"
-              >
-                <Download className="size-3.5" aria-hidden="true" />
-              </a>
-            ) : null}
-            <div className="studio-icon-button studio-gallery-icon-button-sm">
-              <StudioGalleryTileIcon
-                format={format}
-                kind={tile.asset?.generation_kind}
-              />
-            </div>
           </div>
         </div>
       ) : null}
@@ -197,18 +194,49 @@ function StudioGalleryTilePreview({
   tile,
   eager,
   format,
+  hovered,
 }: {
   tile: GalleryTile;
   eager: boolean;
   format: string | undefined;
+  hovered: boolean;
 }) {
   if (format === "SVG")
     return <StudioGallerySvgPreview tile={tile} eager={eager} />;
-  const preview = mediaThumbnailUrl(tile.asset);
-  return preview ? (
-    <StudioGalleryImage tile={tile} eager={eager} src={preview} />
+  const preview = format === "GIF"
+    ? mediaVariantUrl(tile.asset, "thumb") ?? mediaVariantUrl(tile.asset, "poster")
+    : mediaThumbnailUrl(tile.asset);
+  return (
+    <>
+      {preview ? <StudioGalleryImage tile={tile} eager={eager} src={preview} /> : <div className="studio-gallery-placeholder h-full w-full" />}
+      {hovered ? (
+        <StudioGalleryHoverPreview asset={tile.asset} />
+      ) : null}
+    </>
+  );
+}
+
+function StudioGalleryHoverPreview({ asset }: { asset: GalleryTile["asset"] }) {
+  const [failed, setFailed] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const element = videoRef.current;
+    return () => element?.pause();
+  }, []);
+  const video = asset?.generation_kind === "video";
+  if (!video && studioAssetFormat(asset) !== "GIF") return null;
+  const preview = mediaVariantUrl(asset, "web");
+  // Hover must never fall back to the full original (some imported assets alias it).
+  if (!preview || failed || preview === mediaVariantUrl(asset, "original")) return null;
+  const props = {
+    src: preview,
+    className: "studio-gallery-hover-preview",
+    onError: () => setFailed(true),
+  };
+  return video ? (
+    <video {...props} ref={videoRef} autoPlay muted loop playsInline aria-hidden="true" />
   ) : (
-    <div className="studio-gallery-placeholder h-full w-full" />
+    <img {...props} alt="" aria-hidden="true" />
   );
 }
 
@@ -286,7 +314,7 @@ function StudioGalleryTileIcon({
   kind?: string | null;
 }) {
   if (format) return <span className="text-[0.6rem]">{format}</span>;
-  if (kind === "video") return <Clapperboard className="size-3.5" />;
+  if (kind === "video") return <Play className="size-3.5" />;
   if (kind === "audio") return <Music2 className="size-3.5" />;
   return <ImageIcon className="size-3.5" />;
 }

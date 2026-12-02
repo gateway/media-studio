@@ -81,14 +81,14 @@ function requestOptions() {
 
 it("switches formats, computes GIF loop length and restores prior options", () => {
   render(<Composer catalogModel={model} />);
-  expect(screen.getByRole("button", { name: "Generate image" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Generate", exact: true })).toBeTruthy();
   expect(screen.queryByLabelText("Compression")).toBeNull();
   selectChoice("output_format", "jpeg");
   fireEvent.change(screen.getByLabelText("Compression"), { target: { value: "65" } });
   expect(requestOptions()).toEqual({ output_format: "jpeg", output_compression: 65 });
 
   fireEvent.click(screen.getByRole("button", { name: "GIF" }));
-  expect(screen.getByRole("button", { name: "Generate GIF" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Generate", exact: true })).toBeTruthy();
   expect(screen.getByText("1.8 s per loop requested")).toBeTruthy();
   selectChoice("frame_count", "10");
   fireEvent.change(screen.getByLabelText("Time per frame (ms)"), { target: { value: "250" } });
@@ -97,7 +97,7 @@ it("switches formats, computes GIF loop length and restores prior options", () =
   expect(requestOptions()).toEqual({ output_format: "gif", frame_count: 10, frame_duration_ms: 250, size: "384x512" });
 
   fireEvent.click(screen.getByRole("button", { name: "SVG" }));
-  expect(screen.getByRole("button", { name: "Generate SVG" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Generate", exact: true })).toBeTruthy();
   expect(screen.queryByLabelText("Time per frame (ms)")).toBeNull();
   expect(screen.getByRole("button", { name: "SVG author · Luna" })).toBeTruthy();
   selectChoice("svg_model", "sol");

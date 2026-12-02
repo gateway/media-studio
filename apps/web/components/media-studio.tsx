@@ -500,6 +500,7 @@ export function MediaStudio({
     compactOptionEntries,
     requestOptions,
     estimatedCredits,
+    estimatedCostUsd,
     usageBasedPricing,
     formattedRemainingCredits,
     generateButtonLabel,
@@ -2302,12 +2303,9 @@ export function MediaStudio({
                   openPicker={openPicker}
                   modelKey={modelKey}
                   presetPicker={immersive ? null : composerPresetPicker}
-                  imageGenerateAction={
-                    modelPickerLeadsComposer &&
-                    currentModel?.generation_kind === "image"
-                  }
-                  showEstimate={immersive}
+                  showEstimate
                   estimatedCredits={estimatedCredits}
+                  estimatedPrice={estimatedCostUsd}
                   usageBasedPricing={usageBasedPricing}
                   inputError={composer.derived.missingRequiredInputError ?? composer.derived.presetRequirementError}
                   modelMaxOutputs={modelMaxOutputs}

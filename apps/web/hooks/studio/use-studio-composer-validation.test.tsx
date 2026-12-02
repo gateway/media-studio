@@ -151,7 +151,8 @@ it("blocks missing image inputs, restores token estimation with a reference, and
   const form = fetchMock.mock.calls[0][1]?.body as FormData;
   expect(form.get("intent")).toBe("validate");
   expect(JSON.parse(String(form.get("attachment_manifest")))[0].reference_id).toBe("existing-reference");
-  expect(result.current.derived.generateButtonLabel).toBe("Generate · ~$0.04");
+  expect(result.current.derived.generateButtonLabel).toBe("Generate");
+  expect(result.current.derived.estimatedCostUsd).toBe("$0.04");
   expect(result.current.derived.estimatedCredits).toBe("7.9");
 
   act(() => result.current.actions.setAttachments([]));

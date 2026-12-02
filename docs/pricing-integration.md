@@ -5,7 +5,7 @@ Media Studio treats `kie-api` as the pricing source of truth. The web app should
 ## Runtime Contract
 
 - `GET /media/pricing` returns the normalized KIE pricing snapshot.
-- `POST /media/pricing/estimate` returns the canonical request estimate used by the Generate button and persisted batch/job pricing summaries.
+- `POST /media/pricing/estimate` returns the canonical request estimate shown above Generate and persisted in batch/job pricing summaries.
 - `POST /media/pricing/refresh` remains the manual admin refresh action. Subsequent server request estimates, preflight decisions and Graph estimates use the same active snapshot shown by `GET /media/pricing`, through the SDK's existing `PricingRegistry` override.
 - `MEDIA_PRICING_CACHE_HOURS` controls the stale window for cached/resource pricing snapshots.
 - `MEDIA_PRICING_REFRESH_ON_STARTUP=1` lets the API refresh stale pricing once during startup.
@@ -33,6 +33,8 @@ Examples use the existing `estimateFromPricingSnapshot(...)` preview helper and 
 ## Estimate Rules
 
 Input requirements disable Generate and appear directly in the Studio estimate footer. The existing message explains whether to add media, wait, or resolve conflicting inputs; it wraps above the actions and is available without hovering. Resolving the requirement resumes request validation and estimation. `Usage-based pricing` and `Estimate unavailable` remain pricing fallbacks for requests without input requirements.
+
+The full-width row above the actions shows estimated credits on the left and **Estimated Price** with the currency total on the right. Usage-based currency totals retain their approximate marker and explanatory tooltip. Missing currency estimates display **Unavailable**, including credits-only estimates; no currency conversion is invented. The action reads **Generate**, changing to **Generating...** during submission.
 
 Server estimates are canonical. The frontend helper `estimateFromPricingSnapshot(...)` exists only for instant local preview and testable UI fallbacks.
 

@@ -27,9 +27,11 @@ Media Studio shortcuts are ignored while you are typing in a field or when a blo
 | --- | --- |
 | Click a gallery item | Open the asset inspector |
 | Click a favorite icon | Favorite or unfavorite the asset without opening it |
+| Click the download beside the gallery media indicator | Save the original file, including the original GIF or SVG, without opening the inspector |
+| Hover a GIF or video gallery item | Play its existing web preview; leaving the tile stops playback. Video previews are muted. Items without a web preview keep their thumbnail. Touch continues to open the inspector. |
 | Click Projects, Presets, Reference library, or Settings | Open the matching Studio panel |
 | Select **Image**, **GIF**, or **SVG** under the model picker | Choose an output group when the model supports several. Image includes the available still file formats. |
-| Open a GIF or SVG in the gallery | Play GIFs and preview SVGs in the inspector. **Download SVG** saves the original from the tile or inspector. |
+| Open a GIF or SVG in the gallery | Play GIFs and preview SVGs in the inspector. **Download SVG** saves the original from the tile or inspector. Gallery media indicators and downloads are at the bottom left; favorites are at the bottom right. |
 | Click Add in References | Choose **Upload file** or **Choose from library** to append a reference if the model has room |
 | Click Add in an empty preset image slot | Choose **Upload file** or **Choose from library** to fill that named slot |
 | Click the dropdown in the bottom-right corner of a reference | Choose **Upload file** or **Choose from library** to replace that reference in place |

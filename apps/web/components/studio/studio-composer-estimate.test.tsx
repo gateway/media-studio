@@ -53,16 +53,38 @@ it.each([
   expect((screen.getByTestId("studio-generate-button") as HTMLButtonElement).disabled).toBe(false);
 });
 
-it("shows only credits while keeping Auto aspect guidance in the tooltip", () => {
-  renderEstimate({ estimatedCredits: "7.9", usageBasedPricing: true, generateButtonLabel: "Generate · ~$0.04" });
+it("shows credits and currency separately from Generate while keeping Auto aspect guidance", () => {
+  const onSubmit = vi.fn();
+  renderEstimate({ estimatedCredits: "7.9", usageBasedPricing: true, estimatedPrice: "$0.04", onSubmit });
   expect(screen.getByText("~7.9 credits")).toBeTruthy();
   const estimate = screen.getByText("~7.9 credits").closest(".studio-composer-estimate")!;
-  expect(estimate.textContent).toBe("~7.9 credits");
+  expect(estimate.textContent).toContain("Estimated Price ~$0.04");
   expect(estimate.getAttribute("title")).toBe("Auto aspect uses a square image for this estimate. Actual cost depends on token usage.");
   expect(estimate.closest(".studio-composer-actions")).toBeNull();
   expect(estimate.nextElementSibling?.contains(screen.getByTestId("studio-generate-button"))).toBe(true);
-  expect(screen.getByTestId("studio-generate-button").textContent).toContain("~$0.04");
+  expect(screen.getByTestId("studio-generate-button").textContent).toBe("Generate");
+  screen.getByTestId("studio-generate-button").click();
+  expect(onSubmit).toHaveBeenCalledOnce();
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("retains a currency estimate when credits are unavailable", () => {
+  renderEstimate({ estimatedPrice: "$0.12" });
+  expect(screen.getByText("$0.12")).toBeTruthy();
+  expect(screen.getByText("Estimate unavailable")).toBeTruthy();
+});
+
+it("does not invent a price for a credits-only estimate", () => {
+  renderEstimate({ estimatedCredits: "24" });
+  expect(screen.getByText("~24 credits")).toBeTruthy();
+  expect(screen.getByText("Unavailable")).toBeTruthy();
+});
+
+it("preserves the submitting label and disabled action independently of the estimate", () => {
+  renderEstimate({ estimatedCredits: "7.9", estimatedPrice: "$0.04", canSubmit: false, generateButtonLabel: "Generating..." });
+  expect(screen.getByTestId("studio-generate-button").textContent).toBe("Generating...");
+  expect((screen.getByTestId("studio-generate-button") as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("$0.04")).toBeTruthy();
 });
 
 

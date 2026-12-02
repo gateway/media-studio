@@ -621,13 +621,11 @@ export function useStudioComposer({
   const generateButtonLabel =
     busyState === "submit"
       ? "Generating..."
-      : generatePriceLabel
-        ? `Generate · ${generatePriceLabel}`
-        : "Generate";
+      : "Generate";
   const pricingHelperText = generatePriceLabel
     ? modelMaxOutputs > 1
-      ? `Generate shows the total for ${outputCount} output${outputCount === 1 ? "" : "s"}.`
-      : "Generate shows the total for this request."
+      ? `Estimated Price shows the total for ${outputCount} output${outputCount === 1 ? "" : "s"}.`
+      : "Estimated Price shows the total for this request."
     : null;
   const currentImageMaxBytes = useMemo(
     () => resolveImageMaxBytes(currentModel),

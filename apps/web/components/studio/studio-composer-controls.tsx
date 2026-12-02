@@ -46,9 +46,9 @@ type StudioComposerControlsProps = {
   openPicker: string | null;
   modelKey: string;
   presetPicker?: React.ReactNode;
-  imageGenerateAction?: boolean;
   showEstimate?: boolean;
   estimatedCredits?: string | null;
+  estimatedPrice?: string | null;
   usageBasedPricing?: boolean;
   inputError?: string | null;
   modelMaxOutputs: number;
@@ -244,7 +244,6 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
     onOpenPickerChange, onOutputCountChange, onClear, onSubmit,
   } = props;
   const output = studioOutputSelection(props.compactOptionEntries, props.optionValues);
-  const action = composerGenerateAction(output, props.imageGenerateAction);
   return (
     <div
       className={cn(
@@ -287,7 +286,7 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
       <StudioComposerEstimate
         show={showEstimate}
         credits={estimatedCredits}
-        hasPrice={generateButtonLabel !== "Generate"}
+        price={props.estimatedPrice}
         usageBased={props.usageBasedPricing}
         inputError={props.inputError}
         autoAspect={props.optionValues.aspect_ratio === "auto"}
@@ -308,8 +307,7 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
             disabled={!canSubmit}
             className="studio-composer-action-button studio-composer-generate-button"
           >
-            {action === "Generate image" ? <ImageIcon aria-hidden="true" /> : null}
-            {generateButtonLabel.replace(/^Generate\b/, action)}
+            {generateButtonLabel}
           </button>
         </div>
       </div>
@@ -318,11 +316,6 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
 }
 
 type OutputSelection = ReturnType<typeof studioOutputSelection>;
-
-function composerGenerateAction(output: OutputSelection, imageAction?: boolean) {
-  if (output.action && (output.grouped || output.action !== "image")) return `Generate ${output.action}`;
-  return imageAction ? "Generate image" : "Generate";
-}
 
 function StudioComposerOptionFields(props: StudioComposerControlsProps & { output: OutputSelection }) {
   const { onOptionChange, output } = props;
@@ -420,14 +413,14 @@ function StudioComposerMoreControls({
 function StudioComposerEstimate({
   show,
   credits,
-  hasPrice,
+  price,
   usageBased,
   autoAspect,
   inputError,
 }: {
   show: boolean;
   credits?: string | null;
-  hasPrice: boolean;
+  price?: string | null;
   usageBased?: boolean;
   autoAspect: boolean;
   inputError?: string | null;
@@ -441,22 +434,15 @@ function StudioComposerEstimate({
     );
   }
   if (!show) return null;
-  if (credits) {
-    return (
-      <div
-        className="studio-composer-estimate studio-composer-estimate-credits"
-        title={composerEstimateHelp(usageBased, autoAspect)}
-      >
-        <Coins aria-hidden="true" />
-        <span>~{credits} credits</span>
-      </div>
-    );
-  }
-  if (hasPrice) return null;
   return (
-    <div className="studio-composer-estimate">
-      <Info aria-hidden="true" />
-      <span>{usageBased ? "Usage-based pricing" : "Estimate unavailable"}</span>
+    <div className="studio-composer-estimate" title={composerEstimateHelp(usageBased, autoAspect)}>
+      <span className="studio-composer-estimate-credit-value">
+        {credits ? <Coins aria-hidden="true" /> : <Info aria-hidden="true" />}
+        {credits ? `~${credits} credits` : usageBased ? "Usage-based pricing" : "Estimate unavailable"}
+      </span>
+      <span className="studio-composer-estimate-price">
+        Estimated Price <span className="studio-composer-estimate-amount">{price ? `${usageBased ? "~" : ""}${price}` : "Unavailable"}</span>
+      </span>
     </div>
   );
 }
