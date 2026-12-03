@@ -96,6 +96,7 @@ import {
   orderedImageInputVisual,
   type StudioComposerSlot,
   studioPresetSupportedModels,
+  resolveStudioPresetTargetModel,
   jobStatusLabel,
 } from "@/lib/media-studio-helpers";
 import {
@@ -203,7 +204,7 @@ export function MediaStudio({
     async () => undefined,
   );
   const applyEnhancementPromptProxyRef = useRef<() => boolean>(() => false);
-  const { studioPresetCatalog, enabledStudioModelChoices, modelIconByKey } =
+  const { studioPresetCatalog, enabledStudioModels, enabledStudioModelChoices, modelIconByKey } =
     useStudioShellCatalog({
       models,
       presets,
@@ -701,11 +702,17 @@ export function MediaStudio({
     try {
       const hydratedPreset =
         presetDetail ?? (await fetchStudioPresetDetail(presetIdOrKey));
+      const targetModelKey = resolveStudioPresetTargetModel(
+        hydratedPreset, modelKey, null, enabledStudioModels,
+      );
+      if (!targetModelKey) {
+        throw new Error("This preset has no enabled compatible model. Enable a compatible model in Settings before using it.");
+      }
       setHydratedStudioPresets((current) =>
         mergeStudioPresetDetail(current, hydratedPreset),
       );
       applyPresetSelection(hydratedPreset.preset_id ?? hydratedPreset.key, {
-        preferredModelKey: modelKey,
+        preferredModelKey: targetModelKey,
         presetOverride: hydratedPreset,
       });
     } catch (error) {
@@ -716,7 +723,7 @@ export function MediaStudio({
             ? error.message
             : "Unable to load preset details.",
       });
-      return;
+      throw error;
     }
     overlayUnlockScrollOverrideRef.current = 0;
     setPresetBrowserOpen(false);
@@ -2414,11 +2421,7 @@ export function MediaStudio({
             setOpenPicker(null);
             setPresetBrowserOpen(false);
           }}
-          onSelectPreset={(preset) => {
-            loadPresetIntoStudio(preset.preset_id ?? preset.key, preset).catch(
-              reportActionError,
-            );
-          }}
+          onSelectPreset={(preset) => loadPresetIntoStudio(preset.preset_id ?? preset.key, preset)}
         />
       ) : null}
 

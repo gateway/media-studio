@@ -55,7 +55,7 @@ type StudioPresetBrowserProps = {
   returnToHref?: string | null;
   returnFocusFallback?: RefObject<HTMLElement | null>;
   onClose: () => void;
-  onSelectPreset: (preset: MediaPreset) => void;
+  onSelectPreset: (preset: MediaPreset) => void | Promise<void>;
 };
 
 const PRESET_BROWSER_PAGE_SIZE = 60;
@@ -184,7 +184,7 @@ export function StudioPresetBrowser({
     setSelectionError(null);
     try {
       const detail = await fetchPresetDetail(presetId);
-      onSelectPreset(detail);
+      await onSelectPreset(detail);
     } catch (error) {
       setSelectionError(
         error instanceof Error

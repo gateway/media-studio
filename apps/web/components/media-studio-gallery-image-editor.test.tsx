@@ -15,12 +15,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { MediaStudio } from "@/components/media-studio";
 import type StudioImageEditorDialog from "@/components/studio/studio-image-editor-dialog";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
-import { writeStudioComposerDraft } from "@/lib/studio-composer-draft";
+import { readStudioComposerDraft, writeStudioComposerDraft } from "@/lib/studio-composer-draft";
 import { readDraftFiles, updateDraftFiles } from "@/lib/studio-composer-draft-files";
 import type {
   MediaAsset,
   MediaModelSummary,
   MediaReference,
+  MediaPreset,
 } from "@/lib/types";
 
 const savedFiles = vi.hoisted(() => new Map<string, File>());
@@ -187,6 +188,7 @@ function renderStudio(
   prompt = "Use the color from image 2",
   imageGuidanceTargetId?: string,
   currentModel = model,
+  overrides: Partial<ComponentProps<typeof MediaStudio>> = {},
 ) {
   vi.stubGlobal("innerHeight", 1080);
   vi.stubGlobal("localStorage", window.sessionStorage);
@@ -216,10 +218,10 @@ function renderStudio(
     outputCount: 1,
     lastNanoPresetModelKey: "",
   });
-  return mountStudio(currentModel);
+  return mountStudio(currentModel, overrides);
 }
 
-function mountStudio(currentModel = model) {
+function mountStudio(currentModel = model, overrides: Partial<ComponentProps<typeof MediaStudio>> = {}) {
   return render(
     <MediaStudio
       apiHealthy
@@ -235,6 +237,7 @@ function mountStudio(currentModel = model) {
       jobs={[]}
       assets={[original, replacement]}
       latestAsset={null}
+      {...overrides}
     />,
   );
 }
@@ -293,6 +296,47 @@ afterEach(() => {
   delete window.__mediaStudioComposerDraft;
   window.sessionStorage.clear();
   savedFiles.clear();
+});
+
+it.each([false, true])("preserves the draft when no compatible model is enabled, or applies an enabled alternative (%s)", async (hasEnabledAlternative) => {
+  const disabled = { ...model, key: "disabled-text-model", task_modes: ["text_to_image"], input_patterns: ["prompt_only"], image_inputs: { required_min: 0, required_max: 0 } };
+  const enabled = { ...disabled, key: "enabled-text-model" };
+  const preset: MediaPreset = {
+    preset_id: "travel", key: "travel", label: "Travel preset", status: "active", source_kind: "custom",
+    model_key: disabled.key, applies_to_models: hasEnabledAlternative ? [disabled.key, enabled.key] : [disabled.key],
+    applies_to_task_modes: ["text_to_image"], applies_to_input_patterns: ["prompt_only"],
+    prompt_template: "Travel to {{destination}}", input_schema_json: [{ key: "destination", label: "Destination", default_value: "Venice" }], input_slots_json: [],
+  };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const path = String(input);
+    if (path === "/api/control/media-presets/travel") return Response.json({ ok: true, preset });
+    if (path.startsWith("/api/control/media-presets?")) return Response.json({ ok: true, presets: [preset], total: 1, next_offset: null });
+    return Response.json({ ok: true });
+  });
+  renderStudio(null, [{ id: "saved-reference", kind: "images", file: null, assetId: original.asset_id, previewUrl: "/files/original.png" }], "Keep my draft", undefined, model, {
+    models: [model, disabled, enabled], presets: [preset],
+    queuePolicies: [{ model_key: disabled.key, enabled: false, max_outputs_per_run: 1 }],
+  });
+  await waitFor(() => expect(readStudioComposerDraft()?.attachments).toHaveLength(1));
+  fireEvent.click(screen.getByRole("button", { name: "Library" }));
+  fireEvent.click(screen.getByRole("button", { name: "Media Presets", exact: true }));
+  const browser = await screen.findByTestId("studio-preset-browser");
+  fireEvent.click(within(browser).getByRole("button", { name: "Use preset" }));
+  if (hasEnabledAlternative) {
+    await waitFor(() => expect(screen.queryByTestId("studio-preset-browser")).toBeNull());
+    expect(screen.getByDisplayValue("Venice")).toBeTruthy();
+    const draft = readStudioComposerDraft()!;
+    expect(draft.modelKey).toBe(enabled.key);
+    expect(draft.selectedPresetId).toBe(preset.preset_id);
+  } else {
+    expect(await within(browser).findByText(/This preset has no enabled compatible model/)).toBeTruthy();
+    expect(within(browser).getByRole("button", { name: "Use preset" }).hasAttribute("disabled")).toBe(false);
+    const draft = readStudioComposerDraft()!;
+    expect(draft.modelKey).toBe(model.key);
+    expect(draft.selectedPresetId).toBe("");
+    expect(draft.prompt).toBe("Keep my draft");
+    expect(draft.attachments).toHaveLength(1);
+  }
 });
 
 it("toggles the desktop composer with C outside the prompt, chords, and dialogs", () => {
