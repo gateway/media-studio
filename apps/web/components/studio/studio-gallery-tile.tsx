@@ -221,6 +221,8 @@ function StudioGalleryHoverPreview({ asset }: { asset: GalleryTile["asset"] }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const element = videoRef.current;
+    // Strict Mode replays cleanup on mount, so setup must resume playback too.
+    if (element) void element.play().catch(() => undefined);
     return () => element?.pause();
   }, []);
   const video = asset?.generation_kind === "video";

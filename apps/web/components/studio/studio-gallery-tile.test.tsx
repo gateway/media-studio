@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MediaAsset } from "@/lib/types";
 import { StudioGalleryTile } from "./studio-gallery-tile";
+
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+});
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-function renderTile(overrides: Partial<MediaAsset> = {}) {
+function renderTile(overrides: Partial<MediaAsset> = {}, reactStrictMode = false) {
   const asset: MediaAsset = {
     asset_id: "saved",
     created_at: "2026-12-02",
@@ -32,6 +36,7 @@ function renderTile(overrides: Partial<MediaAsset> = {}) {
       onDragAsset={vi.fn()}
       onToggleFavorite={onToggleFavorite}
     />,
+    { reactStrictMode },
   );
   return { ...result, onSelectAsset, onToggleFavorite };
 }
@@ -109,6 +114,22 @@ it("keeps touch inspection independent of hover playback", () => {
   expect(container.querySelector("video")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Inspect/ }));
   expect(onSelectAsset).toHaveBeenCalledWith("saved");
+});
+
+it("resumes hover playback after Strict Mode effect replay and pauses on exit", () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+  const { container } = renderTile({
+    generation_kind: "video",
+    hero_web_path: "outputs/web/result.mp4",
+  }, true);
+  hover();
+  expect(pause).toHaveBeenCalledOnce();
+  expect(play).toHaveBeenCalledTimes(2);
+  expect(play.mock.invocationCallOrder[1]).toBeGreaterThan(pause.mock.invocationCallOrder[0]!);
+  fireEvent.pointerLeave(screen.getByTestId("studio-gallery-card"));
+  expect(container.querySelector("video")).toBeNull();
+  expect(pause).toHaveBeenCalledTimes(2);
 });
 
 it.each([null, "outputs/original/result.gif"])(
