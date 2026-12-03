@@ -298,8 +298,13 @@ afterEach(() => {
   savedFiles.clear();
 });
 
-it.each([false, true])("preserves the draft when no compatible model is enabled, or applies an enabled alternative (%s)", async (hasEnabledAlternative) => {
-  const disabled = { ...model, key: "disabled-text-model", task_modes: ["text_to_image"], input_patterns: ["prompt_only"], image_inputs: { required_min: 0, required_max: 0 } };
+it.each([
+  { name: "disabled target", hasEnabledAlternative: false, enabledKeys: [model.key, "enabled-text-model"], hidden: false },
+  { name: "enabled alternative", hasEnabledAlternative: true, enabledKeys: [model.key, "enabled-text-model"], hidden: false },
+  { name: "all models disabled", hasEnabledAlternative: false, enabledKeys: [], hidden: false },
+  { name: "all models hidden", hasEnabledAlternative: false, enabledKeys: [], hidden: true },
+])("preserves the draft or applies an enabled alternative: $name", async ({ hasEnabledAlternative, enabledKeys, hidden }) => {
+  const disabled = { ...model, key: "gpt-image-2-text-to-image", task_modes: ["text_to_image"], input_patterns: ["prompt_only"], image_inputs: { required_min: 0, required_max: 0 } };
   const enabled = { ...disabled, key: "enabled-text-model" };
   const preset: MediaPreset = {
     preset_id: "travel", key: "travel", label: "Travel preset", status: "active", source_kind: "custom",
@@ -314,8 +319,8 @@ it.each([false, true])("preserves the draft when no compatible model is enabled,
     return Response.json({ ok: true });
   });
   renderStudio(null, [{ id: "saved-reference", kind: "images", file: null, assetId: original.asset_id, previewUrl: "/files/original.png" }], "Keep my draft", undefined, model, {
-    models: [model, disabled, enabled], presets: [preset],
-    queuePolicies: [{ model_key: disabled.key, enabled: false, max_outputs_per_run: 1 }],
+    models: [model, disabled, enabled].map(entry => ({ ...entry, studio_exposed: !hidden })), presets: [preset],
+    queuePolicies: [model, disabled, enabled].map(entry => ({ model_key: entry.key, enabled: enabledKeys.includes(entry.key), max_outputs_per_run: 1 })),
   });
   await waitFor(() => expect(readStudioComposerDraft()?.attachments).toHaveLength(1));
   fireEvent.click(screen.getByRole("button", { name: "Library" }));

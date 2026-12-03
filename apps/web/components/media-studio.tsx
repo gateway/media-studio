@@ -705,7 +705,7 @@ export function MediaStudio({
       const targetModelKey = resolveStudioPresetTargetModel(
         hydratedPreset, modelKey, null, enabledStudioModels,
       );
-      if (!targetModelKey) {
+      if (!enabledStudioModels.some((model) => model.key === targetModelKey)) {
         throw new Error("This preset has no enabled compatible model. Enable a compatible model in Settings before using it.");
       }
       setHydratedStudioPresets((current) =>
