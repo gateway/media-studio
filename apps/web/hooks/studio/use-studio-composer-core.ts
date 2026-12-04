@@ -999,17 +999,15 @@ export function useStudioComposer({
     ),
   );
   const validationEffectState = useRef({
-    busyState,
     requestValidation,
     setValidation,
   });
   useEffect(() => {
     validationEffectState.current = {
-      busyState,
       requestValidation,
       setValidation,
     };
-  }, [busyState, requestValidation, setValidation]);
+  }, [requestValidation, setValidation]);
 
   useEffect(() => {
     // Keep the existing input-only debounce triggers. Busy state and callback
@@ -1017,7 +1015,6 @@ export function useStudioComposer({
     const current = validationEffectState.current;
     validationRequestIdRef.current += 1;
     current.setValidation(null);
-    if (current.busyState === "submit") return;
     if (autoValidateTimerRef.current)
       window.clearTimeout(autoValidateTimerRef.current);
     autoValidateTimerRef.current = window.setTimeout(() => {
@@ -1032,6 +1029,7 @@ export function useStudioComposer({
   }, [
     modelKey,
     prompt,
+    outputCount,
     optionSignature,
     selectedPresetId,
     selectedPromptSignature,

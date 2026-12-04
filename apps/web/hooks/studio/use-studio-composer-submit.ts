@@ -442,7 +442,7 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
         options.showActivity({ tone: "danger", message }, { autoHideMs: 3200 });
         return;
       }
-      options.setValidation(null);
+      // Submission does not change composer inputs or invalidate their estimate.
       options.setOptimisticBatches((current) => current.filter((batch) => batch.batch_id !== optimisticBatch.batch_id));
       if (payload.job) {
         options.setLocalJobs((current) => [payload.job as MediaJob, ...current.filter((job) => job.job_id !== payload.job?.job_id)].slice(0, 12));

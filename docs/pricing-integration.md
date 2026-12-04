@@ -32,6 +32,8 @@ Examples use the existing `estimateFromPricingSnapshot(...)` preview helper and 
 
 ## Estimate Rules
 
+Studio retains the current request validation and estimate after submission while its inputs stay unchanged. Input changes, including output count, invalidate older responses and use the existing debounced preflight, even while an earlier request is submitting. Reloading restores draft inputs and requests a fresh validation; estimates are not persisted. Unpriced or invalid inputs keep their existing unavailable and validation states.
+
 Input requirements disable Generate and appear directly in the Studio estimate footer. The existing message explains whether to add media, wait, or resolve conflicting inputs; it wraps above the actions and is available without hovering. Resolving the requirement resumes request validation and estimation. `Usage-based pricing` and `Estimate unavailable` remain pricing fallbacks for requests without input requirements.
 
 The full-width row above the actions shows estimated credits on the left and **Estimated Price** with the currency total on the right. Usage-based currency totals retain their approximate marker and explanatory tooltip. Missing currency estimates display **Unavailable**, including credits-only estimates; no currency conversion is invented. The action reads **Generate**, changing to **Generating...** during submission.
