@@ -266,7 +266,7 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
             onClose={() => onOpenPickerChange(null)}
             widthClassName={pickerWidth("output-count")}
             icon={Copy}
-            label={`${outputCount}`}
+            label={`Outputs · ${outputCount}`}
             selectedValue={String(outputCount)}
             menuTitle="Outputs"
             choices={Array.from({ length: modelMaxOutputs }, (_, index) => ({
