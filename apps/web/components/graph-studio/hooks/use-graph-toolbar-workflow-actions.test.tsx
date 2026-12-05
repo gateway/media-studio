@@ -40,10 +40,20 @@ function setup(
       workflow(workflowId, workflowName),
   );
   const params: Parameters<typeof useGraphToolbarWorkflowActions>[0] = {
-    appendConsole: vi.fn(), setRenameDialogOpen: vi.fn(),
+    appendConsole: vi.fn(),
+    setRenameDialogOpen: vi.fn(),
     activeTabId: "tab-1",
-    tabs: [{ tab_id: "tab-1", workflow_id: "workflow-1", workflow_name: "Saved workflow", workflow_json: workflow("workflow-1", "Saved workflow"), dirty: false }],
-    setWorkflowId: vi.fn(), setWorkflowName: vi.fn(),
+    tabs: [
+      {
+        tab_id: "tab-1",
+        workflow_id: "workflow-1",
+        workflow_name: "Saved workflow",
+        workflow_json: workflow("workflow-1", "Saved workflow"),
+        dirty: false,
+      },
+    ],
+    setWorkflowId: vi.fn(),
+    setWorkflowName: vi.fn(),
     commitRenameWorkflow: vi.fn(async () =>
       record("workflow-1", "Renamed workflow"),
     ),
@@ -128,9 +138,16 @@ describe("useGraphToolbarWorkflowActions", () => {
   });
 
   it("leaves local unsaved rename to the synchronous workspace handler", async () => {
-    const { result, params, updateTab } = setup({ workflowId: null, renameDraft: " Local Rename " });
-    act(() => { result.current.onCommitRename(); });
-    await waitFor(() => expect(params.commitRenameWorkflow).toHaveBeenCalledTimes(1));
+    const { result, params, updateTab } = setup({
+      workflowId: null,
+      renameDraft: " Local Rename ",
+    });
+    act(() => {
+      result.current.onCommitRename();
+    });
+    await waitFor(() =>
+      expect(params.commitRenameWorkflow).toHaveBeenCalledTimes(1),
+    );
     expect(updateTab).not.toHaveBeenCalled();
   });
 
@@ -157,5 +174,110 @@ describe("useGraphToolbarWorkflowActions", () => {
     });
 
     expect(openRenameWorkflow).toHaveBeenCalledWith(setRenameDraft);
+  });
+});
+
+function deferredRecord() {
+  let resolve!: (value: GraphWorkflowRecord) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<GraphWorkflowRecord>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+const saveActions = [
+  { action: "onSave", owner: "saveWorkflow", label: "Save" },
+  { action: "onSaveAs", owner: "saveWorkflowAs", label: "Save As" },
+  { action: "onCommitRename", owner: "commitRenameWorkflow", label: "Rename" },
+] as const;
+
+describe("toolbar save failures", () => {
+  it.each(saveActions)(
+    "reports $label failure without marking edits saved and permits retry",
+    async ({ action, owner, label }) => {
+      const pending = deferredRecord();
+      const save = vi
+        .fn()
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce(record("workflow-1", "Retry saved"));
+      const { result, params, updateTab, closeWorkflowMenu } = setup({
+        [owner]: save,
+      });
+      params.tabs[0].dirty = true;
+      act(() => result.current[action]());
+      await act(async () => pending.reject(new Error("Server unavailable")));
+      expect(params.appendConsole).toHaveBeenCalledWith(
+        `${label} failed: Server unavailable`,
+      );
+      expect(updateTab).not.toHaveBeenCalled();
+      expect(params.tabs[0].dirty).toBe(true);
+      expect(params.setWorkflowId).not.toHaveBeenCalled();
+      expect(params.setWorkflowName).not.toHaveBeenCalled();
+      expect(params.setWorkflowUpdatedAt).not.toHaveBeenCalled();
+      expect(params.setRenameDialogOpen).not.toHaveBeenCalled();
+      expect(closeWorkflowMenu).not.toHaveBeenCalled();
+      act(() => result.current[action]());
+      await waitFor(() => expect(updateTab).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.each(saveActions)(
+    "keeps a newer request owned when an older $label rejects",
+    async ({ action, owner }) => {
+      const older = deferredRecord();
+      const newer = deferredRecord();
+      const save = vi
+        .fn()
+        .mockReturnValueOnce(older.promise)
+        .mockReturnValueOnce(newer.promise);
+      const { result, updateTab } = setup({ [owner]: save });
+      act(() => result.current[action]());
+      act(() => result.current[action]());
+      await act(async () => older.reject(new Error("Old request failed")));
+      await act(async () => newer.resolve(record("newer", "Newer save")));
+      expect(updateTab).toHaveBeenCalledTimes(1);
+      expect(updateTab.mock.calls[0][1].workflowId).toBe("newer");
+    },
+  );
+
+  it.each(saveActions)(
+    "does not adopt an older success after a newer $label rejects",
+    async ({ action, owner }) => {
+      const older = deferredRecord();
+      const newer = deferredRecord();
+      const save = vi
+        .fn()
+        .mockReturnValueOnce(older.promise)
+        .mockReturnValueOnce(newer.promise);
+      const { result, updateTab } = setup({ [owner]: save });
+      act(() => result.current[action]());
+      act(() => result.current[action]());
+      await act(async () => newer.reject(new Error("New request failed")));
+      await act(async () => older.resolve(record("older", "Old save")));
+      expect(updateTab).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the owned save promise rejecting for callers with their own feedback", async () => {
+    const { result, params, updateTab } = setup({
+      saveWorkflow: vi.fn().mockRejectedValue("Offline"),
+    });
+    await expect(result.current.saveOwnedWorkflow()).rejects.toBe("Offline");
+    expect(params.appendConsole).not.toHaveBeenCalled();
+    expect(updateTab).not.toHaveBeenCalled();
+  });
+
+  it("reports a useful fallback for a non-Error rejection", async () => {
+    const { result, params } = setup({
+      saveWorkflow: vi.fn().mockRejectedValue(null),
+    });
+    act(() => result.current.onSave());
+    await waitFor(() =>
+      expect(params.appendConsole).toHaveBeenCalledWith(
+        "Save failed: Please try again.",
+      ),
+    );
   });
 });

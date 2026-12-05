@@ -1,5 +1,6 @@
 import { ChevronDown, Coins, LoaderCircle } from "lucide-react";
 
+import { JobsLiveRefresh } from "@/app/jobs/jobs-live-refresh";
 import { JobsBatchCard } from "@/app/jobs/jobs-batch-card";
 import { toJobsBatchCardView } from "@/app/jobs/jobs-batch-card-view";
 import { RuntimeControls } from "@/app/jobs/runtime-controls";
@@ -104,6 +105,7 @@ export default async function JobsPage({
       title="Jobs"
       description="Track runs, inspect outputs, and review saved cost estimates."
     >
+      <JobsLiveRefresh />
       <div className={`${adminThemeLayoutClassName} admin-jobs-page`}>
       <details className="admin-jobs-runner">
         <summary>

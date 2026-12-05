@@ -9,6 +9,8 @@ If you just want to install and start generating, use:
 - [getting-started-windows.md](./getting-started-windows.md)
 - [getting-started-linux.md](./getting-started-linux.md)
 
+For an existing installation, complete [safe update and rollback](updating-and-rollback.md) first. A launcher-created database backup does not cover media, environment files or an off-machine recovery copy.
+
 ## Normal Launch
 
 From the repo root:
@@ -43,7 +45,7 @@ Stop from any platform with:
 npm run stop:studio
 ```
 
-In production mode the shared launcher also checks whether the sibling `kie-api` checkout is behind GitHub, offers a fast-forward update when the checkout is clean, checks migration status, and creates a local database backup before pending migrations.
+In production mode the shared launcher also checks whether the selected `kie-api` checkout is behind its tracked branch, offers a fast-forward update when the checkout is clean, checks migration status, and creates a local database backup before pending migrations.
 
 ## Alternate Ports
 

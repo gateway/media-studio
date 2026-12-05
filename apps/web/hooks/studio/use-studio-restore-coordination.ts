@@ -5,6 +5,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { StudioComposerController } from "@/hooks/studio/use-studio-composer";
 import { useStudioRestoreActions } from "@/hooks/studio/use-studio-restore-actions";
 import type { StudioInspectorState } from "@/hooks/studio/use-studio-inspector-state";
+import { studioJobHasImageGuidance } from "@/lib/media-studio-helpers";
 import type { ComposerStatusMessage } from "@/lib/media-studio-contract";
 import type {
   MediaAsset,
@@ -24,6 +25,7 @@ type UseStudioRestoreCoordinationOptions = {
     | "selectedAssetRevisionPlan"
   >;
   composer: StudioComposerController;
+  retryJob?: (jobId: string, setBusyState: StudioComposerController["actions"]["setBusyState"]) => Promise<void>;
   selectedAssetJob: MediaJob | null;
   models: MediaModelSummary[];
   presets: MediaPreset[];
@@ -46,6 +48,7 @@ type UseStudioRestoreCoordinationOptions = {
 export function useStudioRestoreCoordination({
   inspector,
   composer,
+  retryJob,
   selectedAssetJob,
   models,
   presets,
@@ -115,7 +118,10 @@ export function useStudioRestoreCoordination({
   });
 
   return {
-    retryFailedJobInStudio,
+    retryFailedJobInStudio: (job: MediaJob) => {
+      if (retryJob && studioJobHasImageGuidance(job)) return retryJob(job.job_id, composer.actions.setBusyState);
+      return retryFailedJobInStudio(job);
+    },
     reviseSelectedAssetInStudio,
   };
 }

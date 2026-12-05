@@ -1,6 +1,12 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { type AttachmentRecord, type FloatingComposerStatus } from "@/lib/media-studio-contract";
+import {
+  FLOATING_COMPOSER_STATUS_FADE_MS,
+  FLOATING_COMPOSER_STATUS_MS,
+  type AttachmentRecord,
+  type ComposerStatusMessage,
+  type FloatingComposerStatus,
+} from "@/lib/media-studio-contract";
 import { modelSupportsStructuredImagePreset, type PresetSlotState } from "@/lib/media-studio-helpers";
 import type { StudioComposerDraft } from "@/lib/studio-composer-draft";
 import type { MediaAsset, MediaEnhancePreviewResponse, MediaModelSummary, MediaValidationResponse } from "@/lib/types";
@@ -54,7 +60,52 @@ export function useStudioComposerState({
       "nano-banana-2",
   );
 
+  const floatingComposerHideTimerRef = useRef<number | null>(null);
+  const floatingComposerClearTimerRef = useRef<number | null>(null);
+
+  const showFloatingComposerBanner = useCallback(
+    (
+      message: ComposerStatusMessage | null,
+      autoHideMs = FLOATING_COMPOSER_STATUS_MS,
+    ) => {
+      if (floatingComposerHideTimerRef.current) {
+        window.clearTimeout(floatingComposerHideTimerRef.current);
+        floatingComposerHideTimerRef.current = null;
+      }
+      if (floatingComposerClearTimerRef.current) {
+        window.clearTimeout(floatingComposerClearTimerRef.current);
+        floatingComposerClearTimerRef.current = null;
+      }
+      if (!message?.text) {
+        setFloatingComposerStatus(null);
+        return;
+      }
+      setFloatingComposerStatus({ ...message, visible: true });
+      floatingComposerHideTimerRef.current = window.setTimeout(() => {
+        setFloatingComposerStatus((current) =>
+          current ? { ...current, visible: false } : null,
+        );
+        floatingComposerClearTimerRef.current = window.setTimeout(() => {
+          setFloatingComposerStatus(null);
+        }, FLOATING_COMPOSER_STATUS_FADE_MS);
+      }, autoHideMs);
+    },
+    [setFloatingComposerStatus],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (floatingComposerHideTimerRef.current) {
+        window.clearTimeout(floatingComposerHideTimerRef.current);
+      }
+      if (floatingComposerClearTimerRef.current) {
+        window.clearTimeout(floatingComposerClearTimerRef.current);
+      }
+    };
+  }, []);
+
   return {
+    showFloatingComposerBanner,
     values: {
       modelKey,
       selectedPresetId,

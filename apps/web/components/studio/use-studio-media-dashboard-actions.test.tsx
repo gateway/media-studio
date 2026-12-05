@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -89,6 +89,31 @@ function DashboardActionsHarness({
   );
 }
 
+function useRetryActions() {
+  const [selectedFailedJobId, setSelectedFailedJobId] = useState<string | null>("job-1");
+  const { retryJob } = useStudioMediaDashboardActions({
+    selectedAssetId: null,
+    sourceAssetId: null,
+    selectedFailedJobId,
+    setSelectedFailedJobId,
+    setFormMessage: vi.fn(),
+    setLocalJobs: vi.fn(),
+    setLocalBatches: vi.fn(),
+    setLocalAssets: vi.fn(),
+    setFavoriteAssets: vi.fn(),
+    setLocalLatestAsset: vi.fn(),
+    setSelectedAssetId: vi.fn(),
+    setSourceAssetId: vi.fn(),
+    applyFavoriteAssetUpdate: vi.fn(),
+    upsertBatch: vi.fn(),
+    pollJob: vi.fn(),
+    pollBatch: vi.fn(),
+    startRefresh: vi.fn(),
+    refreshRoute: vi.fn(),
+  });
+  return { retryJob, selectedFailedJobId };
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -115,6 +140,31 @@ describe("useStudioMediaDashboardActions", () => {
       method: "DELETE",
       headers: { Accept: "application/json" },
     });
+  });
+
+  it("queues one retry for two rapid clicks and closes the failed job after success", async () => {
+    let respond!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { respond = resolve; });
+    const fetchMock = vi.fn(() => pending);
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(useRetryActions);
+    const setBusy = vi.fn();
+    let requested: Promise<void>[] = [];
+    act(() => {
+      requested = [
+        result.current.retryJob("job-1", setBusy),
+        result.current.retryJob("job-1", setBusy),
+      ];
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/control/media-jobs/job-1", {
+      method: "POST", headers: { Accept: "application/json" },
+    });
+    await act(async () => {
+      respond(Response.json({ ok: true, job: { job_id: "job-2" } }));
+      await Promise.all(requested);
+    });
+    expect(result.current.selectedFailedJobId).toBeNull();
   });
 
   it("applies the full exact-route asset returned by the favorite update", async () => {

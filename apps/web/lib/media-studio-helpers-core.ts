@@ -1,3 +1,4 @@
+import { blobToImageElement } from "@/lib/studio-composer-file-utils";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import { buildNormalizedStudioOptions } from "@/lib/studio-options";
 import {
@@ -17,24 +18,26 @@ import type {
   MediaValidationResponse,
 } from "@/lib/types";
 import { isRecord } from "@/lib/utils";
-import { supportedModelInputPatterns } from "@/lib/studio-model-support";
+import {
+  modelInputLimit,
+  supportedModelInputPatterns,
+} from "@/lib/studio-model-support";
 import {
   mediaDisplayUrl,
   mediaDownloadName,
-  mediaDownloadUrl,
   mediaInlineUrl,
   mediaPlaybackUrl,
-  mediaPreviewUrl,
   mediaThumbnailUrl,
-  referencePlaybackUrl,
-  referencePreviewUrl,
 } from "@/lib/studio-media-urls";
 
 import { toControlApiDataPreviewPath, toControlApiProxyPath } from "./media-paths";
 
 export { isRecord } from "@/lib/utils";
 export { isSeedanceModel } from "@/lib/seedance-model";
-export { supportedModelInputPatterns } from "@/lib/studio-model-support";
+export {
+  modelInputLimit,
+  supportedModelInputPatterns,
+} from "@/lib/studio-model-support";
 export {
   mediaDisplayUrl,
   mediaDownloadName,
@@ -82,6 +85,7 @@ export type StudioReferencePreview = {
   kind: "images" | "videos" | "audios";
   posterUrl?: string | null;
   metadataLabel?: string | null;
+  guidance?: "mask" | "markup";
 };
 
 export type StudioJobReferenceInput = StudioReferencePreview & {
@@ -444,6 +448,16 @@ export function modelSupportsMotionControl(model: MediaModelSummary | null) {
   return new Set(supportedModelInputPatterns(model)).has("motion_control");
 }
 
+function standardInputCounts(attachments: MediaAttachmentKind[], sourceAsset: MediaAsset | null) {
+  const imageCount =
+    attachments.filter((attachment) => attachment.kind === "images").length +
+    (sourceAsset?.generation_kind === "image" ? 1 : 0);
+  const videoCount =
+    attachments.filter((attachment) => attachment.kind === "videos").length +
+    (sourceAsset?.generation_kind === "video" ? 1 : 0);
+  return { imageCount, videoCount };
+}
+
 export function resolveStandardComposerSlots({
   model,
   attachments,
@@ -457,12 +471,7 @@ export function resolveStandardComposerSlots({
   const maxImageInputs = modelInputLimit(model, "image_inputs");
   const maxVideoInputs = modelInputLimit(model, "video_inputs");
   const maxAudioInputs = modelInputLimit(model, "audio_inputs");
-  const imageCount =
-    attachments.filter((attachment) => attachment.kind === "images").length +
-    (sourceAsset?.generation_kind === "image" ? 1 : 0);
-  const videoCount =
-    attachments.filter((attachment) => attachment.kind === "videos").length +
-    (sourceAsset?.generation_kind === "video" ? 1 : 0);
+  const { imageCount, videoCount } = standardInputCounts(attachments, sourceAsset);
 
   if (patterns.has("motion_control") && maxImageInputs === 1 && maxVideoInputs === 1 && maxAudioInputs === 0) {
     const slots: StudioComposerSlot[] = [
@@ -632,12 +641,7 @@ export function inferInputPattern(
   attachments: MediaAttachmentKind[],
   sourceAsset: MediaAsset | null,
 ) {
-  const imageCount =
-    attachments.filter((attachment) => attachment.kind === "images").length +
-    (sourceAsset?.generation_kind === "image" ? 1 : 0);
-  const videoCount =
-    attachments.filter((attachment) => attachment.kind === "videos").length +
-    (sourceAsset?.generation_kind === "video" ? 1 : 0);
+  const { imageCount, videoCount } = standardInputCounts(attachments, sourceAsset);
   const referenceImageCount = attachments.filter(
     (attachment) => attachment.kind === "images" && attachment.role === "reference",
   ).length;
@@ -921,26 +925,87 @@ function normalizedOriginalMediaEntry(
   return isRecord(item) ? item : null;
 }
 
+function isImageGuidanceRole(role: unknown): role is "mask" | "markup" {
+  return role === "mask" || role === "markup";
+}
+
+export function studioJobHasImageGuidance(job?: MediaJob | null) {
+  return normalizedRequestImages(job).some((item) => isRecord(item) && isImageGuidanceRole(item.role));
+}
+
+function studioRetryPrompt(job: MediaJob) {
+  const hasMask = normalizedRequestImages(job).some((item) => isRecord(item) && item.role === "mask");
+  return (hasMask ? job.raw_prompt : null) ?? job.final_prompt_used ?? job.enhanced_prompt ?? job.raw_prompt ?? "";
+}
+
+function isOrdinaryMediaRecord(item: unknown): item is Record<string, unknown> {
+  return isRecord(item) && !isImageGuidanceRole(item.role);
+}
+
+function normalizedNonSourceMediaEntries(job: MediaJob | null | undefined, sourceAssetId: string | number | null) {
+  return normalizedRequestMediaEntries(job).flatMap(({ item, index, collectionKey }) => {
+    if (!isOrdinaryMediaRecord(item)) return [];
+    const assetId = normalizedRequestMediaAssetId(item);
+    if (isPrimaryAssetId(assetId, sourceAssetId)) return [];
+    return [{ item, index, collectionKey, assetId }];
+  });
+}
+
+function normalizedVideoPoster(asset: MediaAsset | null, kind: StudioReferencePreview["kind"]) {
+  return kind === "videos" ? mediaThumbnailUrl(asset) ?? mediaDisplayUrl(asset) ?? null : null;
+}
+
+function detailedReferenceRole(role: unknown): StudioJobReferenceInput["role"] {
+  return role === "first_frame" || role === "last_frame" || role === "reference" ? role : null;
+}
+
+function mediaSourceLabel(kind: StudioReferencePreview["kind"]) {
+  return { images: "Source image", videos: "Source video", audios: "Source audio" }[kind];
+}
+
+function normalizedRequestMediaAssetId(item: Record<string, unknown>) {
+  return typeof item.asset_id === "string" || typeof item.asset_id === "number" ? item.asset_id : null;
+}
+
+function isPrimaryAssetId(assetId: string | number | null, sourceAssetId: string | number | null) {
+  return assetId != null && sourceAssetId != null && String(assetId) === String(sourceAssetId);
+}
+
+function normalizedRecordMediaUrl(record: Record<string, unknown> | null) {
+  if (!record) return null;
+  const pathValue = typeof record.path === "string" ? record.path : null;
+  const urlValue = typeof record.url === "string" ? record.url : null;
+  return toControlApiDataPreviewPath(pathValue) ?? urlValue;
+}
+
+function normalizedRequestMediaSourceUrl(
+  item: Record<string, unknown>,
+  originalItem: Record<string, unknown> | null,
+) {
+  return normalizedRecordMediaUrl(originalItem) ?? normalizedRecordMediaUrl(item);
+}
+
 function normalizedMediaUrl(
   item: Record<string, unknown>,
   originalItem: Record<string, unknown> | null,
   asset: MediaAsset | null,
-  kind: "images" | "videos" | "audios",
-) {
-  const urlValue = typeof item.url === "string" ? item.url : null;
-  const pathValue = typeof item.path === "string" ? item.path : null;
-  const originalPathValue = typeof originalItem?.path === "string" ? originalItem.path : null;
-  const originalUrlValue = typeof originalItem?.url === "string" ? originalItem.url : null;
+  kind: StudioReferencePreview["kind"],
+  size: "display" | "full" = "display",
+): string | null {
+  const playbackUrl = kind === "videos" ? mediaPlaybackUrl(asset) : null;
+  if (playbackUrl != null) return playbackUrl;
+  const preferred = size === "full"
+    ? mediaInlineUrl(asset) ?? normalizedRequestMediaSourceUrl(item, originalItem)
+    : null;
+  return preferred ?? normalizedDisplayOrSourceUrl(item, originalItem, asset);
+}
 
-  return (
-    (kind === "videos" ? mediaPlaybackUrl(asset) : null) ??
-    mediaDisplayUrl(asset) ??
-    mediaThumbnailUrl(asset) ??
-    toControlApiDataPreviewPath(originalPathValue) ??
-    originalUrlValue ??
-    toControlApiDataPreviewPath(pathValue) ??
-    urlValue
-  );
+function normalizedDisplayOrSourceUrl(
+  item: Record<string, unknown>,
+  originalItem: Record<string, unknown> | null,
+  asset: MediaAsset | null,
+) {
+  return mediaDisplayUrl(asset) ?? mediaThumbnailUrl(asset) ?? normalizedRequestMediaSourceUrl(item, originalItem);
 }
 
 function normalizedMediaPreviewUrl(
@@ -957,28 +1022,6 @@ function normalizedMediaPreviewUrl(
     normalizedReferenceThumbUrl(item) ??
     normalizedReferenceThumbUrl(originalItem) ??
     mediaDisplayUrl(asset) ??
-    normalizedMediaUrl(item, originalItem, asset, kind)
-  );
-}
-
-function normalizedMediaFullUrl(
-  item: Record<string, unknown>,
-  originalItem: Record<string, unknown> | null,
-  asset: MediaAsset | null,
-  kind: "images" | "videos" | "audios",
-) {
-  const urlValue = typeof item.url === "string" ? item.url : null;
-  const pathValue = typeof item.path === "string" ? item.path : null;
-  const originalPathValue = typeof originalItem?.path === "string" ? originalItem.path : null;
-  const originalUrlValue = typeof originalItem?.url === "string" ? originalItem.url : null;
-
-  return (
-    (kind === "videos" ? mediaPlaybackUrl(asset) : null) ??
-    mediaInlineUrl(asset) ??
-    toControlApiDataPreviewPath(originalPathValue) ??
-    originalUrlValue ??
-    toControlApiDataPreviewPath(pathValue) ??
-    urlValue ??
     normalizedMediaUrl(item, originalItem, asset, kind)
   );
 }
@@ -1033,6 +1076,112 @@ function studioReferenceKind(mediaType: unknown): "images" | "videos" | "audios"
   return "images";
 }
 
+function normalizedDisplayMediaAssetUrl(asset: MediaAsset, kind: StudioReferencePreview["kind"]) {
+  return (kind === "videos" ? mediaPlaybackUrl(asset) : null) ?? mediaDisplayUrl(asset) ?? mediaThumbnailUrl(asset);
+}
+
+function jobMediaKind(item: Record<string, unknown>, collectionKey: NormalizedRequestMediaKey) {
+  return studioReferenceKind(item.media_type ?? collectionKey.slice(0, -1));
+}
+
+function previewReferenceRole(role: unknown) {
+  return typeof role === "string" ? role : null;
+}
+
+function sequenceJobMediaRoles<Role extends string>(
+  sourceAssetId: string | number | null,
+  parseRole: (role: unknown) => Role | null,
+  hideImplicitPrimary = false,
+) {
+  let consumedImplicitPrimary = false;
+  let referenceIndex = 0;
+  return (rawRole: unknown) => {
+    const role = parseRole(rawRole);
+    if (role === null && (hideImplicitPrimary || sourceAssetId !== null)) return null;
+    const primary = role === null && !consumedImplicitPrimary;
+    if (primary) consumedImplicitPrimary = true;
+    if (role === "reference") referenceIndex += 1;
+    return { role, primary, referenceIndex };
+  };
+}
+
+function buildJobMediaPreviews(
+  entries: ReturnType<typeof normalizedNonSourceMediaEntries>,
+  roles: ReturnType<typeof sequenceJobMediaRoles>,
+  job: MediaJob | null | undefined,
+  localAssets: MediaAsset[],
+  favoriteAssets: MediaAsset[] | null,
+) {
+  return entries.flatMap(({ item, index, collectionKey, assetId }) => {
+    const placement = roles(item.role);
+    if (!placement) return [];
+    const asset = findMediaAssetById(assetId, localAssets, favoriteAssets);
+    const kind = jobMediaKind(item, collectionKey);
+    const originalItem = normalizedOriginalMediaEntry(job, collectionKey, index);
+    const url = normalizedMediaPreviewUrl(item, originalItem, asset, kind);
+    return [{
+      key: `job-${collectionKey.slice(0, -1)}:${index}`,
+      label: placement.primary ? mediaSourceLabel(kind) : normalizedReferenceLabel(placement.role, index + 1, Math.max(placement.referenceIndex, 1)),
+      kind,
+      url,
+      posterUrl: normalizedVideoPoster(asset, kind),
+      fullUrl: normalizedMediaUrl(item, originalItem, asset, kind, "full") ?? url,
+    }];
+  });
+}
+
+function referenceInputDedupeKey(assetId: string | number | null, path: unknown, url: string) {
+  return [assetId ?? "", typeof path === "string" ? path : "", url].join("|");
+}
+
+function buildPresetSlotPreviews(
+  presetSlots: StructuredPresetImageSlot[],
+  presetSlotValues: Record<string, unknown> | undefined,
+  localAssets: MediaAsset[],
+  favoriteAssets: MediaAsset[] | null,
+) {
+  const presetSlotPreviews: StudioReferencePreview[] = [];
+  for (const slot of presetSlots) {
+    const rawItems = Array.isArray(presetSlotValues?.[slot.key]) ? (presetSlotValues?.[slot.key] as unknown[]) : [];
+    rawItems.forEach((item, index) => {
+      const preview = structuredPresetSlotPreviewUrl(item, localAssets, favoriteAssets);
+      const label = rawItems.length > 1 ? `${slot.label} ${index + 1}` : slot.label;
+      if (!preview?.url) {
+        return;
+      }
+      presetSlotPreviews.push({
+        key: `slot:${slot.key}:${index}`,
+        label,
+        kind: "images",
+        url: preview.url,
+        fullUrl: preview.fullUrl,
+        posterUrl: null,
+      });
+    });
+  }
+
+  return presetSlotPreviews;
+}
+
+function submittedGuidancePreviews(job?: MediaJob | null): StudioReferencePreview[] {
+  const images = job?.normalized_request?.images;
+  if (!Array.isArray(images)) return [];
+  return images.flatMap((item, index) => {
+    if (!isRecord(item) || !isImageGuidanceRole(item.role) || typeof item.path !== "string") return [];
+    const path = item.path.replaceAll("\\", "/")
+      .match(/(?:^|\/)(studio-image-job-inputs\/[a-f0-9]{32}\.png)$/)?.[1];
+    const url = toControlApiDataPreviewPath(path);
+    if (!url) return [];
+    return [{
+      key: `job-guidance:${index}`,
+      label: item.role === "mask" ? "Submitted mask" : "Submitted annotations",
+      url,
+      kind: "images",
+      guidance: item.role,
+    }];
+  });
+}
+
 export function buildStudioReferencePreviews({
   asset,
   job,
@@ -1051,10 +1200,9 @@ export function buildStudioReferencePreviews({
   const previews: StudioReferencePreview[] = [];
   const seen = new Set<string>();
   const sourceAssetId = asset?.source_asset_id ?? job?.source_asset_id ?? null;
-  const sourceAsset =
-    sourceAssetId != null ? findMediaAssetById(sourceAssetId, localAssets, favoriteAssets) ?? null : null;
-  const presetSlotPreviews: StudioReferencePreview[] = [];
-  const hideImplicitPrimaryFromPresetSlots = (presetSlots?.length ?? 0) > 0;
+  const sourceAsset = findMediaAssetById(sourceAssetId, localAssets, favoriteAssets);
+  const slots = presetSlots ?? [];
+  const presetSlotPreviews = buildPresetSlotPreviews(slots, presetSlotValues, localAssets, favoriteAssets);
 
   function pushPreview(
     key: string,
@@ -1082,35 +1230,15 @@ export function buildStudioReferencePreviews({
     });
   }
 
-  for (const slot of presetSlots ?? []) {
-    const rawItems = Array.isArray(presetSlotValues?.[slot.key]) ? (presetSlotValues?.[slot.key] as unknown[]) : [];
-    rawItems.forEach((item, index) => {
-      const preview = structuredPresetSlotPreviewUrl(item, localAssets, favoriteAssets);
-      const label = rawItems.length > 1 ? `${slot.label} ${index + 1}` : slot.label;
-      if (!preview?.url) {
-        return;
-      }
-      presetSlotPreviews.push({
-        key: `slot:${slot.key}:${index}`,
-        label,
-        kind: "images",
-        url: preview.url,
-        fullUrl: preview.fullUrl,
-        posterUrl: null,
-      });
-    });
-  }
 
   if (sourceAsset && presetSlotPreviews.length === 0) {
-    const sourceKind = sourceAsset.generation_kind === "video" ? "videos" : "images";
+    const kind = sourceAsset.generation_kind === "video" ? "videos" : "images";
     pushPreview(
       `source:${sourceAsset.asset_id}`,
-      sourceKind === "videos" ? "Source video" : "Source image",
-      sourceKind,
-      (sourceKind === "videos" ? mediaPlaybackUrl(sourceAsset) : null) ??
-        mediaDisplayUrl(sourceAsset) ??
-        mediaThumbnailUrl(sourceAsset),
-      sourceKind === "videos" ? mediaThumbnailUrl(sourceAsset) ?? mediaDisplayUrl(sourceAsset) ?? null : null,
+      mediaSourceLabel(kind),
+      kind,
+      normalizedDisplayMediaAssetUrl(sourceAsset, kind),
+      normalizedVideoPoster(sourceAsset, kind),
     );
   }
 
@@ -1118,59 +1246,13 @@ export function buildStudioReferencePreviews({
     pushPreview(preview.key, preview.label, preview.kind, preview.url, preview.posterUrl, preview.fullUrl);
   });
 
-  let referenceIndex = 0;
-  let consumedImplicitPrimary = false;
-  normalizedRequestMediaEntries(job).forEach(({ item, index, collectionKey }) => {
-    if (!isRecord(item)) {
-      return;
-    }
-    const assetId =
-      typeof item.asset_id === "string" || typeof item.asset_id === "number" ? item.asset_id : null;
-    if (assetId != null && sourceAssetId != null && String(assetId) === String(sourceAssetId)) {
-      return;
-    }
-    const imageAsset = assetId != null ? findMediaAssetById(assetId, localAssets, favoriteAssets) ?? null : null;
-    const role = typeof item.role === "string" ? item.role : null;
-    const kind = studioReferenceKind(item.media_type ?? collectionKey.slice(0, -1));
-    const originalItem = normalizedOriginalMediaEntry(job, collectionKey, index);
-    if (hideImplicitPrimaryFromPresetSlots && role == null) {
-      return;
-    }
-    if (role == null && sourceAssetId == null && !consumedImplicitPrimary) {
-      const previewUrl = normalizedMediaPreviewUrl(item, originalItem, imageAsset, kind);
-      pushPreview(
-        `job-${collectionKey.slice(0, -1)}:${index}`,
-        kind === "videos" ? "Source video" : kind === "audios" ? "Source audio" : "Source image",
-        kind,
-        previewUrl,
-        kind === "videos"
-          ? mediaThumbnailUrl(imageAsset) ?? mediaDisplayUrl(imageAsset) ?? null
-          : null,
-        normalizedMediaFullUrl(item, originalItem, imageAsset, kind) ?? previewUrl,
-      );
-      consumedImplicitPrimary = true;
-      return;
-    }
-    if (sourceAssetId != null && role == null) {
-      return;
-    }
-    if (role === "reference") {
-      referenceIndex += 1;
-    }
-    const previewUrl = normalizedMediaPreviewUrl(item, originalItem, imageAsset, kind);
-    pushPreview(
-      `job-${collectionKey.slice(0, -1)}:${index}`,
-      normalizedReferenceLabel(role, index + 1, Math.max(referenceIndex, 1)),
-      kind,
-      previewUrl,
-      kind === "videos"
-        ? mediaThumbnailUrl(imageAsset) ?? mediaDisplayUrl(imageAsset) ?? null
-        : null,
-      normalizedMediaFullUrl(item, originalItem, imageAsset, kind) ?? previewUrl,
-    );
-  });
-
-  return previews;
+  const roles = sequenceJobMediaRoles(sourceAssetId, previewReferenceRole, slots.length > 0);
+  const entries = normalizedNonSourceMediaEntries(job, sourceAssetId);
+  const media = buildJobMediaPreviews(entries, roles, job, localAssets, favoriteAssets);
+  for (const preview of media) {
+    pushPreview(preview.key, preview.label, preview.kind, preview.url, preview.posterUrl, preview.fullUrl);
+  }
+  return [...previews, ...submittedGuidancePreviews(job)];
 }
 
 export function buildStudioJobReferenceInputs({
@@ -1185,55 +1267,29 @@ export function buildStudioJobReferenceInputs({
   const references: StudioJobReferenceInput[] = [];
   const seen = new Set<string>();
   const sourceAssetId = job?.source_asset_id ?? null;
-  let referenceIndex = 0;
-  let consumedImplicitPrimary = false;
+  const roles = sequenceJobMediaRoles(sourceAssetId, detailedReferenceRole);
 
-  normalizedRequestMediaEntries(job).forEach(({ item, index, collectionKey }) => {
-    if (!isRecord(item)) {
-      return;
-    }
-    const assetId =
-      typeof item.asset_id === "string" || typeof item.asset_id === "number" ? item.asset_id : null;
-    if (assetId != null && sourceAssetId != null && String(assetId) === String(sourceAssetId)) {
-      return;
-    }
-    const kind = studioReferenceKind(item.media_type ?? collectionKey.slice(0, -1));
-    const role =
-      item.role === "first_frame" || item.role === "last_frame" || item.role === "reference"
-        ? item.role
-        : null;
-    if (role == null && sourceAssetId == null && !consumedImplicitPrimary) {
-      consumedImplicitPrimary = true;
-      return;
-    }
-    if (sourceAssetId != null && role == null) {
-      return;
-    }
-    if (role === "reference") {
-      referenceIndex += 1;
-    }
-    const asset = assetId != null ? findMediaAssetById(assetId, localAssets, favoriteAssets) ?? null : null;
-    const pathValue = typeof item.path === "string" ? item.path : null;
+  for (const { item, index, collectionKey, assetId } of normalizedNonSourceMediaEntries(job, sourceAssetId)) {
+    const placement = roles(item.role);
+    if (!placement || placement.primary) continue;
+    const kind = jobMediaKind(item, collectionKey);
+    const asset = findMediaAssetById(assetId, localAssets, favoriteAssets);
     const originalItem = normalizedOriginalMediaEntry(job, collectionKey, index);
     const url = normalizedMediaUrl(item, originalItem, asset, kind);
-    if (!url) {
-      return;
-    }
-    const dedupeKey = [assetId ?? "", pathValue ?? "", url].join("|");
-    if (seen.has(dedupeKey)) {
-      return;
-    }
+    if (!url) continue;
+    const dedupeKey = referenceInputDedupeKey(assetId, item.path, url);
+    if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     references.push({
       key: `job-reference:${collectionKey}:${index}`,
-      label: normalizedReferenceLabel(role, index + 1, Math.max(referenceIndex, 1)),
+      label: normalizedReferenceLabel(placement.role, index + 1, Math.max(placement.referenceIndex, 1)),
       url,
-      posterUrl: kind === "videos" ? mediaThumbnailUrl(asset) ?? mediaDisplayUrl(asset) ?? null : null,
+      posterUrl: normalizedVideoPoster(asset, kind),
       assetId,
       kind,
-      role,
+      role: placement.role,
     });
-  });
+  }
 
   return references;
 }
@@ -1265,7 +1321,7 @@ export function buildStudioJobPrimaryInput({
   const requestImages = normalizedRequestImages(job);
   const fallbackOriginalMedia = normalizedRequestOriginalMedia(job, "images");
   for (const [index, image] of requestImages.entries()) {
-    if (!isRecord(image)) {
+    if (!isOrdinaryMediaRecord(image)) {
       continue;
     }
     const mediaType = typeof image.media_type === "string" ? image.media_type.toLowerCase() : "image";
@@ -1388,7 +1444,7 @@ export function buildStudioRetryRestorePlan({
     targetPreset,
     projectId: job.project_id ? String(job.project_id) : batch?.project_id ? String(batch.project_id) : null,
     selectedPromptIds: job.selected_system_prompt_ids ?? [],
-    prompt: job.final_prompt_used ?? job.enhanced_prompt ?? job.raw_prompt ?? "",
+    prompt: studioRetryPrompt(job),
     presetInputValues,
     optionValues,
     outputCount: Math.max(1, job.requested_outputs ?? 1),
@@ -1428,18 +1484,6 @@ export function classifyFile(file: File) {
   if (/\.(mp4|mov|webm|m4v|avi|mkv)$/i.test(lowerName)) return "videos" as const;
   if (/\.(mp3|wav|aac|m4a|ogg|flac)$/i.test(lowerName)) return "audios" as const;
   return "images" as const;
-}
-
-export function modelInputLimit(
-  model: MediaModelSummary | null,
-  inputKey: "image_inputs" | "video_inputs" | "audio_inputs",
-) {
-  const raw = isRecord(model?.[inputKey]) ? model?.[inputKey].required_max : null;
-  const parsed = typeof raw === "number" ? raw : Number(raw);
-  if (!Number.isFinite(parsed)) {
-    return 0;
-  }
-  return Math.max(0, Math.trunc(parsed));
 }
 
 export function modelSupportsImageToVideoAnimation(model: MediaModelSummary | null) {
@@ -1504,27 +1548,12 @@ export function replaceFileExtension(fileName: string, nextExtension: string) {
   return `${normalized.slice(0, index)}.${nextExtension}`;
 }
 
-async function blobToImageElement(blob: Blob) {
-  const objectUrl = URL.createObjectURL(blob);
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const element = new Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error("Failed to decode image"));
-      element.src = objectUrl;
-    });
-    return image;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
-}
-
 async function convertImageBlobToJpeg(blob: Blob) {
   if (typeof document === "undefined") {
     return blob;
   }
 
-  const image = await blobToImageElement(blob);
+  const image = await blobToImageElement(blob, "Failed to decode image");
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth || image.width;
   canvas.height = image.naturalHeight || image.height;
@@ -1549,7 +1578,7 @@ export async function getMobileShareBlob(blob: Blob) {
   if (!isImageMimeType(blob.type)) {
     return blob;
   }
-  if (blob.type === "image/png" || blob.type === "image/jpeg") {
+  if (["image/png", "image/jpeg", "image/gif", "image/svg+xml"].includes(blob.type)) {
     return blob;
   }
   return convertImageBlobToJpeg(blob);
@@ -1559,11 +1588,17 @@ export function inferBlobMimeType(asset: MediaAsset | null | undefined, blob: Bl
   if (blob.type) {
     return blob.type;
   }
-  const filename = mediaDownloadName(asset).toLowerCase();
-  if (filename.endsWith(".png")) return "image/png";
-  if (filename.endsWith(".jpg") || filename.endsWith(".jpeg")) return "image/jpeg";
-  if (filename.endsWith(".webp")) return "image/webp";
-  if (filename.endsWith(".mp4")) return "video/mp4";
-  if (filename.endsWith(".mov")) return "video/quicktime";
-  return "application/octet-stream";
+  const extension = mediaDownloadName(asset).toLowerCase().split(".").at(-1);
+  return blobMimeTypes.get(extension ?? "") ?? "application/octet-stream";
 }
+
+const blobMimeTypes = new Map([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["webp", "image/webp"],
+  ["gif", "image/gif"],
+  ["svg", "image/svg+xml"],
+  ["mp4", "video/mp4"],
+  ["mov", "video/quicktime"],
+]);

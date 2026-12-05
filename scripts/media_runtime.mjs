@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { Socket, createServer } from "node:net";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -97,6 +98,16 @@ export function venvPythonPath(kieRoot) {
 
 export function npmCommand() {
   return process.platform === "win32" ? "npm.cmd" : "npm";
+}
+
+export function npmInvocation(args, platform = process.platform, commandShell = process.env.ComSpec) {
+  return platform === "win32"
+    ? {
+        command: commandShell || "cmd.exe",
+        args: ["/d", "/s", "/c", "npm", ...args],
+        displayArgs: ["npm", ...args],
+      }
+    : { command: "npm", args, displayArgs: ["npm", ...args] };
 }
 
 export function runtimePaths(root = mediaRoot, env = process.env) {
@@ -218,6 +229,16 @@ export function isPortAvailable(host, port) {
       server.listen(Number(port), host);
     });
   });
+}
+
+export async function allocateLoopbackPort() {
+  const server = createServer();
+  const listening = once(server, "listening");
+  server.listen(0, "127.0.0.1");
+  await listening;
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
 }
 
 export async function findAvailablePort(host, preferredPort, { maxAttempts = 100, exclude = new Set() } = {}) {

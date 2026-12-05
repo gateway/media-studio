@@ -221,6 +221,15 @@ export async function postControlApiJson<T>(
   return sendControlApiJson<T>(endpoint, { method: "POST", payload, authMode });
 }
 
+export async function sendControlApiForm<T>(endpoint: string, form: FormData) {
+  const result = await fetchControlApiResponse(endpoint, { method: "POST", body: form }, "admin");
+  return {
+    ok: result.ok,
+    error: result.error,
+    data: result.ok ? (await result.response.json()) as T : null,
+  };
+}
+
 export async function getControlApiFile(pathSegments: string[]) {
   return fetchControlApiResponse(`/media/files/${pathSegments.join("/")}`, undefined, "read");
 }
@@ -286,6 +295,7 @@ function mapModelRecord(model: ControlApiRawRecord): MediaModelSummary {
       ? model.studio_unsupported_option_keys
       : undefined,
     studio_dynamic_options: dynamicOptions,
+    studio_image_guidance: model.studio_image_guidance,
     studio_exposed: typeof model.studio_exposed === "boolean" ? model.studio_exposed : undefined,
     kie_spec_version: model.kie_spec_version ?? null,
   } as unknown as MediaModelSummary;
@@ -568,6 +578,7 @@ function mapReferenceMediaRecord(reference: ControlApiRawRecord): MediaReference
   const thumbPath = reference.thumb_path ?? null;
   const posterPath = reference.poster_path ?? null;
   return {
+    source: reference.source as MediaReference["source"],
     reference_id: String(reference.reference_id),
     kind: String(reference.kind ?? "image") as "image" | "video" | "audio",
     status: String(reference.status ?? "active"),
@@ -1075,17 +1086,19 @@ export async function listReferenceMedia({
   limit = 100,
   offset = 0,
   q,
+  source,
 }: {
   kind?: string | null;
   projectId?: string | null;
   limit?: number;
   offset?: number;
   q?: string | null;
+  source?: string | null;
 } = {}) {
   const params = new URLSearchParams();
-  if (kind) params.set("kind", kind);
-  if (projectId) params.set("project_id", projectId);
-  if (q?.trim()) params.set("q", q.trim());
+  for (const [key, value] of Object.entries({ kind, source, project_id: projectId, q: q?.trim() })) {
+    if (value) params.set(key, value);
+  }
   params.set("limit", String(limit));
   params.set("offset", String(offset));
   const result = await fetchControlApiJson<ControlApiRawRecord>(`/media/reference-media?${params.toString()}`);
@@ -1215,20 +1228,13 @@ export async function registerReferenceMedia(payload: Record<string, unknown>) {
 export async function importReferenceMediaFile(file: File) {
   const formData = new FormData();
   formData.set("file", file);
-  const result = await fetchControlApiResponse(
-    "/media/reference-media/import",
-    {
-      method: "POST",
-      body: formData,
-    },
-    "admin",
-  );
-  if (!result.ok || !result.response) {
+  const result = await sendControlApiForm<ControlApiRawRecord>("/media/reference-media/import", formData);
+  if (!result.ok || !result.data) {
     return { ok: false as const, data: null, error: result.error };
   }
   return {
     ok: true as const,
-    data: { item: mapReferenceMediaRecord((await result.response.json()) as ControlApiRawRecord) } as MediaReferenceResponse,
+    data: { item: mapReferenceMediaRecord(result.data) } as MediaReferenceResponse,
     error: null,
   };
 }

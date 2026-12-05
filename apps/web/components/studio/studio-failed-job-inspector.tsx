@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { CalloutPanel, OverlayShell, PropertyStack, PropertyStackItem, SurfaceCard, SurfaceInset } from "@/components/ui/surface-primitives";
+import { studioJobHasImageGuidance } from "@/lib/media-studio-helpers";
 import type { StudioReferencePreview } from "@/lib/media-studio-helpers";
 import type { MediaJob } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
@@ -23,6 +24,7 @@ type StudioFailedJobInspectorProps = {
   onClose: () => void;
   onDismiss: () => void;
   onRetry: () => void;
+  retryDisabled?: boolean;
   onOpenReference: (reference: StudioReferencePreview) => void;
   statusLabel: string;
 };
@@ -34,6 +36,7 @@ export function StudioFailedJobInspector({
   onClose,
   onDismiss,
   onRetry,
+  retryDisabled,
   onOpenReference,
   statusLabel,
 }: StudioFailedJobInspectorProps) {
@@ -104,12 +107,13 @@ export function StudioFailedJobInspector({
             <Button
               data-testid="studio-failed-job-retry"
               onClick={onRetry}
+              disabled={retryDisabled}
               variant="primary"
               size="compact"
               className="studio-project-primary-text h-9 w-fit self-start rounded-full gap-2"
             >
               <RotateCcw className="size-4" />
-              Retry in Studio
+              {studioJobHasImageGuidance(job) ? "Queue retry with saved inputs" : "Retry in Studio"}
             </Button>
             <CalloutPanel tone="danger" className="min-w-0 rounded-[22px]">
               <div className="studio-danger-label text-[0.72rem] font-semibold uppercase tracking-[0.16em]">Provider Error</div>

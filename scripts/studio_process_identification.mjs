@@ -1,4 +1,4 @@
-// Pure identification only. Process queries and actions stay in the launch/stop scripts.
+import { spawnSync } from "node:child_process";
 function normalizeCommandText(value) {
   return String(value || "").toLowerCase().replaceAll("\\", "/");
 }
@@ -60,4 +60,20 @@ export function parseWindowsProcessQueryResult(result) {
   } catch {
     return [];
   }
+}
+
+export function runWindowsProcessQuery(script) {
+  if (process.platform !== "win32") {
+    return [];
+  }
+  const result = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  return parseWindowsProcessQueryResult(result);
+}
+
+export function windowsListeningProcesses(port) {
+  const query = windowsListeningProcessQuery(port);
+  return query === null ? [] : runWindowsProcessQuery(query);
 }

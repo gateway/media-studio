@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { ComposerStatusMessage } from "@/lib/media-studio-contract";
 import type { MediaAsset, MediaBatch, MediaJob } from "@/lib/types";
@@ -82,6 +82,8 @@ export function useStudioMediaDashboardActions({
 }: UseStudioMediaDashboardActionsOptions) {
   const [favoriteAssetIdBusy, setFavoriteAssetIdBusy] = useState<string | number | null>(null);
 
+  const retryInFlight = useRef(false);
+
   async function retryJob(jobId: string, setBusyState: (value: "idle" | "validate" | "submit") => void) {
     setFormMessage(null);
     setBusyState("submit");
@@ -105,10 +107,23 @@ export function useStudioMediaDashboardActions({
       } else {
         void pollJob(payload.job.job_id);
       }
+      return true;
     } catch {
       setFormMessage({ tone: "danger", text: "The dashboard could not reach the retry route." });
     } finally {
       setBusyState("idle");
+    }
+  }
+
+  async function requestJobRetry(...args: Parameters<typeof retryJob>) {
+    if (retryInFlight.current) return;
+    retryInFlight.current = true;
+    try {
+      if (await retryJob(...args)) {
+        setSelectedFailedJobId((current) => current === args[0] ? null : current);
+      }
+    } finally {
+      retryInFlight.current = false;
     }
   }
 
@@ -208,7 +223,7 @@ export function useStudioMediaDashboardActions({
 
   return {
     favoriteAssetIdBusy,
-    retryJob,
+    retryJob: requestJobRetry,
     dismissJob,
     dismissAsset,
     toggleAssetFavorite,

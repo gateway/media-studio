@@ -3,7 +3,7 @@
 Before running Media Studio onboarding on macOS, make sure this machine has:
 
 - `git`
-- Node.js **LTS** with `npm`
+- Node.js **22.23.5** with `npm` (verified for this release)
 
 ## Check what is already installed
 
@@ -43,11 +43,11 @@ onboarding. Leave `.env`, databases and media folders in place. An environment
 from an earlier setup is preserved even if it happens to use Python 3.11;
 the new environment must use the private runtime.
 
-## Install Node.js LTS on macOS
+## Install Node.js 22.23.5 on macOS
 
-Install the current **LTS** release from:
+Install **22.23.5** from the Node.js release downloads. Other versions have not been established by this release verification:
 
-- [nodejs.org](https://nodejs.org)
+- [Node.js 22.23.5 downloads](https://nodejs.org/dist/v22.23.5/)
 
 After install, reopen Terminal and verify:
 

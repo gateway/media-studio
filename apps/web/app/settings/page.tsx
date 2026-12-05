@@ -29,7 +29,7 @@ export default async function StudioSettingsPage({
         models={snapshot.models.data?.models ?? []}
         queueSettings={snapshot.queueSettings.data?.settings ?? null}
         queuePolicies={snapshot.queuePolicies.data?.policies ?? []}
-        settingsAside={<StudioDebugSettings />}
+        settingsAside={<StudioDebugSettings key="studio-debug-settings" />}
         sections={{
           queue: true,
           modelHelper: false,

@@ -418,29 +418,23 @@ describe("media-studio-helpers Seedance support", () => {
     expect(classifyFile(new File(["image"], "dragged-ref.png"))).toBe("images");
   });
 
+  const referenceSlot = {
+    assetId: null,
+    referenceId: "ref-1",
+    referenceRecord: null,
+    file: null,
+    previewUrl: "https://example.com/thumb.webp",
+  };
+
   it("treats reference-backed preset slots as filled", () => {
-    expect(
-      isPresetSlotFilled({
-        assetId: null,
-        referenceId: "ref-1",
-        referenceRecord: null,
-        file: null,
-        previewUrl: "https://example.com/thumb.webp",
-      }),
-    ).toBe(true);
+    expect(isPresetSlotFilled(referenceSlot)).toBe(true);
   });
 
   it("counts filled structured preset image slots as image inputs", () => {
     expect(
       filledStructuredPresetImageSlotCount(
         {
-          subject_image: {
-            assetId: null,
-            referenceId: "ref-1",
-            referenceRecord: null,
-            file: null,
-            previewUrl: "https://example.com/thumb.webp",
-          },
+          subject_image: referenceSlot,
           empty_image: {
             assetId: null,
             referenceId: null,
@@ -1050,6 +1044,30 @@ describe("media-studio-helpers Seedance support", () => {
         posterUrl: null,
       },
     ]);
+  });
+
+  it.each([
+    ["mask", "Submitted mask"],
+    ["markup", "Submitted annotations"],
+  ])("shows the immutable submitted %s in the inspector", (role, label) => {
+    const guide = "0123456789abcdef0123456789abcdef.png";
+    const images = [{ path: "outputs/source.png", role: null },
+      { path: `/custom-root/studio-image-job-inputs/${guide}`, role }];
+    const job = {
+      normalized_request: { images },
+      prepared: { normalized_request: {
+        images: [images[0], { url: "https://expired.test/guide.png", role }],
+      } },
+    } as never;
+
+    const previews = buildStudioReferencePreviews({ job, localAssets: [], favoriteAssets: null });
+    expect(previews.map((preview) => preview.label)).toEqual(["Source image", label]);
+    expect(previews[1]).toMatchObject({
+      kind: "images",
+      url: `/api/control/files/studio-image-job-inputs/${guide}`,
+      guidance: role,
+    });
+    expect(buildStudioJobReferenceInputs({ job, localAssets: [], favoriteAssets: null })).toEqual([]);
   });
 
   it("shows the implicit primary source preview when no source asset id was stored", () => {

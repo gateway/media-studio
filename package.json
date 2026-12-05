@@ -2,7 +2,7 @@
   "name": "media-studio",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "workspaces": [
     "apps/web"
   ],
@@ -60,16 +60,18 @@
     "test:focused-harness": "node --test scripts/test-focused-web.test.mjs",
     "lint:unused": "node scripts/static-analysis/knip.mjs",
     "test:static-analysis:knip": "node --test scripts/static-analysis/knip.test.mjs",
-    "format": "prettier --write .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts scripts/static-analysis/FORMATTING.md",
-    "format:check": "prettier --check .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts scripts/static-analysis/FORMATTING.md"
+    "format": "prettier --write .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts apps/web/lib/studio-composer-draft-files.ts apps/web/lib/studio-composer-draft-files.test.ts scripts/static-analysis/FORMATTING.md apps/web/app/studio-reference-library.css apps/web/hooks/studio/use-studio-library-feed.ts apps/web/lib/studio-library-items.ts",
+    "format:check": "prettier --check .prettierrc.json package.json apps/web/package.json apps/web/lib/dependency-ownership.test.ts apps/web/lib/studio-composer-draft-files.ts apps/web/lib/studio-composer-draft-files.test.ts scripts/static-analysis/FORMATTING.md apps/web/app/studio-reference-library.css apps/web/hooks/studio/use-studio-library-feed.ts apps/web/lib/studio-library-items.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "^1.57.0",
+    "core-js": "3.48.0",
     "dependency-cruiser": "17.4.3",
-    "eslint": "10.13.0",
+    "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-sonarjs": "4.2.2",
+    "fake-indexeddb": "6.2.7",
     "jscpd": "5.4.1",
     "knip": "6.42.0",
     "postcss": "8.5.26",
@@ -77,7 +79,12 @@
     "stylelint": "17.16.0",
     "stylelint-config-standard": "40.0.0",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.71.2",
-    "vitest": "^3.2.7"
+    "typescript-eslint": "8.74.0",
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "eslint-plugin-sonarjs": {
+      "minimatch": "11.0.5"
+    }
   }
 }

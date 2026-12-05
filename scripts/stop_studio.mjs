@@ -6,8 +6,8 @@ import { mediaRoot, runtimePaths, withResolvedRuntimeEnv } from "./media_runtime
 
 import {
   commandLooksLikeMediaStudio,
-  parseWindowsProcessQueryResult,
-  windowsListeningProcessQuery,
+  runWindowsProcessQuery,
+  windowsListeningProcesses,
   windowsMediaStudioProcessQuery,
 } from "./studio_process_identification.mjs";
 
@@ -91,22 +91,6 @@ function killPid(pid, { recursive = true } = {}) {
   } catch {
     // Already stopped.
   }
-}
-
-function runWindowsProcessQuery(script) {
-  if (process.platform !== "win32") {
-    return [];
-  }
-  const result = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  return parseWindowsProcessQueryResult(result);
-}
-
-function windowsListeningProcesses(port) {
-  const query = windowsListeningProcessQuery(port);
-  return query === null ? [] : runWindowsProcessQuery(query);
 }
 
 function windowsMediaStudioProcesses(root) {

@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "contract": "0862a40fc4a7645847d4e8e6581d11ef759bff174c2ef662c353710936973500",
+  "contract": "e4281bb0c098a6edd573b64e9b98af0511f9a02fd22c1fc30268767a421eb1b9",
   "metadata": {
     "files": {
-      "package-lock.json": "b0ec31b955420239944cb63949e9f28f97f616a80b0fd2492f5be33f12bafcc5",
+      "package-lock.json": "2b4f24f715cbd7ac140cc28c1ba4b7f3fce2ff8b5ce1be610258057c42ecfb5d",
       "dependency-cruiser.config.cjs": "c35e33872173427b44dd540685de6e01ba5f545e40e28d208fa749144e765adf",
       "jscpd.config.json": "0bafba536df0d94f6de1ccf822d7354832b90293545ef622f9a2833c93136c49",
       "apps/web/tsconfig.json": "9d4f94ee8caca352f8d2bd015b926ed965becb47567ab794675ae2cbcbc947a7",
@@ -37,26 +37,26 @@
     "minLines": 5,
     "mode": "mild"
   },
-  "reason": "Reviewed one unchanged search-pattern helper pair after moving project reads; duplicate function ASTs and 79-token/15-line metrics unchanged, only adjacent declaration and file context changed",
+  "reason": "R18: add pinned test-only IndexedDB and File-clone tooling; dependency contract hash only, existing findings and rules unchanged.",
   "findings": [
     {
-      "id": "018000aa7e94b7d2471a711835a3fe1a477ac09ca0e2399b91b5c24cc6db0347",
+      "id": "78c3a8a22fc6b8564e2b08de83083b3e6732e4dcc3c653dbd2f0d1ddbffdfbb2",
       "endpoints": [
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 531,
-          "end": 551,
-          "context": "a759fd1d5f6038b6a545e7452534c451fdedef4cc75301f3a89dc843d0c484ca"
+          "start": 643,
+          "end": 653,
+          "context": "87d70307205c9f5a14ad16c905cdf36421995014d363f4ce4bba92d20fd0582f"
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 631,
-          "end": 651,
-          "context": "eb88fe8241db8d5cf9991426a544337142f11894693d882d7e9f841b3a1fd174"
+          "start": 553,
+          "end": 563,
+          "context": "c397cf8d2ba7c97c2e07fb1cf54a244ea9c059432209a5a25adcf87e7cecf709"
         }
       ],
-      "tokens": 178,
-      "lines": 21,
+      "tokens": 51,
+      "lines": 11,
       "format": "python"
     },
     {
@@ -420,19 +420,19 @@
       "format": "typescript"
     },
     {
-      "id": "150b34f7739734299e8b8532b2861aeeab74f2a416835b0486e6ff7abbf20d9f",
+      "id": "7e7bd4ce6094df4688203978767e73f6d135b3b7632efe6bdb6b9b66d768f17c",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/media_save.py",
-          "start": 573,
-          "end": 584,
-          "context": "5a423bbf945b61aaef6ab387d3e958985f15eddc31fa311732ef3281f228a6ff"
+          "start": 847,
+          "end": 858,
+          "context": "10503129f1c410d21aa6c0d095794d8ec8dc928a73fb97aaf15f0555ea224d4b"
         },
         {
           "file": "apps/api/app/graph/executors/media_save.py",
-          "start": 844,
-          "end": 855,
-          "context": "613e442f0181cb56c2309c5c0da1166d2b5e7778f5e520f5729f7bfa00fc1e57"
+          "start": 576,
+          "end": 587,
+          "context": "85b35788f7f6a16ef0fc54692b9c60149b727d8de5ecdc3a2953c072a3f03cae"
         }
       ],
       "tokens": 69,
@@ -440,19 +440,19 @@
       "format": "python"
     },
     {
-      "id": "168b4194ba4615599767e3abdc42aed1c9870fa72df07217fbd1d9295c47f3ae",
+      "id": "c8cf2a050b8c8b80408c08a4c039288b853c609c90670c4d31aa9ab0f623215d",
       "endpoints": [
         {
           "file": "apps/api/app/schemas.py",
           "start": 623,
           "end": 629,
-          "context": "004532ef6cc01851dcead307d939b03e7e49b7a5ab3d9c17265be38eeffddd2a"
+          "context": "199a0ac7c5b9077488fc73f89c7b788d18cf55c8f1adcd2986343b1c5474f360"
         },
         {
           "file": "apps/api/app/schemas.py",
           "start": 607,
           "end": 613,
-          "context": "9ecf75a78da5575c0b7eb8d6eb1a01f9ee05dd603bdf7e26788251f5fc60d6f3"
+          "context": "87c4d766668e8f0f63035daa5802fb1cc652c06bd105e2bdd427f2a115200e38"
         }
       ],
       "tokens": 53,
@@ -560,19 +560,19 @@
       "format": "typescript"
     },
     {
-      "id": "1a0a332455287facaae2ad3436deda4a2c0b009030d51b3ad347fe6a6b0bc086",
+      "id": "6d6030b314b6c71adbefc0ec132ea9307e93c4ff13b831d5ee53feb88c43ab4a",
       "endpoints": [
         {
           "file": "apps/api/app/schemas.py",
           "start": 208,
           "end": 219,
-          "context": "11af3ddea3e8d3cb8977c3499d4f7b11d50baa141e4ff286305441bd8a58f96b"
+          "context": "95c4a3ca667d788993b8e29ead25686b7bab9bcb84912f87bca74aecfdc5f110"
         },
         {
           "file": "apps/api/app/schemas.py",
           "start": 261,
           "end": 272,
-          "context": "7c7ac436de4b3358584c9863201ef98bef5dbbbedbe021027b6eebb9407c3f32"
+          "context": "ccf02d5e9ee4e571cdf04a938bbc36e6c3d94ff54797c16ba65e4e16293ed8d7"
         }
       ],
       "tokens": 119,
@@ -840,19 +840,19 @@
       "format": "tsx"
     },
     {
-      "id": "2718ddd84cbc880fe7c693ebe5256a509bb995678b66f104adb6115556dbe5e9",
+      "id": "76e65cf28544102e7ecb64a757e6995de8eb3ee55311cb3e56b215c57d088666",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/video_ops.py",
-          "start": 430,
-          "end": 450,
-          "context": "72d99af6da55271702785bb3d11e7cd9b4ab2ad0540e18e553fc6ebbd9e49023"
+          "start": 363,
+          "end": 383,
+          "context": "6768bb2db3f343d8d76622e59e73d621107b412240809fdfe833c8a4083ed36c"
         },
         {
           "file": "apps/api/app/graph/executors/video_ops.py",
-          "start": 360,
-          "end": 380,
-          "context": "c3f47b4a9fb19a4159f7bc10998376a1a43c032241780174cafae8d8bc20b195"
+          "start": 433,
+          "end": 453,
+          "context": "eb23677ab2a8aed3dfc7f00cfa3cf2e837e35549a98842a0458ee9983ff9f245"
         }
       ],
       "tokens": 54,
@@ -880,19 +880,19 @@
       "format": "tsx"
     },
     {
-      "id": "27d4805ebc26038ccf5de50898bd6c3ece911f9591deabc05f2a05a9fb5f6424",
+      "id": "ba1126c00fd5ffe87e08bfd6c20416a0d14fe752d1962a0233c98f924fe4a0b1",
       "endpoints": [
-        {
-          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 461,
-          "end": 469,
-          "context": "4d2194e7b60c5d32ac70b56c3c54267d1f17dfb63b3f9ae8d98a953d28e9bdf7"
-        },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 169,
           "end": 177,
-          "context": "bd414e044a6adf892c345406dffd1fc105802ff6645fbc1954b65d49feb40e55"
+          "context": "441c9b9b0fb5f6ff99fa626028f4c5382fc70102f1b01bcb156f276d6b20f074"
+        },
+        {
+          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
+          "start": 482,
+          "end": 490,
+          "context": "f724b9444e5241c80cf5b1b1d0ba2b983ba9dbf364d1920fe6d276b2800e3ec8"
         }
       ],
       "tokens": 52,
@@ -1020,7 +1020,7 @@
       "format": "python"
     },
     {
-      "id": "2b2c469dc9c6530c11fd8441c79efb46e4784f5061ecc732d475339a191ecdfe",
+      "id": "17aa11137433060dfb1ed1e64238962e88a1c85e45e9108058e527a5708d7e3c",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/preset_ops.py",
@@ -1030,9 +1030,9 @@
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 659,
-          "end": 670,
-          "context": "7a6127e0ba4bd0c1e762e254d375da64800e69e73ee844e78440d47d5477a28b"
+          "start": 661,
+          "end": 672,
+          "context": "5d32d53c315760faf0343b872c66701bdf59804469a43b2c1db6ad801f344250"
         }
       ],
       "tokens": 128,
@@ -1060,19 +1060,19 @@
       "format": "css"
     },
     {
-      "id": "2cc31d62b36f5478b2c55de6e931d69799a14f96e4744ababca6dcb6fc01f120",
+      "id": "012a567973275a006cfe5014428bf2019a0de28cfe43ac12b25c53f8e485e022",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/image_ops.py",
-          "start": 85,
-          "end": 90,
-          "context": "1958709c62bec9a30c7ff8cd248e2cba3cf9f84daf8de1d393fe2a0d561e14e8"
+          "start": 86,
+          "end": 91,
+          "context": "bb72bfa0301e2b93753f96a6efa2d7319d36a5ff01cb7eac35a24eaaf0494417"
         },
         {
           "file": "apps/api/app/service_reference_media.py",
           "start": 101,
           "end": 106,
-          "context": "b105f35cf0c1c7249282454310416ba5aafa269c114c6a456f92fe6d9285501f"
+          "context": "7dcd92025d493133e175d6cc3fd5a347c96af355a3ad14e9277ca88e63cefee6"
         }
       ],
       "tokens": 57,
@@ -1180,7 +1180,7 @@
       "format": "typescript"
     },
     {
-      "id": "342f7917a6c2e19932226853b22f118ab901696f3e23f7787c74d36cd9fe0ea5",
+      "id": "7fe6a56fe01027e9eabe9373814e91930aa25b641d5dc29802cc69e391df784a",
       "endpoints": [
         {
           "file": "apps/web/components/graph-studio/graph-markdown-note.tsx",
@@ -1190,9 +1190,9 @@
         },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 409,
-          "end": 418,
-          "context": "6c1af916d173dc4417d429ebec46ba6154281609a22c030da2b06c19b49aee19"
+          "start": 430,
+          "end": 439,
+          "context": "c171295e37c73e4f41dbbfc2a70e5e7446b4ce2c6aef7a22d982a8a2a57aa50c"
         }
       ],
       "tokens": 85,
@@ -1280,19 +1280,19 @@
       "format": "python"
     },
     {
-      "id": "36efe5024f60cad64611f299945c51ddfb6b704b8d05db8dab1e67036df554b8",
+      "id": "a0756dc58896fecca9beaf4e4000d923e5342460fbd0907a7202277ce93245e8",
       "endpoints": [
-        {
-          "file": "apps/api/app/schemas.py",
-          "start": 447,
-          "end": 457,
-          "context": "714e6365653b88ff18966da41fd7de0af73cfbdb32e7106f5dbc97508e7f0e3e"
-        },
         {
           "file": "apps/api/app/schemas.py",
           "start": 392,
           "end": 402,
-          "context": "eb1b7e3aa55b8a2469851d1af4d2fad8bd118c2eff88c4f055c9fe1446bd0d1d"
+          "context": "c7cbed6a87d404f339380002fc20d5cb6889d6d9ca3ce57f56819c4b6156e3fb"
+        },
+        {
+          "file": "apps/api/app/schemas.py",
+          "start": 447,
+          "end": 457,
+          "context": "f73064b368670dc643f1c16830edbd17472ce1a6acf65f0fcbe9934cdee06a8f"
         }
       ],
       "tokens": 117,
@@ -1400,19 +1400,19 @@
       "format": "tsx"
     },
     {
-      "id": "3b7bb9a9902f0ec07d0eb86cd1d5d28262800af537bb11758b6ae9c758619ab2",
+      "id": "c1eac9da9cb4a2cc5238493413bf8de690f0f21b18c6ebf54b1e8ae7faf5ba5b",
       "endpoints": [
-        {
-          "file": "apps/api/app/schemas.py",
-          "start": 504,
-          "end": 511,
-          "context": "0b2ab63d220e8e3cadde87dae97638f9601f3075d70cc13b22d464ce7150882c"
-        },
         {
           "file": "apps/api/app/schemas.py",
           "start": 516,
           "end": 523,
-          "context": "5d2d54af526a67a3d2ee7c851b5582c44762d242c507042d1870513800d783af"
+          "context": "6bdc81278241e5568a5ab52df7562e27c2b0074aec52fb9c12a77797f94fd8b6"
+        },
+        {
+          "file": "apps/api/app/schemas.py",
+          "start": 504,
+          "end": 511,
+          "context": "9e00037a0d557153034b832bd0693bb9ffd1b43ef343c6697cc1a3a5173ddcb0"
         }
       ],
       "tokens": 61,
@@ -1520,19 +1520,19 @@
       "format": "python"
     },
     {
-      "id": "46fdbfb3ef01716ac82f49ee6a733d7ab6ead944a1e19b71182c055f85479631",
+      "id": "77eda81eb6d7d6136df836601055d9de68c0476fca138ecface6cf5c01ed14da",
       "endpoints": [
         {
           "file": "apps/api/app/schemas.py",
           "start": 375,
           "end": 386,
-          "context": "8e32f155e90c6b1e338d35955beec630c6a1cec5fb228dc4834e65c9e436a74d"
+          "context": "155f7c5e3161eaea1a34896796b1f78d9bd7570580c6652df108a7f69fb07f59"
         },
         {
           "file": "apps/api/app/schemas.py",
           "start": 430,
           "end": 441,
-          "context": "9d52ca6040f4f4684158f8d7a645b32717db8a93e1ae84f2a2ef77a6f9ea171c"
+          "context": "afbd23e110bc2fff8871edd1503bc28adcab2be303014b93f0cbac734e467e43"
         }
       ],
       "tokens": 77,
@@ -1660,7 +1660,7 @@
       "format": "tsx"
     },
     {
-      "id": "4e226c8e611679f70e9ca89567a1e89d7405aff4c637f9e362d6f46abc1a5282",
+      "id": "62ecb7119d67187ed88fbf610de1b8f453b158632dfe7d17067619f1634e8c5f",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/preset_ops.py",
@@ -1670,9 +1670,9 @@
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 670,
-          "end": 682,
-          "context": "1731bb89d81db1e3a457877fae1e0aae43fc8bd450211a0d4b25e840289faa56"
+          "start": 672,
+          "end": 684,
+          "context": "86cac3d83147baa772b1b65c8120d4eb7c01df69a556e38512ed8281242e759e"
         }
       ],
       "tokens": 129,
@@ -1860,19 +1860,19 @@
       "format": "typescript"
     },
     {
-      "id": "5740dc0fe86817a04bb22a956c2f030e12c9a3a320677b5681b8667f70a307a3",
+      "id": "d70d76aa0fb318d0e98ca21da25826ce8d535787bfcc597b69be34b0bc2f8d48",
       "endpoints": [
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 608,
-          "end": 614,
-          "context": "a26ae822483855798105cb72c291b582aa78cd4cb5ac30c54f69cb9b772a560d"
+          "start": 470,
+          "end": 476,
+          "context": "6577aca2a444b85aa6bc0f604091eb030e35d9031a6976107facb3216db349a4"
         },
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 460,
-          "end": 466,
-          "context": "a94858d3eb6520d3ff234e3ffa23be4951acd3a027a04458d167729789133521"
+          "start": 619,
+          "end": 625,
+          "context": "9cc7dbbb19a1a80e8455889911bfdf75d85d383141cbf08394e8a54a680bc0fb"
         }
       ],
       "tokens": 52,
@@ -1940,19 +1940,19 @@
       "format": "typescript"
     },
     {
-      "id": "5cb250a1878f741a6b8699d7e3ed869bf98f65d046645588c1b6dd8354d2419e",
+      "id": "2ea4b3281f0e6ff8f5cccd61d215724aa6149e3dd612b7970bfedae5a0daa0c8",
       "endpoints": [
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 502,
-          "end": 511,
-          "context": "50da4dc288c9ff4a6763afa05ac3818ef7c9987570812a052a0148ba5819dc97"
+          "start": 524,
+          "end": 533,
+          "context": "80427eab580cb969ae7eabeba240a1a51e68261805207a89ad2fd1abae5d1ccd"
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 568,
-          "end": 577,
-          "context": "982da09534dcb38a80953616ce69d911beab4b50702b0730c151e133a3109783"
+          "start": 580,
+          "end": 589,
+          "context": "815b1c4236e89ff7d34262b75f9a8275df1ca0703a5147bd424d77a6c25577f1"
         }
       ],
       "tokens": 62,
@@ -2040,7 +2040,7 @@
       "format": "javascript"
     },
     {
-      "id": "614540f1d79fc4d8e5e8a4202438a32c69a4c40d890d6bef68731883f7b0ed4e",
+      "id": "d5cfc8d6ffcc4934db4af3b495e528f5685d958c3c611c219d729a3d939c2a3f",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/preset_ops.py",
@@ -2050,9 +2050,9 @@
         },
         {
           "file": "apps/api/app/graph/pricing.py",
-          "start": 690,
-          "end": 700,
-          "context": "63fbee8dbac4e1ba4e01bbd011a250db366d499fd1fdf031c6860bb4b446f785"
+          "start": 692,
+          "end": 702,
+          "context": "0e10952ad84828e97ffef6f821cf0e9699930266387f3e9a0f7dde3826b5457a"
         }
       ],
       "tokens": 112,
@@ -2060,7 +2060,7 @@
       "format": "python"
     },
     {
-      "id": "6198e369cd9f5c354f29b7175c81b4413eac4bc8f464718dd3d186b2527db410",
+      "id": "873a11d02ff2cef03991da9a6faff78ee24540149c31b84fbe32914469e7e470",
       "endpoints": [
         {
           "file": "apps/web/lib/control-api-media.ts",
@@ -2072,7 +2072,7 @@
           "file": "apps/web/lib/control-api.ts",
           "start": 80,
           "end": 97,
-          "context": "9e0f48feb8550cb55813aee3a4cf7466173519d3475e63894daad4b549ad6c28"
+          "context": "910c4397b383f0b5388ea3dc22e6fc17d4f470bb902e63830e1fffdeb50838b3"
         }
       ],
       "tokens": 101,
@@ -2140,19 +2140,19 @@
       "format": "tsx"
     },
     {
-      "id": "6466026710072e9ae1c4bc07581368cc3dda50d5e2337c59e13a2192db7fbe14",
+      "id": "c85f91359c7ad781e75c7c414fbd78d0621ab8d81c3a7b5f29ee0b4c780af70c",
       "endpoints": [
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 708,
-          "end": 714,
-          "context": "7896fa6b5b96bd072428728b22691b8bbc5ade01a7adcf2eed2e6b80a345a3a4"
+          "start": 719,
+          "end": 725,
+          "context": "49482c8486fa22371411ef8d8cf105d88f5e663dc4a20b80df8f7811bed32da1"
         },
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 658,
-          "end": 664,
-          "context": "db93d9be6a5f4451ea2c3dc586f98dfe417f2a18bd0597b7228cbfe6350c016c"
+          "start": 669,
+          "end": 675,
+          "context": "b018c8376b66c75e7acf77a23a5d46307a66df1876ba60fe81327c24c14eb500"
         }
       ],
       "tokens": 65,
@@ -2440,19 +2440,19 @@
       "format": "javascript"
     },
     {
-      "id": "702991981aefb910b2ec87b34de00026f4675823ab3874197927ef488b8d4f9c",
+      "id": "e60994c4e377763fdd019d7639dc8c7ea740a33d580f92b1ebef0a03ffc57f45",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/media_save.py",
-          "start": 855,
-          "end": 865,
-          "context": "4d8391449cec51c8eed4afe35b1192d5038ce89bec52309992e8d61d6de46c81"
+          "start": 587,
+          "end": 597,
+          "context": "a90ec0e448c0243d1bd24d07367899c59c4c091ee998c60c0221881b912cbd5e"
         },
         {
           "file": "apps/api/app/graph/executors/media_save.py",
-          "start": 584,
-          "end": 594,
-          "context": "fdab66b10d1940fc1ee1c8fb6110dc8bc74b2ae7dc4a006f38c074c494af6842"
+          "start": 858,
+          "end": 868,
+          "context": "f6e617eed0ba3786e497fb979d4f911ccd85eaee89f239449463758492e5498f"
         }
       ],
       "tokens": 89,
@@ -2740,19 +2740,19 @@
       "format": "typescript"
     },
     {
-      "id": "7d3cf27392746f686bd59ce3b31be90b5e8ea88b1e94f3ad4029c4744645ef11",
+      "id": "4af7889199e20b5b4b0fbebbbc380189560654e5d33e04db451bd800eced4d56",
       "endpoints": [
         {
           "file": "apps/api/app/service_reference_media.py",
-          "start": 323,
-          "end": 332,
-          "context": "bb367c1ce09d546e839b348759c705e0bbef9d8fe12ae26652601e9dce5be04c"
+          "start": 392,
+          "end": 401,
+          "context": "02815ef7c178b97155ad8f992d8e57eb5ca288aa5a9d770a2b6f3cafdbbf4b5d"
         },
         {
           "file": "apps/api/app/service_reference_media.py",
-          "start": 364,
-          "end": 373,
-          "context": "fedfda313902fd05cdf6e67bb79d3f916a47ef231636ed67f4a3fadf1310210f"
+          "start": 349,
+          "end": 358,
+          "context": "f13478eed6fe7421d68abf2282fb303476ba0b8aa83b41932e344d9616c6156a"
         }
       ],
       "tokens": 84,
@@ -2880,19 +2880,19 @@
       "format": "tsx"
     },
     {
-      "id": "8987f1944265bb7a12afdce961f5e121f336905d6cc1d03e9d1713891dfbd545",
+      "id": "35d2e85e563043487b4f1dfc8a577e780adcfe7cbbd49ad924d1e5dacb0baacd",
       "endpoints": [
-        {
-          "file": "apps/api/app/schemas.py",
-          "start": 557,
-          "end": 565,
-          "context": "3d205eed9829b3cb39a201e077c9c9d6be70168da8aaf456c78fb022d0976f15"
-        },
         {
           "file": "apps/api/app/schemas.py",
           "start": 536,
           "end": 544,
-          "context": "e310032f2b0e593b1066ebb2d3b29b3eb025f3e5e5f382ea947c1e0673a1eb1b"
+          "context": "2260bda9e29f59d6a4d6564b7d28f7ff66cfc488fa00cc87c0df8140690d7c5b"
+        },
+        {
+          "file": "apps/api/app/schemas.py",
+          "start": 557,
+          "end": 565,
+          "context": "65c60b243685a63ed1cdc662e742704c61e78667d5cdd7878da80d137db4bf13"
         }
       ],
       "tokens": 69,
@@ -3060,19 +3060,19 @@
       "format": "tsx"
     },
     {
-      "id": "90f0283b546631802fe8fdf90a4a103bc74d3c089b866aa54fc93d04ff7d4297",
+      "id": "fcaf60d2c642c1f901a42ecce5959961e8c5af3c094ee0e0b65b459ab9dcad0a",
       "endpoints": [
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 314,
-          "end": 327,
-          "context": "6f94ede12de5814b2cd14a53cf8aa4e4e8b195b6b24568f0985d645c51fcf859"
+          "start": 324,
+          "end": 337,
+          "context": "466d8da18d29abe46ef61269ab9bc2c992d794c7c9022129af5ca6ce874444da"
         },
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 357,
-          "end": 370,
-          "context": "d05744c368e4b4c647dd4127cb9437fbc043ed13587d86596d16dca979d34db4"
+          "start": 367,
+          "end": 380,
+          "context": "751baaf2fff1cee372e3e18f6ca5e7ecf0916b7f26bab4dec0324ed62748ab2c"
         }
       ],
       "tokens": 107,
@@ -3120,19 +3120,19 @@
       "format": "typescript"
     },
     {
-      "id": "92a96402694143d77950fa660307ba0131b978f498d3cb10b13851dc16d9990c",
+      "id": "9b574d58016cf1849dc12e62688749daad4955a082f92214f618fa346b520318",
       "endpoints": [
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 244,
-          "end": 260,
-          "context": "9b767516d1ea176a6a91c058ee021c615fc8176ceec9bb8818c038b7ef864f20"
+          "start": 255,
+          "end": 271,
+          "context": "50d0d912b47047379bfa785ae44518cc0dc1a4880e40673b0377c172d23adf68"
         },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 82,
           "end": 98,
-          "context": "bfd68d6b4680ca198d9cac6e550e6e8051a9112cb75121bf2e883deaac2da795"
+          "context": "fe007e635f23b746e5b826deb419149957fa71ffd1a6e20cb2e28d640f828081"
         }
       ],
       "tokens": 74,
@@ -3160,19 +3160,19 @@
       "format": "tsx"
     },
     {
-      "id": "97ef8cc72f30402f30f492ca88d9dbe1b69e3b7a68b7bca6924484c793c3a59f",
+      "id": "f5edc02f66af311ac9e99ea3a6de3acc278376584d987a23dbe8ec12dc1bdb84",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/media_save.py",
           "start": 78,
           "end": 86,
-          "context": "a77c28e27f4ed5dc10ffcb5382bad46daec61adaefff68f7f8dd879570eac4ab"
+          "context": "c5cc09897dde702d9d9bdd71916de1ff3a3b1ec7235e5a745889a722064b7acf"
         },
         {
           "file": "apps/api/app/graph/executors/video_ops.py",
           "start": 74,
           "end": 82,
-          "context": "9c4975ed57c20d7f8cb172322f02ebc4fff3e6dea20e3199acce551eb55b7ee0"
+          "context": "55e31a8d4c616dc30f93b46da358d573f3aaaff34727b629b68993ec8a13bc4b"
         }
       ],
       "tokens": 54,
@@ -3380,19 +3380,19 @@
       "format": "css"
     },
     {
-      "id": "a010230bdc79e3ebf2582dec1d1ec3810d05afbbae357f4b5bc765f5d0d114d3",
+      "id": "e161d22bc8cfc6099f696fff357ef8d99e38d8ce6e1a757662dd95ea338a66df",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/media_save.py",
-          "start": 217,
-          "end": 224,
-          "context": "a46f1a23fb207fffc4eeb2e5a25ea0e431f1ea4f752f3b6f4c05def9993ca26d"
+          "start": 219,
+          "end": 226,
+          "context": "34c04cbbfb9b59210f831885f16d0dee051d655d5c0e02e3feeff98ca89b9d16"
         },
         {
           "file": "apps/api/app/graph/executors/media_save.py",
-          "start": 173,
-          "end": 180,
-          "context": "a5a9a19f0170da9a8618c390b1581af9ed4cff5408c3a9289025fef332c952cd"
+          "start": 174,
+          "end": 181,
+          "context": "914d03ec3713700eff6abc61ceef5df771fa4a0d6682e605c4b3a772a2ea3232"
         }
       ],
       "tokens": 67,
@@ -4060,19 +4060,19 @@
       "format": "typescript"
     },
     {
-      "id": "c0beaffe5052dc3bf3c450b71c70dbd23ed4b1607dff292655e8cd4c6dc7160f",
+      "id": "97ad3cf07d5908606bdc5559080608c9982a8f390f84da9912876d6ebf6bfb6c",
       "endpoints": [
         {
           "file": "apps/api/app/schemas.py",
           "start": 407,
           "end": 420,
-          "context": "1c7c5b87e128b0cd09d8cdf43581e0f05d6bd5e0304c0b5e17160ad461f8c265"
+          "context": "91d40720edba3cc25b363a7fa9e4942af9522c6e7c585aee333b6410e72bb7cc"
         },
         {
           "file": "apps/api/app/schemas.py",
           "start": 464,
           "end": 477,
-          "context": "7b3785481f10125f409e55ac0df3c134735a810a7211ee8469cc79e60dcc24bf"
+          "context": "db0ebcd2a95523ee82dfdbb0a81eea759588c47ecf27ad9ada6be2196c35550b"
         }
       ],
       "tokens": 81,
@@ -4080,19 +4080,19 @@
       "format": "python"
     },
     {
-      "id": "c15c9a076a47eb4cf9a14301367af8b18af00a4133f1bf307d7972aa6fb59797",
+      "id": "8fd35fc951257b0eb3fbbd8c30eb25190014c3c91cbdd750b83ed683e8e98402",
       "endpoints": [
+        {
+          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
+          "start": 333,
+          "end": 342,
+          "context": "9397e5753c51840d374a14c5f95fd23a95b2a8c4dafb024393d3ae361e9e856c"
+        },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 166,
           "end": 175,
-          "context": "0277bcd5a155b486270e7e932f2a893a2451290a48776a10ee8dcffc2aa63cae"
-        },
-        {
-          "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 312,
-          "end": 321,
-          "context": "c37ca170aa289f657b0474bfbd09d603a8ec6dd30188d380108ea07a9e15a0b7"
+          "context": "c222c81d10f24639445a44d9c6ab0132d999c94165a8c34ceacbde6fdc8d2798"
         }
       ],
       "tokens": 61,
@@ -4200,19 +4200,19 @@
       "format": "typescript"
     },
     {
-      "id": "c5425df595351922dd5b4e04f0f1357cdc5d6e7f80ebea1034667c9ac5b3feda",
+      "id": "7efac8b6ff7dd771c1e9915ce4e5c126300876cc4970e7f3cdb7ac534fe7fe21",
       "endpoints": [
+        {
+          "file": "apps/api/app/schemas.py",
+          "start": 727,
+          "end": 734,
+          "context": "5be68a972b2026e599533cc1298d229d1553a34f7d5a729dea127ddaea1a7c8c"
+        },
         {
           "file": "apps/api/app/schemas.py",
           "start": 702,
           "end": 709,
-          "context": "13acabb7add07f8cd65536b8c54456357fb80cc24319013297c6b5e4752a1234"
-        },
-        {
-          "file": "apps/api/app/schemas.py",
-          "start": 718,
-          "end": 725,
-          "context": "521f7d25cfd2d87ca330744e391311079e6e9f4ed172bc319e6245d60d3c0d7b"
+          "context": "7e9421b2b08fcd288a225a2780e1f96d17124585af4ac181841f68a5761e81c1"
         }
       ],
       "tokens": 77,
@@ -4220,19 +4220,19 @@
       "format": "python"
     },
     {
-      "id": "c62255f66422e6b1108ee2371ec59ce0334d89edb57ae885ce0de20452a445c2",
+      "id": "edf850f424299f3ef65fb216a08f15206aa629b58434add0232db8d0553e7ea9",
       "endpoints": [
-        {
-          "file": "apps/api/app/schemas.py",
-          "start": 305,
-          "end": 315,
-          "context": "0b878ae7eae0f18625d52a4ca1d29df94e2f79c1205b3f38e8830b30e215c291"
-        },
         {
           "file": "apps/api/app/schemas.py",
           "start": 243,
           "end": 253,
-          "context": "2ad645fa350b081bf06ead284ab41f58b5c74a9e5025169b2f71ba5f035331cd"
+          "context": "12a9c8f5523f4e8276eff5a5dcc6e1004364ec65f9ebcc93f9a59ecb0611eb5d"
+        },
+        {
+          "file": "apps/api/app/schemas.py",
+          "start": 305,
+          "end": 315,
+          "context": "390fca2a446ee840d23aa467af107826f762b3ed2e5f762ab13bec4467184dfb"
         }
       ],
       "tokens": 64,
@@ -4240,19 +4240,19 @@
       "format": "python"
     },
     {
-      "id": "c8bc0d5d001dad068e80ad5f815230a3a195daeaf1846c70b845cfdbe314e966",
+      "id": "6132a3c8e70a1cc17bf2e5e5e5ac8ed483a6b1d698e1a28707a420e53b17674d",
       "endpoints": [
-        {
-          "file": "apps/api/app/graph/pricing.py",
-          "start": 437,
-          "end": 442,
-          "context": "b63a8adfc4ddb0ba84018144c09859620637642ed915b6ad540a44dd92350bef"
-        },
         {
           "file": "apps/api/app/graph/pricing.py",
           "start": 359,
           "end": 364,
-          "context": "d4ab70a26cb1058967f74265a52da9f62439b81f847392df31505f5e64c24160"
+          "context": "16fcb8756515969e2372562225fd255393ed139d9befa381c130571207e8de6b"
+        },
+        {
+          "file": "apps/api/app/graph/pricing.py",
+          "start": 437,
+          "end": 442,
+          "context": "4e190b6d0aa4fbe1081626a5864b6a07fd231b2d73512a69cca6d270fd27cf17"
         }
       ],
       "tokens": 53,
@@ -4340,7 +4340,7 @@
       "format": "python"
     },
     {
-      "id": "cdda528517f6ef51550fd2c1f9af32ac660f6a5e9b0abc9ce74e84fb81f93cdb",
+      "id": "d912bfb7a5ea51950295ffe2fb64adb564a419c8c5d9aa5567eaf7dea64570a3",
       "endpoints": [
         {
           "file": "apps/web/hooks/studio/use-studio-restore-actions.ts",
@@ -4350,9 +4350,9 @@
         },
         {
           "file": "apps/web/hooks/studio/use-studio-restore-coordination.ts",
-          "start": 27,
-          "end": 37,
-          "context": "3bc4e96fafac33268087861d669dcefeec95a81a7e52ff839f7d0393aee12a12"
+          "start": 29,
+          "end": 39,
+          "context": "ca156992a3a9f124e41f932febdccebce5833b1590f96e7e8c071d7d065ef4a1"
         }
       ],
       "tokens": 100,
@@ -4700,13 +4700,13 @@
       "format": "typescript"
     },
     {
-      "id": "e21d7a836597470c59e93a42818f9bea9bc451df9c44dbf60eb2386d9ed1e53d",
+      "id": "9b704558f492fb7f42c4ea7d4a1ba85a4d6d77b946c3f0e1102c0454bc17362b",
       "endpoints": [
         {
           "file": "apps/web/hooks/studio/use-studio-media-dashboard-actions.ts",
-          "start": 95,
-          "end": 101,
-          "context": "53ee98b27afb9244dcb600b36ac419d9254e33e7336ed3268971883a1ed4c760"
+          "start": 97,
+          "end": 103,
+          "context": "a3530ed3dcc6537b771d0eff48be3d0cf5486763f8b6aa6ae24ea90b1a86e9e2"
         },
         {
           "file": "apps/web/hooks/studio/use-studio-polling.ts",
@@ -4780,13 +4780,13 @@
       "format": "python"
     },
     {
-      "id": "e70f870f0ce27ee04021406190c62ab2748742ebbf82b57396ba8b1f03875bf8",
+      "id": "d24c50785e1764ec8b8a05cd4b5e20738c7ff005c5813c3cda6703b7f4b9cf3c",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/video_ops.py",
           "start": 70,
           "end": 82,
-          "context": "c7c34f44a0d4c4be2cdb4bf47fc9cc518ba48f1e946e85fa82ebb82e1cdabfa1"
+          "context": "0a2f241e6ae3b27de442dda81e5df4bf394a1452dcbae3471c33d617c92bcf42"
         },
         {
           "file": "apps/api/app/graph/media_probe.py",
@@ -4860,19 +4860,19 @@
       "format": "python"
     },
     {
-      "id": "ebd1cbb62a38e8cadf3e0e8aff45701c7f013f575eb23f2ea6bba0fafd959ef9",
+      "id": "4ca04231bcb5154b6b40a7c90084c7f6521fd7ecfe0e1b1d44777e3c27e396a1",
       "endpoints": [
         {
           "file": "apps/api/app/schemas.py",
           "start": 192,
           "end": 207,
-          "context": "1d6605b468165526771b1f667ac1064400716282eb3a2b10401e7b73076919a9"
+          "context": "2a590b26d5e1be8a9a948bf5ff9f329074b262b54cafd4fd6bb2aeb228330aab"
         },
         {
           "file": "apps/api/app/schemas.py",
           "start": 245,
           "end": 260,
-          "context": "d7f3dc37396024d631e6e1408585fabc8e5cf39212214aebd75118b75759010d"
+          "context": "af6cb53fc81dcb70721f6db17b8b1d0b024d0b7477dcdb0623ed0ff7d6b76ad0"
         }
       ],
       "tokens": 139,
@@ -4880,19 +4880,19 @@
       "format": "python"
     },
     {
-      "id": "ec18a02272f788db0be27454e30b8a70e268e04b3de2d36b14a83ffd2f6c8e05",
+      "id": "72a8f88897ceb835565ec93ed7bc8b52c6846de402d9c567b6d23e9423ebfa9f",
       "endpoints": [
         {
           "file": "apps/api/app/graph/executors/audio_ops.py",
-          "start": 87,
-          "end": 95,
-          "context": "ead56ae1fef8831de31c9a3bc832a27fb554acff9772a3aa536270b4ec0eb2db"
+          "start": 88,
+          "end": 96,
+          "context": "89720a29ef5404f432c70a6d1b739bd3e563282199342f4320f09f402dd051e6"
         },
         {
           "file": "apps/api/app/graph/executors/media_save.py",
-          "start": 177,
-          "end": 185,
-          "context": "053631e46756c8e66c1fe873e18cdcafbda9437b35e9e9f1e5a7f0068d78ebc1"
+          "start": 178,
+          "end": 186,
+          "context": "1da203d360fbaa6cc1e0dfeae40603fb6c95ff1f8efe697245179c701573c232"
         }
       ],
       "tokens": 88,
@@ -5040,19 +5040,19 @@
       "format": "python"
     },
     {
-      "id": "f18046bc7658af664716c4e290e4e13906c875518428846422cf79f1df399b20",
+      "id": "8ba340cfd0d94e7184a36d913f762b9db030d66e894af0267845b2dd7dbb582e",
       "endpoints": [
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
-          "start": 450,
-          "end": 468,
-          "context": "5e11a4362055c324c2324b61abb13fdb68728d50d0c7488e484841bce48a46b6"
+          "start": 471,
+          "end": 489,
+          "context": "26cde903da022c45f27e8dc5b3f64cc50135c007cfd5d6e1b283cd1eef6ad6a6"
         },
         {
           "file": "apps/web/components/graph-studio/graph-node-field.tsx",
           "start": 158,
           "end": 176,
-          "context": "89746a133672190257d69ccd2b851c88d31a822d0cd99660890a04c21457ba0f"
+          "context": "544d36eadfb2ad4d2486e6a1f9163bf036fe270dd42f2db032fbb595974d1911"
         }
       ],
       "tokens": 81,
@@ -5060,19 +5060,19 @@
       "format": "tsx"
     },
     {
-      "id": "f402c154099090a942e0fc2dc0beccbcaf75ff3c41ee4aa596fe3c9bceb5487c",
+      "id": "b32c80852e90648a1d16da99616d63c73fa5a9e45f324a7ede569d85afeafaeb",
       "endpoints": [
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 1091,
-          "end": 1096,
-          "context": "293c493f91920b22d593597872c9ae5d6aa5c3ee292875d2586b0a91aa3c95eb"
+          "start": 1104,
+          "end": 1109,
+          "context": "b3d971e2188e0d5bbfcc2bc75189ebf3914df36bb1a1befb8be27c6eed916087"
         },
         {
           "file": "apps/web/lib/control-api.ts",
-          "start": 1167,
-          "end": 1172,
-          "context": "f0fa26389b81005570da159b7cf0be882beab080b3aeff6e56492a7eccc1d252"
+          "start": 1180,
+          "end": 1185,
+          "context": "c56e99ae02ab36a459c1e17760b00b6050aaed92db79e20965a7173d86e5b9e3"
         }
       ],
       "tokens": 50,

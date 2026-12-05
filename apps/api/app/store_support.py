@@ -81,6 +81,17 @@ def positive_int(value: Any) -> Optional[int]:
     return next_value if next_value > 0 else None
 
 
+def like_search_pattern(query: Optional[str]) -> Optional[str]:
+    cleaned = " ".join(str(query or "").strip().lower().split())
+    if not cleaned:
+        return None
+    return (
+        "%"
+        + cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        + "%"
+    )
+
+
 def asset_output_dimensions(payload: Any) -> tuple[Optional[int], Optional[int]]:
     if not isinstance(payload, dict) or not isinstance(payload.get("outputs"), list):
         return None, None
@@ -245,6 +256,15 @@ def next_queue_position(connection: sqlite3.Connection) -> int:
     row = connection.execute("SELECT COALESCE(MAX(queue_position), 0) + 1 AS next_position FROM media_jobs").fetchone()
     return int(row["next_position"])
 
+
+def pending_generation_exists(connection: sqlite3.Connection) -> bool:
+    jobs = connection.execute(
+        "SELECT 1 FROM media_jobs WHERE (status = 'queued' AND dismissed = 0) OR status IN ('submitted', 'running') LIMIT 1"
+    ).fetchone()
+    graphs = connection.execute(
+        "SELECT 1 FROM graph_runs WHERE status NOT IN ('completed', 'failed', 'cancelled') LIMIT 1"
+    ).fetchone()
+    return bool(jobs or graphs)
 
 
 def database_has_user_schema(connection: sqlite3.Connection) -> bool:

@@ -64,6 +64,31 @@ it("leaves open pickers operable and reserves their first Escape", () => {
   fireEvent.keyDown(window, { key: "Escape" });
   expect(onClose).not.toHaveBeenCalled();
 });
+it("includes native disclosures in the focus loop and returns to a supplied navigation trigger", () => {
+  const trigger = document.createElement("button");
+  document.body.append(trigger);
+  const view = render(
+    <StudioBrowserOverlay
+      testId="browser"
+      zIndexClassName="z-[121]"
+      title="Media Presets"
+      onClose={vi.fn()}
+      returnFocusFallback={{ current: trigger }}
+    >
+      <details>
+        <summary tabIndex={0}>Compatible models</summary>
+        <p>GPT Image 2</p>
+      </details>
+      <button>Use preset</button>
+    </StudioBrowserOverlay>,
+  );
+  const summary = screen.getByText("Compatible models");
+  fireEvent.keyDown(window, { key: "Tab" });
+  expect(document.activeElement).toBe(summary);
+  view.unmount();
+  expect(document.activeElement).toBe(trigger);
+  trigger.remove();
+});
 it("suspends the parent while a child dialog owns keyboard interaction", () => {
   const onClose = vi.fn();
   render(
@@ -146,4 +171,64 @@ it("loads intersecting pages only while ready and disconnects while busy or unmo
   expect(observer).toHaveBeenCalledTimes(2);
   view.unmount();
   expect(disconnect).toHaveBeenCalledTimes(2);
+});
+
+it("skips inactive roving tabs when containing keyboard focus", () => {
+  render(
+    <StudioBrowserOverlay
+      testId="browser"
+      zIndexClassName="z-[121]"
+      title="References"
+      onClose={vi.fn()}
+    >
+      <div role="tablist" aria-label="Reference media">
+        <button role="tab" aria-selected={false} tabIndex={-1}>
+          Images
+        </button>
+        <button role="tab" aria-selected tabIndex={0}>
+          Videos
+        </button>
+        <button role="tab" aria-selected={false} tabIndex={-1}>
+          Audio
+        </button>
+      </div>
+      <button>Close references</button>
+    </StudioBrowserOverlay>,
+  );
+  const selected = screen.getByRole("tab", { name: "Videos", selected: true });
+  const close = screen.getByRole("button", { name: "Close references" });
+  fireEvent.keyDown(window, { key: "Tab" });
+  expect(document.activeElement).toBe(selected);
+  fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(close);
+  fireEvent.keyDown(window, { key: "Tab" });
+  expect(document.activeElement).toBe(selected);
+});
+
+it("offers keyboard paging without IntersectionObserver and locks the action while loading", () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const load = vi.fn(async () => {});
+  const view = render(
+    <StudioBrowserLoadSentinel
+      loading={false}
+      onLoadMore={load}
+      actionLabel="Load more"
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+  expect(load).toHaveBeenCalledTimes(1);
+  view.rerender(
+    <StudioBrowserLoadSentinel
+      loading
+      onLoadMore={load}
+      label="Loading references"
+      actionLabel="Load more"
+    />,
+  );
+  const button = screen.getByRole("button", {
+    name: "Loading references",
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(load).toHaveBeenCalledTimes(1);
 });

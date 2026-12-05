@@ -31,10 +31,21 @@ export function mediaThumbnailUrl(asset?: MediaAsset | null) {
 }
 
 export function mediaDisplayUrl(asset?: MediaAsset | null) {
+  const format = studioAssetFormat(asset);
+  if (format === "SVG") return null;
+  if (format === "GIF") {
+    return mediaVariantUrl(asset, "original") ?? mediaThumbnailUrl(asset);
+  }
   if (asset?.generation_kind === "video") {
     return mediaThumbnailUrl(asset);
   }
   return mediaVariantUrl(asset, "web") ?? mediaVariantUrl(asset, "thumb") ?? mediaVariantUrl(asset, "poster");
+}
+
+export function studioAssetFormat(asset?: MediaAsset | null) {
+  const original = asset?.hero_original_path ?? asset?.hero_original_url;
+  const match = original?.match(/\.(gif|svg)(?:[?#]|$)/i)?.[1];
+  return match?.toUpperCase();
 }
 
 export function referencePreviewUrl(reference: MediaReference | null | undefined) {
@@ -88,57 +99,68 @@ export function prefetchAssetThumbs(assets: MediaAsset[], seenThumbUrls: Set<str
   }
 }
 
+function mediaDownloadPath(asset: MediaAsset | null | undefined) {
+  if (!asset) return null;
+  const paths = [
+    asset.hero_original_path,
+    asset.hero_web_path,
+    asset.hero_original_url,
+    asset.hero_web_url,
+    asset.hero_poster_url,
+    asset.hero_thumb_url,
+  ];
+  return paths.find((path) => path != null) ?? null;
+}
+
+function providerOutputFilename(payload: Record<string, unknown> | null) {
+  const firstOutput = Array.isArray(payload?.outputs) ? payload.outputs[0] : null;
+  return isRecord(firstOutput) && typeof firstOutput.original_filename === "string"
+    ? firstOutput.original_filename
+    : null;
+}
+
+function mediaDownloadExtension(
+  asset: MediaAsset | null | undefined,
+  payload: Record<string, unknown> | null,
+  path: string | null,
+) {
+  const originalFormat = studioAssetFormat(asset);
+  if (originalFormat) return `.${originalFormat.toLowerCase()}`;
+  const source = providerOutputFilename(payload) ?? path ?? "";
+  const [pathname] = source.split(/[?#]/, 1);
+  return pathname.match(/(\.[a-z0-9]+)$/i)?.[1]?.toLowerCase() ?? "";
+}
+
+function cleanFilenamePart(value: unknown) {
+  return typeof value === "string" && value.trim()
+    ? value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+    : "";
+}
+
+function mediaDownloadSlug(
+  asset: MediaAsset | null | undefined,
+  payload: Record<string, unknown> | null,
+) {
+  const options = isRecord(payload?.options) ? payload.options : null;
+  const job = asset?.job_id ? `ms-${cleanFilenamePart(asset.job_id).replace(/^job-/, "")}` : "";
+  return [
+    job,
+    cleanFilenamePart(asset?.model_key),
+    cleanFilenamePart(options?.resolution),
+    cleanFilenamePart(options?.aspect_ratio),
+  ].filter(Boolean).join("_");
+}
+
 export function mediaDownloadName(asset?: MediaAsset | null) {
   const payload = isRecord(asset?.payload) ? asset.payload : null;
-  const firstOutput = Array.isArray(payload?.outputs) && payload.outputs.length > 0 && isRecord(payload.outputs[0]) ? payload.outputs[0] : null;
-  const outputOriginalFilename = typeof firstOutput?.original_filename === "string" ? firstOutput.original_filename : null;
-  const extensionSource =
-    outputOriginalFilename ??
-    asset?.hero_original_path ??
-    asset?.hero_web_path ??
-    asset?.hero_original_url ??
-    asset?.hero_web_url ??
-    asset?.hero_poster_url ??
-    asset?.hero_thumb_url ??
-    null;
-  const normalizedExtensionSource = extensionSource?.split("?")[0]?.split("#")[0] ?? extensionSource ?? "";
-  const extensionMatch = normalizedExtensionSource.match(/(\.[a-z0-9]+)$/i);
-  const extension = extensionMatch?.[1]?.toLowerCase() ?? "";
-  const options = isRecord(payload?.options) ? payload.options : null;
-  const cleanPart = (value: unknown) =>
-    typeof value === "string" && value.trim()
-      ? value
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "")
-      : "";
-  const preferredParts = [
-    asset?.job_id ? `ms-${cleanPart(asset.job_id).replace(/^job-/, "")}` : "",
-    cleanPart(asset?.model_key),
-    cleanPart(options?.resolution),
-    cleanPart(options?.aspect_ratio),
-  ].filter(Boolean);
+  const path = mediaDownloadPath(asset);
+  const slug = mediaDownloadSlug(asset, payload);
+  if (slug) return `${slug}${mediaDownloadExtension(asset, payload, path)}`;
 
-  if (preferredParts.length) {
-    return `${preferredParts.join("_")}${extension}`;
-  }
-
-  const candidate =
-    asset?.hero_original_path ??
-    asset?.hero_web_path ??
-    asset?.hero_original_url ??
-    asset?.hero_web_url ??
-    asset?.hero_poster_url ??
-    asset?.hero_thumb_url;
-
-  if (!candidate) {
-    return asset?.asset_id ? `media-asset-${asset.asset_id}` : "media-asset";
-  }
-
-  const normalized = candidate.split("?")[0]?.split("#")[0] ?? candidate;
-  const segments = normalized.split("/").filter(Boolean);
-  return segments.at(-1) ?? (asset?.asset_id ? `media-asset-${asset.asset_id}` : "media-asset");
+  const fallback = asset?.asset_id ? `media-asset-${asset.asset_id}` : "media-asset";
+  if (!path) return fallback;
+  const [pathname] = path.split(/[?#]/, 1);
+  return pathname.split("/").filter(Boolean).at(-1) ?? fallback;
 }
 
 export function mediaDownloadUrl(asset?: MediaAsset | null) {
@@ -158,6 +180,7 @@ export function mediaDownloadUrl(asset?: MediaAsset | null) {
 }
 
 export function mediaInlineUrl(asset?: MediaAsset | null) {
+  if (studioAssetFormat(asset) === "SVG") return null;
   const originalUrl =
     toControlApiProxyPath(asset?.hero_original_url) ??
     toControlApiDataPreviewPath(asset?.hero_original_path) ??

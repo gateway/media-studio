@@ -132,7 +132,7 @@ describe("useStudioGalleryFeed", () => {
     handleMessage.mockClear();
     vi.stubGlobal(
       "IntersectionObserver",
-      vi.fn((callback: IntersectionObserverCallback) => {
+      vi.fn(function (callback: IntersectionObserverCallback) {
         intersect = callback;
         return { observe: vi.fn(), disconnect: vi.fn() };
       }),

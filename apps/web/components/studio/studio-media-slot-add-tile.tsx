@@ -1,7 +1,14 @@
 "use client";
 
-import { AudioLines, Clapperboard, Image as ImageIcon, type LucideIcon, Upload } from "lucide-react";
+import {
+  AudioLines,
+  Clapperboard,
+  ImagePlus,
+  type LucideIcon,
+  Upload,
+} from "lucide-react";
 
+import { buttonClassName } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type StudioMediaSlotAddTileKind = "image" | "video" | "audio" | "mixed";
@@ -12,7 +19,11 @@ type StudioMediaSlotAddTileProps = {
   disabled?: boolean;
   isDragActive?: boolean;
   label?: string;
+  inputLabel?: string;
+  actionLabel?: React.ReactNode;
+  children?: React.ReactNode;
   mediaKind?: StudioMediaSlotAddTileKind;
+  icon?: LucideIcon;
   required?: boolean;
   testId?: string;
   wrapperClassName?: string;
@@ -43,7 +54,9 @@ function inferMediaKindFromAccept(accept: string): StudioMediaSlotAddTileKind {
   return "image";
 }
 
-export function studioMediaSlotAddTileIcon(kind: StudioMediaSlotAddTileKind): LucideIcon {
+function studioMediaSlotAddTileIcon(
+  kind: StudioMediaSlotAddTileKind,
+): LucideIcon {
   if (kind === "video") {
     return Clapperboard;
   }
@@ -53,17 +66,25 @@ export function studioMediaSlotAddTileIcon(kind: StudioMediaSlotAddTileKind): Lu
   if (kind === "mixed") {
     return Upload;
   }
-  return ImageIcon;
+  return ImagePlus;
+}
+
+function fileInputClassName(label?: string) {
+  return label ? "sr-only" : "hidden";
 }
 
 export function StudioMediaSlotAddTile({
   accept,
-  multiple = false,
-  disabled = false,
-  isDragActive = false,
+  multiple,
+  disabled,
+  isDragActive,
   label,
+  inputLabel,
+  actionLabel,
+  children,
   mediaKind,
-  required = false,
+  icon,
+  required,
   testId,
   wrapperClassName,
   tileClassName,
@@ -74,7 +95,7 @@ export function StudioMediaSlotAddTile({
   onPickFiles,
 }: StudioMediaSlotAddTileProps) {
   const resolvedKind = mediaKind ?? inferMediaKindFromAccept(accept);
-  const Icon = studioMediaSlotAddTileIcon(resolvedKind);
+  const Icon = icon ?? studioMediaSlotAddTileIcon(resolvedKind);
 
   function handleDragOver(event: React.DragEvent<HTMLLabelElement>) {
     event.preventDefault();
@@ -95,17 +116,19 @@ export function StudioMediaSlotAddTile({
 
   return (
     <div className={cn("studio-media-slot-add-wrapper", wrapperClassName)}>
-      {label ? (
-        <div className="studio-slot-label">{label}</div>
-      ) : null}
+      {label ? <div className="studio-slot-label">{label}</div> : null}
       <label
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "studio-slot-tile",
+          actionLabel
+            ? buttonClassName({ appearance: "admin", variant: "subtle" })
+            : "studio-slot-tile",
           isDragActive ? "studio-slot-tile-drag-active" : "",
-          disabled ? "cursor-not-allowed opacity-45 hover:border-white/10 hover:bg-white/[0.06]" : "",
+          disabled
+            ? "cursor-not-allowed opacity-45 hover:border-white/10 hover:bg-white/[0.06]"
+            : "",
           tileClassName,
         )}
       >
@@ -114,15 +137,23 @@ export function StudioMediaSlotAddTile({
             *
           </span>
         ) : null}
-        <Icon className={cn("size-5.5", plusIconClassName)} />
+        <Icon
+          aria-hidden="true"
+          className={cn("size-5.5", plusIconClassName)}
+        />
+        {actionLabel}
+        {children}
         <input
           type="file"
           multiple={multiple}
           accept={accept}
           data-testid={testId}
-          className="hidden"
+          aria-label={inputLabel}
+          className={fileInputClassName(inputLabel)}
           disabled={disabled}
-          onChange={(event) => onPickFiles(event.target.files, event.currentTarget)}
+          onChange={(event) =>
+            onPickFiles(event.target.files, event.currentTarget)
+          }
         />
       </label>
     </div>

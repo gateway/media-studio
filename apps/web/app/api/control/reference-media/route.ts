@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
   );
   const result = await listReferenceMedia({
     kind,
+    source: request.nextUrl.searchParams.get("source"),
     projectId,
     limit,
     offset,

@@ -203,7 +203,7 @@ def sanitize_reference_media_record(record: Dict[str, Any]) -> Optional[Dict[str
     if not stored_path or not _reference_media_path_exists(stored_path):
         return None
 
-    normalized = dict(record)
+    normalized = {**record, "source": reference_media_source(record)}
     thumb_path = str(normalized.get("thumb_path") or "").strip()
     poster_path = str(normalized.get("poster_path") or "").strip()
     if thumb_path and not _reference_media_path_exists(thumb_path):
@@ -213,6 +213,25 @@ def sanitize_reference_media_record(record: Dict[str, Any]) -> Optional[Dict[str
     return normalized
 
 
+def reference_media_source(record: Dict[str, Any]) -> str:
+    metadata = record.get("metadata_json") or {}
+    source = metadata.get("source")
+    if source in {"generated", "uploaded"}:
+        return source
+    if record.get("_generated_asset"):
+        return "generated"
+    stored_path = str(record.get("stored_path") or "")
+    if metadata.get("backfilled") or stored_path.startswith("uploads/"):
+        return "uploaded"
+    if stored_path.startswith(("outputs/", "downloads/")):
+        return "generated"
+    return "saved"
+
+
+def _reference_matches_source(record: Optional[Dict[str, Any]], source: Optional[str]) -> bool:
+    return record is not None and (not source or record["source"] == source)
+
+
 def list_available_reference_media(
     *,
     kind: Optional[str],
@@ -220,6 +239,7 @@ def list_available_reference_media(
     offset: int,
     project_id: Optional[str] = None,
     q: Optional[str] = None,
+    source: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     page_size = max(limit * 2, 40)
     skipped_live_offset = 0
@@ -239,7 +259,7 @@ def list_available_reference_media(
         raw_offset += len(batch)
         for record in batch:
             normalized = sanitize_reference_media_record(record)
-            if normalized is None:
+            if not _reference_matches_source(normalized, source):
                 continue
             if skipped_live_offset < offset:
                 skipped_live_offset += 1
@@ -251,6 +271,10 @@ def list_available_reference_media(
     return items
 
 
+def _reference_import_metadata(metadata: Dict[str, Any], source: Optional[str]) -> Dict[str, Any]:
+    return {**metadata, "source": source} if source else metadata
+
+
 def _finalize_reference_media_import(
     *,
     stored_path: Path,
@@ -260,6 +284,7 @@ def _finalize_reference_media_import(
     source_name: Optional[str],
     source_mime_type: Optional[str],
     existing: Optional[Dict[str, Any]],
+    source: Optional[str],
 ) -> Dict[str, Any]:
     try:
         width, height, duration_seconds, metadata_json = _probe_reference_media_metadata(stored_path, kind)
@@ -285,7 +310,7 @@ def _finalize_reference_media_import(
         "thumb_path": thumb_path,
         "poster_path": poster_path,
         "usage_count": 1,
-        "metadata_json": metadata_json,
+        "metadata_json": _reference_import_metadata(metadata_json, source),
     }
 
     if existing:
@@ -306,6 +331,7 @@ def _finalize_reference_media_import(
 def import_reference_media_bytes(
     *,
     source_bytes: bytes,
+    source: Optional[str] = None,
     source_name: Optional[str] = None,
     source_mime_type: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -341,6 +367,7 @@ def import_reference_media_bytes(
         source_name=source_name,
         source_mime_type=source_mime_type,
         existing=existing,
+        source=source,
     )
 
 
@@ -349,6 +376,7 @@ def import_reference_media_file(
     source_path: Path,
     source_digest: str,
     source_size_bytes: int,
+    source: Optional[str] = None,
     source_name: Optional[str] = None,
     source_mime_type: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -382,6 +410,7 @@ def import_reference_media_file(
         source_name=source_name,
         source_mime_type=source_mime_type,
         existing=existing,
+        source=source,
     )
 
 
@@ -396,6 +425,7 @@ def import_reference_media_streamed_upload(
     try:
         return import_reference_media_file(
             source_path=temp_path,
+            source="uploaded",
             source_digest=source_digest,
             source_size_bytes=source_size_bytes,
             source_name=source_name,

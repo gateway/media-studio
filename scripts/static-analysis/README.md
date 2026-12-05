@@ -20,8 +20,14 @@ web, Python, CSS/theme, and full dependency/duplication gates
 and informational unused-code reporting.
 `npm run lint:full` is the full-scope alias used in CI. `npm run lint:web` and the web workspace's
 `npm run lint` run only the web gate; `npm run lint:python` runs only Python.
-Use Node **22.22.0** to reproduce the dedicated CI job. The installed ESLint release
+Use Node **22.23.5** to reproduce the dedicated CI job. The installed ESLint release
 requires Node ^20.19.0, ^22.13.0 or >=24.0.0; older Node 20 installations must upgrade.
+
+SonarJS 4.2.2 still declares Minimatch 10; the root package scopes its override to
+Minimatch 11.0.5 to address glob preprocessing amplification. SonarJS uses the
+retained `Minimatch` constructor and `match()` API. Keep this override scoped, and
+reassess it when SonarJS declares a patched version itself. The analyzer rules,
+thresholds and accepted finding semantics remain unchanged.
 The static-only CI install uses `npm ci --ignore-scripts` and needs no provider checkout,
 app server, database, credentials or paid generation.
 

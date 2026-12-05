@@ -1,18 +1,36 @@
 "use client";
 
-import { resolveStudioComposerInputRail } from "@/lib/studio-model-support";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { FolderPlus, X } from "lucide-react";
 
 import { useGlobalActivity } from "@/components/global-activity";
 import { StudioContextPanels } from "@/components/studio/studio-context-panels";
 import {
   StudioMobileInputsContent,
-  StudioMultiImageReferenceStrip,
   StudioSeedanceReferenceStrip,
   StudioSourceAttachmentStrip,
 } from "@/components/studio/studio-composer-input-strips";
+import type { StudioAddFilesHandler } from "@/components/studio/studio-composer-input-types";
+import { useSeedanceComposerInputs } from "@/components/studio/studio-seedance-inputs";
+import {
+  confirmDroppedGalleryImageTargetChange,
+  galleryImageEditorAction,
+  galleryImageTargetChange,
+  StudioComposerImageEditor,
+  StudioGuidanceTileControls,
+  StudioGuidanceSubmitNote,
+  useStudioGuidanceReferenceRemoval,
+} from "@/components/studio/studio-image-guidance-composer";
+import type { ImageEditorSource } from "@/lib/studio-image-guidance";
+import { StudioMultiImageReferenceStrip } from "@/components/studio/studio-multi-image-reference-strip";
 import { StudioCreateStage } from "@/components/studio/studio-create-stage";
 import { StudioGallery } from "@/components/studio/studio-gallery";
 import { StudioFailedJobInspector } from "@/components/studio/studio-failed-job-inspector";
@@ -22,37 +40,42 @@ import { StudioImageLightbox } from "@/components/studio/studio-image-lightbox";
 import { StudioLightbox } from "@/components/studio/studio-lightbox";
 import { StudioAssetInspector } from "@/components/studio/studio-asset-inspector";
 import { StudioComposer } from "@/components/studio/studio-composer";
-import { StudioComposerControls } from "@/components/studio/studio-composer-controls";
-import { StudioCreditMetrics } from "@/components/studio/studio-metric-pill";
+import {
+  StudioComposerControls,
+  StudioComposerModelPicker,
+  StudioComposerOutputPicker,
+  StudioComposerPresetPicker,
+} from "@/components/studio/studio-composer-controls";
 import { StudioPresetBrowser } from "@/components/studio/studio-preset-browser";
 import { StudioPromptComposerBody } from "@/components/studio/studio-prompt-composer-body";
 import { StudioReferenceLibrary } from "@/components/studio/studio-reference-library";
 import { StudioSettingsModal } from "@/components/studio/studio-settings-modal";
+import type { StudioStandardSlotRailProps } from "@/components/studio/studio-standard-slot-rail";
 import { StudioStructuredPresetComposer } from "@/components/studio/studio-structured-preset-composer";
 import {
-  buildStudioHarnessAttachment,
-  buildStudioHarnessMotionVideoAttachment,
   type StudioHarnessFixtureState,
-  type StudioTestFixtureControls,
+  useStudioHarnessFixtures,
   useStudioShellHandoffSnapshot,
   useStudioTestHarness,
 } from "@/components/studio/studio-test-harness";
 import { StudioProjectBrowser } from "@/components/studio/studio-project-browser";
 import { useStudioAssetActions } from "@/hooks/studio/use-studio-asset-actions";
+import { useStudioSourceAsset } from "@/hooks/studio/use-studio-source-asset";
 import { useStudioComposer } from "@/hooks/studio/use-studio-composer";
 import { useStudioGalleryFeed } from "@/hooks/studio/use-studio-gallery-feed";
 import { useStudioInspectorState } from "@/hooks/studio/use-studio-inspector-state";
 import { useStudioPolling } from "@/hooks/studio/use-studio-polling";
 import { useStudioProjectWorkspace } from "@/hooks/studio/use-studio-project-workspace";
-import { useStudioReferenceLibrary } from "@/hooks/studio/use-studio-reference-library";
+import {
+  useStudioReferenceLibrary,
+  studioReferenceLibraryCapacity,
+} from "@/hooks/studio/use-studio-reference-library";
 import { useStudioRestoreCoordination } from "@/hooks/studio/use-studio-restore-coordination";
 import { useStudioSelection } from "@/hooks/studio/use-studio-selection";
 import {
   fetchStudioPresetDetail,
   mergeStudioPresetDetail,
   studioComposerModelChoice,
-  studioComposerModelIcon,
-  studioComposerModelLabel,
   useStudioShellCatalog,
 } from "@/hooks/studio/use-studio-shell-catalog";
 import {
@@ -64,18 +87,22 @@ import {
 import { findMediaAssetById } from "@/lib/studio-gallery";
 import {
   applyPromptReferenceMention,
+  MULTI_SHOT_MODEL_KEYS,
   detectPromptReferenceMention,
   isCoarsePointerDevice,
   mediaDisplayUrl,
   mediaThumbnailUrl,
-  modelInputLimit,
   resolveImageToVideoAnimationModel,
   orderedImageInputVisual,
   type StudioComposerSlot,
   studioPresetSupportedModels,
+  resolveStudioPresetTargetModel,
   jobStatusLabel,
 } from "@/lib/media-studio-helpers";
-import { buildGraphStudioHref, buildStudioScopedHref } from "@/lib/studio-navigation";
+import {
+  buildGraphStudioHref,
+  buildStudioScopedHref,
+} from "@/lib/studio-navigation";
 import {
   mobileComposerCollapsedForProgrammaticExpand,
   revealStudioComposer,
@@ -83,9 +110,7 @@ import {
 } from "@/lib/studio-composer-reveal";
 import type {
   MediaAsset,
-  MediaJob,
   MediaPreset,
-  MediaValidationResponse,
 } from "@/lib/types";
 import { installStudioDebugConsole, studioDebug } from "@/lib/studio-debug";
 import {
@@ -95,7 +120,8 @@ import {
 } from "@/lib/studio-reference-previews";
 import { resolveStudioShortcutAction } from "@/lib/studio-shortcuts";
 
-const STUDIO_COMPOSER_COLLAPSED_STORAGE_KEY = "media-studio:desktop-composer-collapsed";
+const STUDIO_COMPOSER_COLLAPSED_STORAGE_KEY =
+  "media-studio:desktop-composer-collapsed";
 export function MediaStudio({
   apiHealthy,
   models,
@@ -124,49 +150,67 @@ export function MediaStudio({
   const { showActivity } = useGlobalActivity();
   const [, startRefresh] = useTransition();
   const [hasMounted, setHasMounted] = useState(false);
-  const [desktopComposerCollapsed, setDesktopComposerCollapsed] = useState(false);
-  const [localRemainingCredits, setLocalRemainingCredits] = useState<number | null>(remainingCredits ?? null);
+  const [desktopComposerCollapsed, setDesktopComposerCollapsed] =
+    useState(false);
+  const [localRemainingCredits, setLocalRemainingCredits] = useState<
+    number | null
+  >(remainingCredits ?? null);
   const [studioSettingsOpen, setStudioSettingsOpen] = useState(false);
   const [presetBrowserOpen, setPresetBrowserOpen] = useState(false);
-  const [hydratedStudioPresets, setHydratedStudioPresets] = useState<MediaPreset[]>([]);
+  const studioLibraryTriggerRef = useRef<HTMLButtonElement>(null);
+  const [hydratedStudioPresets, setHydratedStudioPresets] = useState<
+    MediaPreset[]
+  >([]);
   const [projectBrowserOpen, setProjectBrowserOpen] = useState(false);
-  const [formMessage, setFormMessage] = useState<ComposerStatusMessage | null>(null);
-  const [selectedFailedJobId, setSelectedFailedJobId] = useState<string | null>(null);
-  const [studioHarnessFixtureState, setStudioHarnessFixtureState] = useState<StudioHarnessFixtureState | null>(null);
-  const [promptCursorIndex, setPromptCursorIndex] = useState<number | null>(null);
+  const [referencesExpanded, setReferencesExpanded] = useState(false);
+  const [formMessage, setFormMessage] = useState<ComposerStatusMessage | null>(
+    null,
+  );
+  const [selectedFailedJobId, setSelectedFailedJobId] = useState<string | null>(
+    null,
+  );
+  const [studioHarnessFixtureState, setStudioHarnessFixtureState] =
+    useState<StudioHarnessFixtureState | null>(null);
+  const [promptCursorIndex, setPromptCursorIndex] = useState<number | null>(
+    null,
+  );
   const [promptHasFocus, setPromptHasFocus] = useState(false);
-  const [promptReferenceDismissed, setPromptReferenceDismissed] = useState(false);
-  const [promptReferenceActiveIndex, setPromptReferenceActiveIndex] = useState(0);
-  const [pendingGalleryStep, setPendingGalleryStep] = useState<"next" | null>(null);
-  const [sourceAssetId, setSourceAssetId] = useState<string | number | null>(null);
-  const graphReturnHref = useMemo(() => {
-    if (typeof window === "undefined") {
-      return "/graph-studio";
-    }
-    const params = new URLSearchParams(window.location.search);
-    return buildGraphStudioHref(params.get("graphTab"));
-  }, [pathname]);
+  const [promptReferenceDismissed, setPromptReferenceDismissed] =
+    useState(false);
+  const [promptReferenceActiveIndex, setPromptReferenceActiveIndex] =
+    useState(0);
+  const [pendingGalleryStep, setPendingGalleryStep] = useState<"next" | null>(
+    null,
+  );
+  const { sourceAssetId, setSourceAssetId, prepareSourceReplacement } =
+    useStudioSourceAsset();
+  const graphReturnTargetRef = useRef<{
+    pathname: string;
+    href: string;
+  } | null>(null);
   const composerShellRef = useRef<HTMLDivElement | null>(null);
   const overlayUnlockScrollOverrideRef = useRef<number | null>(null);
   const lastComposerDebugSignatureRef = useRef<string | null>(null);
   const settleRefreshTimerRef = useRef<number | null>(null);
   const settleRefreshPendingRef = useRef(false);
-  const pollJobProxyRef = useRef<(jobId: string) => Promise<void>>(async () => {});
-  const pollBatchProxyRef = useRef<(batchId: string) => Promise<void>>(async () => {});
+  const pollJobProxyRef = useRef<(jobId: string) => Promise<void>>(
+    async () => {},
+  );
+  const pollBatchProxyRef = useRef<(batchId: string) => Promise<void>>(
+    async () => {},
+  );
   const openEnhanceDialogProxyRef = useRef<() => void>(() => undefined);
-  const requestEnhancementPreviewProxyRef = useRef<() => Promise<void>>(async () => undefined);
+  const requestEnhancementPreviewProxyRef = useRef<() => Promise<void>>(
+    async () => undefined,
+  );
   const applyEnhancementPromptProxyRef = useRef<() => boolean>(() => false);
-  const appliedStudioHarnessFixtureRef = useRef<string | null>(null);
-  const {
-    studioPresetCatalog,
-    enabledStudioModelChoices,
-    modelIconByKey,
-  } = useStudioShellCatalog({
-    models,
-    presets,
-    hydratedPresets: hydratedStudioPresets,
-    queuePolicies,
-  });
+  const { studioPresetCatalog, enabledStudioModels, enabledStudioModelChoices, modelIconByKey } =
+    useStudioShellCatalog({
+      models,
+      presets,
+      hydratedPresets: hydratedStudioPresets,
+      queuePolicies,
+    });
   const {
     localProjects,
     selectedProjectId,
@@ -202,19 +246,24 @@ export function MediaStudio({
       const payload = (await response.json()) as {
         available_credits?: number | null;
         remaining_credits?: number | null;
-        raw?: { available_credits?: number | null; remaining_credits?: number | null } | null;
+        raw?: {
+          available_credits?: number | null;
+          remaining_credits?: number | null;
+        } | null;
       };
-      const nextCredits =
-        typeof payload.available_credits === "number"
-          ? payload.available_credits
-          : typeof payload.remaining_credits === "number"
-            ? payload.remaining_credits
-            : typeof payload.raw?.available_credits === "number"
-              ? payload.raw.available_credits
-              : typeof payload.raw?.remaining_credits === "number"
-                ? payload.raw.remaining_credits
-                : null;
-      setLocalRemainingCredits(nextCredits);
+      const balances = [
+        payload.available_credits,
+        payload.remaining_credits,
+        payload.raw?.available_credits,
+        payload.raw?.remaining_credits,
+      ];
+      for (const balance of balances) {
+        if (typeof balance === "number") {
+          setLocalRemainingCredits(balance);
+          return;
+        }
+      }
+      setLocalRemainingCredits(null);
     } catch {
       // Balance refresh is best-effort; do not surface transient credit fetch noise in Studio.
     }
@@ -267,7 +316,10 @@ export function MediaStudio({
     presets: studioPresetCatalog,
     onHydratedJob: (job) => {
       gallery.actions.setLocalJobs((current) =>
-        [job, ...current.filter((entry) => entry.job_id !== job.job_id)].slice(0, 24),
+        [job, ...current.filter((entry) => entry.job_id !== job.job_id)].slice(
+          0,
+          24,
+        ),
       );
     },
   });
@@ -281,9 +333,13 @@ export function MediaStudio({
     favoritesOnly,
     favoriteAssets,
   } = gallery.state;
-  const { activeGalleryHasMore, activeGalleryLoadingMore, galleryTiles } = gallery.derived;
+  const { activeGalleryHasMore, activeGalleryLoadingMore, galleryTiles } =
+    gallery.derived;
   const visibleGalleryAssetIds = useMemo(
-    () => galleryTiles.map((tile) => tile.asset?.asset_id).filter((assetId): assetId is string | number => assetId != null),
+    () =>
+      galleryTiles
+        .map((tile) => tile.asset?.asset_id)
+        .filter((assetId): assetId is string | number => assetId != null),
     [galleryTiles],
   );
   const { galleryLoadMoreRef } = gallery.refs;
@@ -320,7 +376,6 @@ export function MediaStudio({
     selectedAssetPlaybackVisual,
     selectedAssetLightboxVisual,
   } = selection.derived;
-  const mobileAddTileClassName = "h-[58px] w-[58px] rounded-[18px]";
   const mobileAddTilePlusIconClassName = "size-5";
   const { lightboxVideoRef } = selection.refs;
   const {
@@ -404,6 +459,7 @@ export function MediaStudio({
     validation,
     busyState,
     floatingComposerStatus,
+    draftReferenceStatus,
     mobileComposerCollapsed,
     outputCount,
     openPicker,
@@ -432,6 +488,8 @@ export function MediaStudio({
     explicitVideoImageSlots,
     explicitMotionControlSlots,
     orderedImageInputs,
+    composerInputRail,
+    imageGuidance,
     multiShotsEnabled,
     multiShotScript,
     multiShotScriptError,
@@ -441,15 +499,15 @@ export function MediaStudio({
     structuredPresetPromptPreview,
     enhancementPreviewVisual,
     compactOptionEntries,
+    requestOptions,
     estimatedCredits,
+    estimatedCostUsd,
+    usageBasedPricing,
     formattedRemainingCredits,
     generateButtonLabel,
     modelMaxOutputs,
-    inferredInputPattern,
     canSubmit,
     composerStatusMessage,
-    imageLimitLabel,
-    canAddMoreImages,
     seedanceFirstFrameAttachment,
     seedanceLastFrameAttachment,
     seedanceReferenceImages,
@@ -460,9 +518,7 @@ export function MediaStudio({
     maxVideoInputs,
     maxAudioInputs,
   } = composer.derived;
-  const {
-    promptInputRef,
-  } = composer.refs;
+  const { promptInputRef } = composer.refs;
   const {
     setModelKey,
     setSelectedPresetId,
@@ -470,9 +526,8 @@ export function MediaStudio({
     setPrompt,
     setPresetInputValues,
     setPresetSlotStates,
-    setOptionValues,
-    setEnhanceDialogOpen,
     setAttachments,
+    setEnhanceDialogOpen,
     setIsDragActive,
     setValidation,
     setMobileComposerCollapsed,
@@ -519,7 +574,12 @@ export function MediaStudio({
       modelKey,
       inputPatterns: currentModel?.input_patterns ?? [],
     });
-  }, [busyState, composerStatusMessage, currentModel?.input_patterns, modelKey]);
+  }, [
+    busyState,
+    composerStatusMessage,
+    currentModel?.input_patterns,
+    modelKey,
+  ]);
 
   const polling = useStudioPolling({
     showActivity,
@@ -547,59 +607,52 @@ export function MediaStudio({
     watchJobs: localJobs,
   });
   const { favoriteAssetIdBusy } = polling.state;
-  const { pollJob, pollBatch, dismissJob, dismissAsset, toggleAssetFavorite } = polling.actions;
-  const { copyPromptStatus, downloadActionLabel, copyPromptFromAsset, downloadAsset } = useStudioAssetActions({
+  const { pollJob, pollBatch, dismissJob, dismissAsset, toggleAssetFavorite, retryJob } =
+    polling.actions;
+  const {
+    copyPromptStatus,
+    downloadActionLabel,
+    copyPromptFromAsset,
+    downloadAsset,
+  } = useStudioAssetActions({
     hasMounted,
     onMessage: setFormMessage,
     showActivity,
   });
   const mobileComposerExpanded = !mobileComposerCollapsed;
+  const toggleDesktopComposer = useCallback(() => {
+    setOpenPicker(null);
+    setDesktopComposerCollapsed((current) => !current);
+  }, [setOpenPicker]);
   const structuredPresetModelChoices = useMemo(() => {
     if (!structuredPresetActive) {
       return [];
     }
-    const supportedModelKeys = new Set(studioPresetSupportedModels(currentPreset, models));
-      return models
+    const supportedModelKeys = new Set(
+      studioPresetSupportedModels(currentPreset, models),
+    );
+    return models
       .filter((model) => supportedModelKeys.has(model.key))
       .map(studioComposerModelChoice);
   }, [currentPreset, models, structuredPresetActive]);
-  const showStructuredPresetModelPicker = structuredPresetActive && structuredPresetModelChoices.length > 1;
-  const selectedProjectMetric = selectedProject ? (
-    <div className="studio-project-metric hidden md:flex items-center overflow-hidden rounded-[14px]">
-      <button
-        type="button"
-        onClick={() => openProjectWorkspace(selectedProject.project_id)}
-        className="inline-flex h-10 items-center gap-2 px-3 text-[0.72rem] font-semibold transition"
-        aria-label={`Open project ${selectedProject.name}`}
-      >
-        <span className="studio-project-metric-icon inline-flex h-5 w-5 items-center justify-center rounded-full">
-          <FolderPlus className="size-3.5" />
-        </span>
-        <span>{selectedProject.name}</span>
-      </button>
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation();
-          openProjectWorkspace(null);
-        }}
-        className="studio-project-metric-close inline-flex h-10 items-center justify-center px-3 transition"
-        aria-label="Exit project workspace"
-        title="Exit project workspace"
-      >
-        <X className="size-3.5" />
-      </button>
-    </div>
-  ) : null;
-
   const expandStudioComposer = useCallback(() => {
     setDesktopComposerCollapsed(false);
-    setMobileComposerCollapsed((collapsed) => mobileComposerCollapsedForProgrammaticExpand(isCoarsePointerDevice(), collapsed));
+    setMobileComposerCollapsed((collapsed) =>
+      mobileComposerCollapsedForProgrammaticExpand(
+        isCoarsePointerDevice(),
+        collapsed,
+      ),
+    );
   }, [setMobileComposerCollapsed]);
 
   function revealComposer(options: StudioComposerRevealOptions = {}) {
     setDesktopComposerCollapsed(false);
-    setMobileComposerCollapsed((collapsed) => mobileComposerCollapsedForProgrammaticExpand(isCoarsePointerDevice(), collapsed));
+    setMobileComposerCollapsed((collapsed) =>
+      mobileComposerCollapsedForProgrammaticExpand(
+        isCoarsePointerDevice(),
+        collapsed,
+      ),
+    );
 
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
@@ -620,14 +673,18 @@ export function MediaStudio({
   }
 
   function applyEnhancementPrompt() {
-    const nextPrompt = enhancePreview?.final_prompt_used || enhancePreview?.enhanced_prompt;
+    const nextPrompt =
+      enhancePreview?.final_prompt_used || enhancePreview?.enhanced_prompt;
     if (!nextPrompt) {
       return false;
     }
     setDesktopComposerCollapsed(false);
     setPrompt(nextPrompt);
     setEnhanceDialogOpen(false);
-    setFormMessage({ tone: "healthy", text: "Loaded the enhanced prompt into the composer." });
+    setFormMessage({
+      tone: "healthy",
+      text: "Loaded the enhanced prompt into the composer.",
+    });
     return true;
   }
   openEnhanceDialogProxyRef.current = openEnhanceDialog;
@@ -638,20 +695,35 @@ export function MediaStudio({
     void router.push(enhanceSetupHref);
   };
 
-  async function loadPresetIntoStudio(presetIdOrKey: string, presetDetail?: MediaPreset | null) {
+  async function loadPresetIntoStudio(
+    presetIdOrKey: string,
+    presetDetail?: MediaPreset | null,
+  ) {
     try {
-      const hydratedPreset = presetDetail ?? await fetchStudioPresetDetail(presetIdOrKey);
-      setHydratedStudioPresets((current) => mergeStudioPresetDetail(current, hydratedPreset));
+      const hydratedPreset =
+        presetDetail ?? (await fetchStudioPresetDetail(presetIdOrKey));
+      const targetModelKey = resolveStudioPresetTargetModel(
+        hydratedPreset, modelKey, null, enabledStudioModels,
+      );
+      if (!enabledStudioModels.some((model) => model.key === targetModelKey)) {
+        throw new Error("This preset has no enabled compatible model. Enable a compatible model in Settings before using it.");
+      }
+      setHydratedStudioPresets((current) =>
+        mergeStudioPresetDetail(current, hydratedPreset),
+      );
       applyPresetSelection(hydratedPreset.preset_id ?? hydratedPreset.key, {
-        preferredModelKey: modelKey,
+        preferredModelKey: targetModelKey,
         presetOverride: hydratedPreset,
       });
     } catch (error) {
       setFormMessage({
         tone: "danger",
-        text: error instanceof Error ? error.message : "Unable to load preset details.",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Unable to load preset details.",
       });
-      return;
+      throw error;
     }
     overlayUnlockScrollOverrideRef.current = 0;
     setPresetBrowserOpen(false);
@@ -661,26 +733,27 @@ export function MediaStudio({
     setSelectedReferencePreview(null);
     setOpenPicker(null);
     revealComposer({ focusPresetField: true, scroll: false });
-    setFormMessage({ tone: "healthy", text: "Preset loaded into the composer." });
+    setFormMessage({
+      tone: "healthy",
+      text: "Preset loaded into the composer.",
+    });
   }
 
   useEffect(() => {
     pollJobProxyRef.current = pollJob;
     pollBatchProxyRef.current = pollBatch;
   }, [pollBatch, pollJob]);
-  const composerInputRail = resolveStudioComposerInputRail({
-    structuredPresetActive,
-    seedanceComposer,
-    standardComposerUsesExplicitSlots: standardComposerLayout.usesExplicitSlots,
-    maxImageInputs,
-    maxVideoInputs,
-    maxAudioInputs,
-  });
   const dedicatedImageReferenceRailActive = composerInputRail === "multi-image";
-  const standardComposerSlots = standardComposerLayout.slots.filter((slot) => slot.visible);
-  const standardComposerSectionTitle = standardComposerSlots.some((slot) => slot.role === "driving_video")
+  const standardComposerSlots = standardComposerLayout.slots.filter(
+    (slot) => slot.visible,
+  );
+  const standardComposerSectionTitle = standardComposerSlots.some(
+    (slot) => slot.role === "driving_video",
+  )
     ? "Motion inputs"
-    : standardComposerSlots.some((slot) => slot.role === "start_frame" || slot.role === "end_frame")
+    : standardComposerSlots.some(
+          (slot) => slot.role === "start_frame" || slot.role === "end_frame",
+        )
       ? "Frames"
       : standardComposerSlots.length > 0
         ? "Input"
@@ -688,12 +761,19 @@ export function MediaStudio({
   const {
     selectedReferencePreview,
     referenceLibraryTarget,
+    referenceLibraryReturnFocus,
     setSelectedReferencePreview,
     setReferenceLibraryTarget,
     openReferencePreview,
     openContextualReferenceLibrary,
-    handleReferenceLibrarySelect,
+    referenceLibraryProps,
+    openComposerReferenceLibrary,
+    openPresetSlotReferenceLibrary,
+    openStandardSlotReferenceLibrary,
   } = useStudioReferenceLibrary({
+    capacity: studioReferenceLibraryCapacity(composer.derived),
+    assignPresetSlotAsset,
+    addGalleryAssetAsAttachment,
     canOpenReferenceLibrary,
     structuredPresetActive,
     structuredPresetImageSlots,
@@ -704,296 +784,52 @@ export function MediaStudio({
     effectiveSeedanceMode,
     standardComposerUsesExplicitSlots: standardComposerLayout.usesExplicitSlots,
     standardComposerSlots,
-    orderedImageInputCount: orderedImageInputs.length,
+    orderedImageInputs,
     dedicatedImageReferenceRailActive,
     setOpenPicker,
     setFormMessage,
     assignPresetSlotReference,
-    clearSourceAsset,
     addReferenceMediaAsAttachment,
-    orderedImageInputSourceAt: (slotIndex) => orderedImageInputs[slotIndex]?.source ?? null,
+    orderedImageReplacement,
   });
-  const studioHarnessFixtures = useMemo<StudioTestFixtureControls>(() => {
-    const closeStudioOverlays = () => {
-      setSelectedFailedJobId(null);
-      setSelectedAssetId(null);
-      setSelectedMediaLightboxOpen(false);
-      setSelectedReferencePreview(null);
-      setReferenceLibraryTarget(null);
-      setPresetBrowserOpen(false);
-      setProjectBrowserOpen(false);
-    };
-    const prepareComposerFixture = () => {
-      closeStudioOverlays();
-      setDesktopComposerCollapsed(false);
-      setMobileComposerCollapsed(false);
-      setSelectedPresetId("");
-      setSelectedPromptIds([]);
-      setPresetInputValues({});
-      setPresetSlotStates({});
-      setOptionValues({});
-      setValidation(null);
-      setOpenPicker(null);
-      setPromptReferenceDismissed(false);
-      setPromptHasFocus(false);
-      setPromptCursorIndex(null);
-      setStudioHarnessFixtureState(null);
-    };
-    const findMultiImageModel = () =>
-      models.find(
-        (model) =>
-          model.studio_exposed !== false &&
-          !model.key.startsWith("seedance") &&
-          modelInputLimit(model, "image_inputs") > 1 &&
-          modelInputLimit(model, "video_inputs") === 0 &&
-          modelInputLimit(model, "audio_inputs") === 0,
-      );
-    const findSeedanceModel = () =>
-      models.find((model) => model.studio_exposed !== false && model.key.startsWith("seedance-2.0"));
-    const findStandardModel = () =>
-      models.find(
-        (model) =>
-          model.studio_exposed !== false &&
-          modelInputLimit(model, "image_inputs") > 0 &&
-          modelInputLimit(model, "image_inputs") <= 2 &&
-          modelInputLimit(model, "video_inputs") === 0 &&
-          modelInputLimit(model, "audio_inputs") === 0 &&
-          !model.key.startsWith("seedance"),
-      );
-    const findMotionControlModel = (preferredKey = "kling-3.0-motion") =>
-      models.find((model) => model.studio_exposed !== false && model.key === preferredKey) ??
-      models.find((model) => model.studio_exposed !== false && (model.input_patterns ?? []).includes("motion_control"));
-
-    return {
-      reset: () => {
-        setStudioHarnessFixtureState(null);
-        setPromptHasFocus(false);
-        setPromptCursorIndex(null);
-        setPromptReferenceDismissed(false);
-        clearComposer();
-        closeStudioOverlays();
-        setDesktopComposerCollapsed(false);
-        setMobileComposerCollapsed((collapsed) => mobileComposerCollapsedForProgrammaticExpand(isCoarsePointerDevice(), collapsed));
-      },
-      mountPromptReferencePicker: () => {
-        const targetModel = findMultiImageModel();
-        if (!targetModel) {
-          return { ok: false, reason: "No non-Seedance multi-image Studio model is available." };
-        }
-        prepareComposerFixture();
-        clearSourceAsset();
-        setModelKey(targetModel.key);
-        setAttachments([
-          buildStudioHarnessAttachment(1, "images"),
-          buildStudioHarnessAttachment(2, "images"),
-        ]);
-        const nextPrompt = "Blend this concept with @image";
-        setPrompt(nextPrompt);
-        setPromptCursorIndex(nextPrompt.length);
-        setPromptHasFocus(true);
-        return { ok: true };
-      },
-      mountComposerEnhanceSetup: () => {
-        prepareComposerFixture();
-        setPrompt("Enhance this neon observatory scene.");
-        setStudioHarnessFixtureState({ composerEnhanceMode: "setup" });
-        return { ok: true };
-      },
-      mountComposerEnhanceDisabled: () => {
-        prepareComposerFixture();
-        setPrompt("Enhance this glass castle portrait.");
-        setStudioHarnessFixtureState({ composerEnhanceMode: "disabled" });
-        return { ok: true };
-      },
-      mountContextPanels: () => {
-        closeStudioOverlays();
-        setStudioHarnessFixtureState({ contextPanels: true });
-        setLocalJobs([
-          {
-            job_id: "studio-fixture-job-1",
-            model_key: currentModel?.key ?? modelKey,
-            status: "completed",
-            raw_prompt: "Fixture job used only to mount Studio context panel chrome.",
-            created_at: "2026-06-18T00:00:00.000Z",
-            provider_task_id: "local-fixture",
-          } as MediaJob,
-        ]);
-        if (prompts[0]?.prompt_id) {
-          setSelectedPromptIds([prompts[0].prompt_id]);
-        }
-        setValidation({
-          state: "ready",
-          resolved_system_prompt: {
-            rendered_system_prompt: "Fixture preflight text for context-panel visual verification.",
-          },
-        } as MediaValidationResponse);
-        return { ok: true };
-      },
-      mountGalleryEmptyState: () => {
-        closeStudioOverlays();
-        setStudioHarnessFixtureState({ galleryEmpty: true });
-        setLocalAssets([]);
-        setLocalJobs([]);
-        gallery.actions.setLocalBatches([]);
-        setOptimisticBatches([]);
-        activateGalleryKindFilter("all");
-        setGalleryModelFilter("all");
-        return { ok: true };
-      },
-      mountMotionControlVideo: (preferredKey = "kling-3.0-motion") => {
-        const targetModel = findMotionControlModel(preferredKey);
-        if (!targetModel) {
-          return { ok: false, reason: "No motion-control Studio model is available." };
-        }
-        prepareComposerFixture();
-        setModelKey(targetModel.key);
-        setAttachments([
-          buildStudioHarnessAttachment(1, "images"),
-          buildStudioHarnessMotionVideoAttachment(),
-        ]);
-        setOptionValues({ character_orientation: "image", mode: "720p" });
-        setOutputCount(1);
-        setPrompt("Motion-control fixture with a 20.083333 second driving video.");
-        return { ok: true };
-      },
-      mountMobileInputs: (mode = "multi-image") => {
-        prepareComposerFixture();
-        if (mode === "seedance") {
-          const targetModel = findSeedanceModel();
-          if (!targetModel) {
-            return { ok: false, reason: "No Seedance Studio model is available." };
-          }
-          setModelKey(targetModel.key);
-          setAttachments([
-            buildStudioHarnessAttachment(1, "images", "first_frame"),
-            buildStudioHarnessAttachment(2, "images", "reference"),
-            buildStudioHarnessAttachment(3, "videos", "reference"),
-            buildStudioHarnessAttachment(4, "audios", "reference"),
-          ]);
-          setPrompt("Seedance fixture using @image1 @video1 @audio1.");
-          return { ok: true };
-        }
-        if (mode === "standard") {
-          const targetModel = findStandardModel();
-          if (!targetModel) {
-            return { ok: false, reason: "No standard image-input Studio model is available." };
-          }
-          setModelKey(targetModel.key);
-          setAttachments([]);
-          setPrompt("Standard input fixture.");
-          return { ok: true };
-        }
-        const targetModel = findMultiImageModel();
-        if (!targetModel) {
-          return { ok: false, reason: "No multi-image Studio model is available." };
-        }
-        setModelKey(targetModel.key);
-        setAttachments([
-          buildStudioHarnessAttachment(1, "images"),
-          buildStudioHarnessAttachment(2, "images"),
-        ]);
-        setPrompt("Multi-image mobile fixture.");
-        return { ok: true };
-      },
-    };
+  const { requestReferenceRemoval, cancelReferenceRemoval, referenceRemovalDialog } =
+    useStudioGuidanceReferenceRemoval(
+      orderedImageInputs,
+      clearOrderedImageInput,
+      composerShellRef,
+    );
+  const closeStudioOverlays = useCallback(() => {
+    cancelReferenceRemoval();
+    setSelectedFailedJobId(null);
+    setSelectedAssetId(null);
+    setSelectedMediaLightboxOpen(false);
+    setSelectedReferencePreview(null);
+    setReferenceLibraryTarget(null);
+    setReferencesExpanded(false);
+    setPresetBrowserOpen(false);
+    setProjectBrowserOpen(false);
   }, [
-    activateGalleryKindFilter,
-    clearComposer,
-    clearSourceAsset,
-    currentModel?.key,
-    gallery.actions,
-    modelKey,
-    models,
-    prompts,
-    setAttachments,
-    setGalleryModelFilter,
-    setLocalAssets,
-    setLocalJobs,
-    setMobileComposerCollapsed,
-    setModelKey,
-    setOpenPicker,
-    setOptimisticBatches,
-    setOptionValues,
-    setOutputCount,
-    setPresetInputValues,
-    setPresetSlotStates,
-    setPrompt,
-    setSelectedAssetId,
-    setSelectedFailedJobId,
-    setSelectedMediaLightboxOpen,
-    setSelectedPresetId,
-    setSelectedPromptIds,
-    setValidation,
+    cancelReferenceRemoval,
     setReferenceLibraryTarget,
+    setSelectedAssetId,
+    setSelectedMediaLightboxOpen,
     setSelectedReferencePreview,
   ]);
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-    const hostname = window.location.hostname;
-    const localHost = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
-    if (!localHost) {
-      return;
-    }
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("studioTestHarness") !== "1") {
-      return;
-    }
-    const fixtureKey = params.get("studioFixture");
-    if (!fixtureKey || appliedStudioHarnessFixtureRef.current === fixtureKey) {
-      return;
-    }
-    appliedStudioHarnessFixtureRef.current = fixtureKey;
-    window.requestAnimationFrame(() => {
-      if (fixtureKey === "prompt-reference") {
-        studioHarnessFixtures.mountPromptReferencePicker();
-        return;
-      }
-      if (fixtureKey === "enhance-setup") {
-        studioHarnessFixtures.mountComposerEnhanceSetup();
-        return;
-      }
-      if (fixtureKey === "enhance-disabled") {
-        studioHarnessFixtures.mountComposerEnhanceDisabled();
-        return;
-      }
-      if (fixtureKey === "context-panels") {
-        studioHarnessFixtures.mountContextPanels();
-        return;
-      }
-      if (fixtureKey === "gallery-empty") {
-        studioHarnessFixtures.mountGalleryEmptyState();
-        return;
-      }
-      if (fixtureKey === "motion-control-video") {
-        studioHarnessFixtures.mountMotionControlVideo();
-        return;
-      }
-      if (fixtureKey === "motion-control-video-2-6") {
-        studioHarnessFixtures.mountMotionControlVideo("kling-2.6-motion");
-        return;
-      }
-      if (fixtureKey === "reference-library") {
-        setReferenceLibraryTarget({
-          type: "browse",
-          title: "Reference Library fixture",
-        });
-        return;
-      }
-      if (fixtureKey === "mobile-seedance") {
-        studioHarnessFixtures.mountMobileInputs("seedance");
-        return;
-      }
-      if (fixtureKey === "mobile-standard") {
-        studioHarnessFixtures.mountMobileInputs("standard");
-        return;
-      }
-      if (fixtureKey === "mobile-inputs") {
-        studioHarnessFixtures.mountMobileInputs("multi-image");
-      }
-    });
-  }, [studioHarnessFixtures]);
+  const studioHarnessFixtures = useStudioHarnessFixtures({
+    models,
+    prompts,
+    modelKey,
+    currentModelKey: currentModel?.key,
+    closeStudioOverlays,
+    setDesktopComposerCollapsed,
+    setPromptReferenceDismissed,
+    setPromptHasFocus,
+    setPromptCursorIndex,
+    setStudioHarnessFixtureState,
+    setReferenceLibraryTarget,
+    composerActions: composer.actions,
+    galleryActions: gallery.actions,
+  });
   const studioHandoffSnapshot = useStudioShellHandoffSnapshot({
     projectId: selectedProjectId,
     assetIds: localAssets.map((asset) => asset.asset_id),
@@ -1029,34 +865,63 @@ export function MediaStudio({
   });
   const promptReferenceMention =
     dedicatedImageReferenceRailActive && promptHasFocus
-      ? detectPromptReferenceMention(prompt, promptCursorIndex ?? promptInputRef.current?.selectionStart ?? prompt.length)
+      ? detectPromptReferenceMention(
+          prompt,
+          promptCursorIndex ??
+            promptInputRef.current?.selectionStart ??
+            prompt.length,
+        )
       : null;
   const promptReferenceChoices = useMemo(() => {
     if (!dedicatedImageReferenceRailActive) {
       return [];
     }
-    const normalizedQuery = (promptReferenceMention?.query ?? "").replace(/\s+/g, " ").trim();
+    const normalizedQuery = (promptReferenceMention?.query ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
     return orderedImageInputs
       .map((slot, index) => {
         const label = `Image reference ${index + 1}`;
-        const preview = orderedImageInputPreview(slot, label, `prompt-reference-${index + 1}`);
+        const preview = orderedImageInputPreview(
+          slot,
+          label,
+          `prompt-reference-${index + 1}`,
+        );
         return {
           id: `image-reference-${index + 1}`,
           label,
           token: `[image reference ${index + 1}]`,
           search: `${label.toLowerCase()} ref ${index + 1} image ${index + 1}`,
           preview,
-          visualUrl: orderedImageInputVisual(slot) ?? preview?.posterUrl ?? preview?.url ?? null,
+          visualUrl:
+            orderedImageInputVisual(slot) ??
+            preview?.posterUrl ??
+            preview?.url ??
+            null,
         };
       })
-      .filter((choice) => !normalizedQuery || choice.search.includes(normalizedQuery));
-  }, [dedicatedImageReferenceRailActive, orderedImageInputs, promptReferenceMention?.query]);
-  const promptReferencePickerOpen = Boolean(promptReferenceMention && promptReferenceChoices.length > 0 && !promptReferenceDismissed);
+      .filter(
+        (choice) => !normalizedQuery || choice.search.includes(normalizedQuery),
+      );
+  }, [
+    dedicatedImageReferenceRailActive,
+    orderedImageInputs,
+    promptReferenceMention?.query,
+  ]);
+  const promptReferencePickerOpen = Boolean(
+    promptReferenceMention &&
+    promptReferenceChoices.length > 0 &&
+    !promptReferenceDismissed,
+  );
 
   useEffect(() => {
     setPromptReferenceActiveIndex(0);
     setPromptReferenceDismissed(false);
-  }, [promptReferenceMention?.start, promptReferenceMention?.query, promptReferenceChoices.length]);
+  }, [
+    promptReferenceMention?.start,
+    promptReferenceMention?.query,
+    promptReferenceChoices.length,
+  ]);
 
   function syncPromptCursorIndex(target: HTMLTextAreaElement | null) {
     if (!target) {
@@ -1065,11 +930,17 @@ export function MediaStudio({
     setPromptCursorIndex(target.selectionStart ?? target.value.length);
   }
 
-  function applyPromptReferenceChoice(choice: (typeof promptReferenceChoices)[number] | null) {
+  function applyPromptReferenceChoice(
+    choice: (typeof promptReferenceChoices)[number] | null,
+  ) {
     if (!choice || !promptReferenceMention) {
       return;
     }
-    const nextPromptState = applyPromptReferenceMention(prompt, promptReferenceMention, choice.token);
+    const nextPromptState = applyPromptReferenceMention(
+      prompt,
+      promptReferenceMention,
+      choice.token,
+    );
     expandStudioComposer();
     setPrompt(nextPromptState.prompt);
     setPromptCursorIndex(nextPromptState.caretIndex);
@@ -1079,51 +950,133 @@ export function MediaStudio({
         return;
       }
       input.focus();
-      input.setSelectionRange(nextPromptState.caretIndex, nextPromptState.caretIndex);
+      input.setSelectionRange(
+        nextPromptState.caretIndex,
+        nextPromptState.caretIndex,
+      );
     });
   }
 
+  const referenceManagerProps = {
+    modelLabel: currentModel?.label ?? "Selected model",
+    expanded: referencesExpanded,
+    suspended: [
+      selectedReferencePreview,
+      referenceLibraryTarget,
+      referenceRemovalDialog,
+    ].some(Boolean),
+    onExpandedChange: setReferencesExpanded,
+    isDragActive,
+    onSetDragActive: setIsDragActive,
+    onOpenPreview: openReferencePreview,
+    feedback: formMessage,
+    draftReferenceStatus,
+  };
+  const editorUpload = {
+    available: imageGuidance.editorCanAdd(
+      orderedImageInputs.length < maxImageInputs,
+    ),
+    onOpenLibrary: (trigger: HTMLButtonElement) =>
+      openComposerReferenceLibrary("images", "reference", trigger),
+    onPickFiles: (files: FileList | null, input: HTMLInputElement) => {
+      imageGuidance
+        .stageFiles((stageAllowed) =>
+          addFiles(files, { allowedKinds: ["images"], stageAllowed }),
+        )
+        .catch(reportActionError);
+      resetFileInputValue(input);
+    },
+  };
   const multiImageReferenceStrip = dedicatedImageReferenceRailActive ? (
     <StudioMultiImageReferenceStrip
-      imageLimitLabel={imageLimitLabel}
+      {...referenceManagerProps}
+      firstImageControls={
+        <StudioGuidanceTileControls
+          editor={imageGuidance}
+          onOpenEditor={(source) => {
+            setReferencesExpanded(false);
+            imageGuidance.open(source);
+          }}
+        />
+      }
+      imageLimit={maxImageInputs}
+      onOpenLibrary={(returnFocusTo, replacement) =>
+        openComposerReferenceLibrary(
+          "images",
+          "reference",
+          returnFocusTo,
+          replacement && orderedImageReplacement(replacement),
+        )
+      }
       orderedImageInputs={orderedImageInputs}
-      canAddMoreImages={canAddMoreImages}
-      isDragActive={isDragActive}
       buildOrderedImageInputPreview={orderedImageInputPreview}
-      onOpenPreview={openReferencePreview}
-      onClearOrderedImageInput={clearOrderedImageInput}
-      onSetDragActive={setIsDragActive}
-      onDropIntoSlot={(event, slotIndex) => void handleSourceTileDrop(event, slotIndex)}
+      onClearOrderedImageInput={(slot, index) =>
+        requestReferenceRemoval(
+          slot,
+          index,
+          imageGuidance.supportsEditor &&
+            Boolean(prompt.trim() || imageGuidance.guidance),
+        )
+      }
+      onDropIntoSlot={(event, slotIndex) =>
+        void handleSourceTileDrop(event, slotIndex)
+      }
       onAddImageFilesToOrderedSlot={addImageFilesToOrderedSlot}
+      onReplaceImageFile={replaceOrderedImageFile}
     />
   ) : null;
-  const motionControlVideoAsset = currentSourceAsset?.generation_kind === "video" ? currentSourceAsset : null;
-  const motionControlVideoAttachment =
-    motionControlVideoAsset ? null : attachments.find((attachment) => attachment.kind === "videos") ?? null;
-  const motionControlVideoPreview = motionControlVideoAsset
-    ? buildAssetReferencePreview(motionControlVideoAsset, "Driving video")
-    : buildAttachmentPreview(motionControlVideoAttachment, "Driving video", "motion-control-video");
+  const motionControlVideoAsset =
+    currentSourceAsset?.generation_kind === "video" ? currentSourceAsset : null;
+  const motionControlVideoAttachment = motionControlVideoAsset
+    ? null
+    : (attachments.find((attachment) => attachment.kind === "videos") ?? null);
   const motionControlVideoVisual = motionControlVideoAsset
-    ? mediaThumbnailUrl(motionControlVideoAsset) ?? mediaDisplayUrl(motionControlVideoAsset)
-    : motionControlVideoAttachment?.previewUrl ??
+    ? (mediaThumbnailUrl(motionControlVideoAsset) ??
+      mediaDisplayUrl(motionControlVideoAsset))
+    : (motionControlVideoAttachment?.previewUrl ??
       motionControlVideoAttachment?.referenceRecord?.thumb_url ??
       motionControlVideoAttachment?.referenceRecord?.stored_url ??
-      null;
-  function standardComposerSlotPreview(slot: StudioComposerSlot, previewKey: string) {
+      null);
+
+  function drivingVideoReplacement() {
+    return motionControlVideoAsset
+      ? {
+          claimSourceAsset: prepareSourceReplacement(
+            motionControlVideoAsset.asset_id,
+            clearSourceAsset,
+          ),
+        }
+      : { replaceAttachmentId: motionControlVideoAttachment?.id };
+  }
+
+  function standardComposerSlotPreview(
+    slot: StudioComposerSlot,
+    previewKey: string,
+  ) {
     if (slot.kind === "image") {
-      return orderedImageInputPreview(orderedImageInputs[slot.slotIndex] ?? null, slot.label, previewKey);
+      return orderedImageInputPreview(
+        orderedImageInputs[slot.slotIndex] ?? null,
+        slot.label,
+        previewKey,
+      );
     }
     if (slot.role === "driving_video") {
       return motionControlVideoAsset
         ? buildAssetReferencePreview(motionControlVideoAsset, slot.label)
-        : buildAttachmentPreview(motionControlVideoAttachment, slot.label, previewKey);
+        : buildAttachmentPreview(
+            motionControlVideoAttachment,
+            slot.label,
+            previewKey,
+          );
     }
     return null;
   }
 
   function standardComposerSlotVisual(slot: StudioComposerSlot) {
     if (slot.kind === "image") {
-      return orderedImageInputVisual(orderedImageInputs[slot.slotIndex] ?? null);
+      return orderedImageInputVisual(
+        orderedImageInputs[slot.slotIndex] ?? null,
+      );
     }
     if (slot.role === "driving_video") {
       return motionControlVideoVisual;
@@ -1154,60 +1107,86 @@ export function MediaStudio({
     replaceFilled = false,
   ) {
     if (slot.kind === "image") {
-      const currentSlot = orderedImageInputs[slot.slotIndex] ?? null;
-      // Replacing an image slot has to clear a source-asset-backed slot before the
-      // file add runs, otherwise the ordered attachment insert would duplicate it.
-      if (replaceFilled && currentSlot?.source === "asset") {
-        clearSourceAsset();
+      const currentSlot = orderedImageInputs[slot.slotIndex];
+      if (replaceFilled && currentSlot) {
+        replaceOrderedImageFile(fileList, currentSlot, input ?? null);
+      } else {
+        addImageFilesToOrderedSlot(fileList, slot.slotIndex, input);
       }
-      addImageFilesToOrderedSlot(fileList, slot.slotIndex, input, replaceFilled);
       return;
     }
     if (slot.role === "driving_video") {
-      if (replaceFilled) {
-        if (motionControlVideoAsset) {
-          clearSourceAsset();
-        } else if (motionControlVideoAttachment) {
-          removeAttachment(motionControlVideoAttachment.id);
-        }
-      }
-      addFiles(fileList, { allowedKinds: ["videos"] });
+      addFiles(fileList, {
+        allowedKinds: ["videos"],
+        ...(replaceFilled ? drivingVideoReplacement() : {}),
+      }).catch(reportActionError);
       resetFileInputValue(input ?? null);
     }
   }
 
-  const composerMediaInteractionProps = {
-    buildAttachmentPreview,
-    standardComposerSlotPreview,
-    standardComposerSlotVisual,
+  const standardSlotRailProps: StudioStandardSlotRailProps = {
+    slots: standardComposerSlots,
+    isDragActive,
+    buildPreview: standardComposerSlotPreview,
+    resolveVisualUrl: standardComposerSlotVisual,
+    isAssetBackedImageSlot: (slot) =>
+      slot.kind === "image" &&
+      orderedImageInputs[slot.slotIndex]?.source === "asset",
     onSetDragActive: setIsDragActive,
-    onSetFormWarning: (text: string) => setFormMessage({ tone: "warning", text }),
+    onSlotDrop: (event, slot) =>
+      handleSourceTileDrop(event, slot.slotIndex, slot),
+    onOpenPreview: openReferencePreview,
+    onOpenSlotLibrary: (slot, trigger) =>
+      slot.kind === "video"
+        ? openComposerReferenceLibrary(
+            "videos",
+            null,
+            trigger,
+            drivingVideoReplacement(),
+          )
+        : openStandardSlotReferenceLibrary(slot, trigger),
+    onClearSlot: clearStandardComposerSlot,
+    onPickFiles: addFilesToStandardComposerSlot,
   };
 
-  const sourceAttachmentStrip = composerInputRail === "seedance" || composerInputRail === "standard" ? (
-    <StudioSourceAttachmentStrip
-      inputRail={composerInputRail}
-      isDragActive={isDragActive}
-      seedanceFirstFrameAttachment={seedanceFirstFrameAttachment}
-      seedanceLastFrameAttachment={seedanceLastFrameAttachment}
-      standardComposerSlots={standardComposerSlots}
-      orderedImageInputs={orderedImageInputs}
-      mobileAddTileClassName={mobileAddTileClassName}
-      mobileAddTilePlusIconClassName={mobileAddTilePlusIconClassName}
-      {...composerMediaInteractionProps}
-      onDropIntoSourceSlot={(event, slotIndex, slot) => void handleSourceTileDrop(event, slotIndex, slot)}
-      onOpenPreview={openReferencePreview}
-      onRemoveAttachment={removeAttachment}
-      onClearStandardComposerSlot={clearStandardComposerSlot}
-      onPickStandardComposerSlotFiles={addFilesToStandardComposerSlot}
-      onAddFiles={(files, options) => { addFiles(files, options).catch(reportActionError); }}
-      onResetFileInput={resetFileInputValue}
-    />
-  ) : null;
+  const stageComposerFiles: StudioAddFilesHandler = (files, options) => {
+    addFiles(files, options).catch(reportActionError);
+  };
+  const composerMediaInteractionProps = {
+    isDragActive,
+    seedanceFirstFrameAttachment,
+    seedanceLastFrameAttachment,
+    buildAttachmentPreview,
+    standardSlotRailProps,
+    onDropIntoSourceSlot: handleSourceTileDrop,
+    onSetDragActive: setIsDragActive,
+    onSetFormWarning: (text: string) =>
+      setFormMessage({ tone: "warning", text }),
+    onOpenPreview: openReferencePreview,
+    onRemoveAttachment: removeAttachment,
+    onAddFiles: stageComposerFiles,
+    onResetFileInput: resetFileInputValue,
+  };
+
+  const sourceAttachmentStrip =
+    composerInputRail === "seedance" || composerInputRail === "standard" ? (
+      <StudioSourceAttachmentStrip
+        inputRail={composerInputRail}
+        {...composerMediaInteractionProps}
+        onOpenFrameLibrary={(role, returnFocusTo, replacement) =>
+          openComposerReferenceLibrary(
+            "images",
+            role,
+            returnFocusTo,
+            replacement,
+          )
+        }
+      />
+    ) : null;
   const seedanceReferenceStrip =
-    seedanceComposer ? (
+    composerInputRail === "seedance" ? (
       <StudioSeedanceReferenceStrip
-        isDragActive={isDragActive}
+        {...referenceManagerProps}
         referenceImages={seedanceReferenceImages}
         referenceVideos={seedanceReferenceVideos}
         referenceAudios={seedanceReferenceAudios}
@@ -1215,80 +1194,80 @@ export function MediaStudio({
         maxVideoReferences={maxVideoInputs}
         maxAudioReferences={maxAudioInputs}
         buildAttachmentPreview={buildAttachmentPreview}
-        onSetDragActive={setIsDragActive}
-        onReferenceDrop={(event, kind) => void handleSeedanceReferenceDrop(event, kind)}
-        onOpenPreview={openReferencePreview}
+        onReferenceDrop={handleSeedanceReferenceDrop}
+        onOpenLibrary={openComposerReferenceLibrary}
         onRemoveAttachment={removeAttachment}
-        onAddFiles={(files, options) => { addFiles(files, options).catch(reportActionError); }}
+        onAddFiles={stageComposerFiles}
         onResetFileInput={resetFileInputValue}
       />
     ) : null;
-  const mobileInputsSection = !structuredPresetActive ? (
-    <StudioMobileInputsContent
-      inputRail={composerInputRail}
-      effectiveSeedanceMode={effectiveSeedanceMode}
-      imageLimitLabel={imageLimitLabel}
-      orderedImageInputs={orderedImageInputs}
-      canAddMoreImages={canAddMoreImages}
-      isDragActive={isDragActive}
-      seedanceFirstFrameAttachment={seedanceFirstFrameAttachment}
-      seedanceLastFrameAttachment={seedanceLastFrameAttachment}
-      seedanceReferenceImages={seedanceReferenceImages}
-      seedanceReferenceVideos={seedanceReferenceVideos}
-      seedanceReferenceAudios={seedanceReferenceAudios}
-      maxImageReferences={maxImageInputs}
-      maxVideoReferences={maxVideoInputs}
-      maxAudioReferences={maxAudioInputs}
-      standardComposerSectionTitle={standardComposerSectionTitle}
-      standardComposerSummaryLabel={standardComposerLayout.summaryLabel}
-      standardComposerSlots={standardComposerSlots}
-      mobileAddTileClassName={mobileAddTileClassName}
-      mobileAddTilePlusIconClassName={mobileAddTilePlusIconClassName}
-      buildOrderedImageInputPreview={orderedImageInputPreview}
-      {...composerMediaInteractionProps}
-      onDropIntoSourceSlot={(event, slotIndex, slot) => void handleSourceTileDrop(event, slotIndex, slot)}
-      onSeedanceReferenceDrop={(event, kind) => void handleSeedanceReferenceDrop(event, kind)}
-      onOpenPreview={openReferencePreview}
-      onClearOrderedImageInput={clearOrderedImageInput}
-      onRemoveAttachment={removeAttachment}
-      onClearStandardComposerSlot={clearStandardComposerSlot}
-      onPickStandardComposerSlotFiles={addFilesToStandardComposerSlot}
-      onAddFiles={(files, options) => { addFiles(files, options).catch(reportActionError); }}
-      onAddImageFilesToOrderedSlot={addImageFilesToOrderedSlot}
-      onResetFileInput={resetFileInputValue}
-    />
-  ) : null;
+  const referenceInputs = multiImageReferenceStrip ?? seedanceReferenceStrip;
+  const mobileInputsSection =
+    !structuredPresetActive && !dedicatedImageReferenceRailActive ? (
+      <StudioMobileInputsContent
+        inputRail={composerInputRail}
+        effectiveSeedanceMode={effectiveSeedanceMode}
+        standardComposerSectionTitle={standardComposerSectionTitle}
+        standardComposerSummaryLabel={standardComposerLayout.summaryLabel}
+        mobileAddTilePlusIconClassName={mobileAddTilePlusIconClassName}
+        {...composerMediaInteractionProps}
+      />
+    ) : null;
+
+  const composerInputs = useSeedanceComposerInputs({
+    seedance: seedanceComposer,
+    effectiveMode: effectiveSeedanceMode,
+    referenceInputs,
+    sourceAttachmentStrip,
+    mobileInputsContent: mobileInputsSection,
+  });
 
   useEffect(() => {
     setHasMounted(true);
-    setDesktopComposerCollapsed(window.localStorage.getItem(STUDIO_COMPOSER_COLLAPSED_STORAGE_KEY) === "1");
+    setDesktopComposerCollapsed(
+      window.localStorage.getItem(STUDIO_COMPOSER_COLLAPSED_STORAGE_KEY) ===
+        "1",
+    );
   }, []);
 
   useEffect(() => {
     if (!hasMounted) {
       return;
     }
-    window.localStorage.setItem(STUDIO_COMPOSER_COLLAPSED_STORAGE_KEY, desktopComposerCollapsed ? "1" : "0");
+    window.localStorage.setItem(
+      STUDIO_COMPOSER_COLLAPSED_STORAGE_KEY,
+      desktopComposerCollapsed ? "1" : "0",
+    );
   }, [desktopComposerCollapsed, hasMounted]);
 
   useEffect(() => {
-    setOutputCount((current) => Math.min(Math.max(1, current), modelMaxOutputs));
-  }, [modelMaxOutputs]);
+    setOutputCount((current) =>
+      Math.min(Math.max(1, current), modelMaxOutputs),
+    );
+  }, [modelMaxOutputs, setOutputCount]);
 
   const lockingOverlayOpen =
     Boolean(selectedAssetId) ||
     studioSettingsOpen ||
     presetBrowserOpen ||
+    (Boolean(referenceInputs) && referencesExpanded) ||
     selectedMediaLightboxOpen ||
     Boolean(selectedReferencePreview) ||
-    Boolean(referenceLibraryTarget);
+    [referenceLibraryTarget, imageGuidance.source, referenceRemovalDialog].some(
+      Boolean,
+    );
 
   const isTypingTarget = useCallback((target: EventTarget | null) => {
     if (!(target instanceof HTMLElement)) {
       return false;
     }
     const tagName = target.tagName.toLowerCase();
-    return target.isContentEditable || tagName === "input" || tagName === "textarea" || tagName === "select";
+    return (
+      target.isContentEditable ||
+      tagName === "input" ||
+      tagName === "textarea" ||
+      tagName === "select"
+    );
   }, []);
 
   useEffect(() => {
@@ -1303,7 +1282,8 @@ export function MediaStudio({
     const previousBodyRight = document.body.style.right;
     const previousBodyWidth = document.body.style.width;
     const previousHtmlOverflow = document.documentElement.style.overflow;
-    const previousHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+    const previousHtmlOverscroll =
+      document.documentElement.style.overscrollBehavior;
     document.body.style.overflow = "hidden";
     document.body.style.position = "fixed";
     document.body.style.top = `-${scrollY}px`;
@@ -1322,44 +1302,87 @@ export function MediaStudio({
       document.body.style.right = previousBodyRight;
       document.body.style.width = previousBodyWidth;
       document.documentElement.style.overflow = previousHtmlOverflow;
-      document.documentElement.style.overscrollBehavior = previousHtmlOverscroll;
+      document.documentElement.style.overscrollBehavior =
+        previousHtmlOverscroll;
       window.scrollTo(0, restoreScrollY);
     };
   }, [lockingOverlayOpen]);
 
-  useEffect(() => {
-    if (!selectedAsset) {
-      setPendingGalleryStep(null);
-      return;
-    }
-    const currentIndex = visibleGalleryAssetIds.findIndex((assetId) => String(assetId) === String(selectedAsset.asset_id));
-    if (currentIndex === -1) {
-      setPendingGalleryStep(null);
-      return;
-    }
-
-    if (pendingGalleryStep === "next") {
-      if (currentIndex < visibleGalleryAssetIds.length - 1) {
-        const nextAssetId = visibleGalleryAssetIds[currentIndex + 1];
-        if (nextAssetId != null) {
-          setPendingGalleryStep(null);
-          setSelectedFailedJobId(null);
-          setSelectedAssetId(nextAssetId);
-          return;
-        }
+  const selectedGalleryIndex = visibleGalleryAssetIds.findIndex(
+    (assetId) =>
+      selectedAsset !== null &&
+      String(assetId) === String(selectedAsset.asset_id),
+  );
+  const hasNextGalleryPage =
+    activeGalleryHasMore &&
+    selectedGalleryIndex === visibleGalleryAssetIds.length - 1;
+  const navigateSelectedGalleryAsset = useCallback(
+    (direction: 1 | -1) => {
+      const galleryLength = visibleGalleryAssetIds.length;
+      if (selectedGalleryIndex < 0 || galleryLength < 2) {
+        return false;
       }
-      if (!activeGalleryHasMore && !activeGalleryLoadingMore) {
+      if (direction === 1 && hasNextGalleryPage) {
+        if (!activeGalleryLoadingMore && pendingGalleryStep == null) {
+          setPendingGalleryStep("next");
+          loadMoreActiveGalleryAssets().catch(reportActionError);
+        }
+        return true;
+      }
+      const nextIndex =
+        (selectedGalleryIndex + direction + galleryLength) % galleryLength;
+      const nextAssetId = visibleGalleryAssetIds[nextIndex];
+      if (
+        String(nextAssetId) ===
+        String(visibleGalleryAssetIds[selectedGalleryIndex])
+      ) {
+        return false;
+      }
+      setSelectedFailedJobId(null);
+      setSelectedAssetId(nextAssetId);
+      return true;
+    },
+    [
+      activeGalleryLoadingMore,
+      hasNextGalleryPage,
+      loadMoreActiveGalleryAssets,
+      pendingGalleryStep,
+      selectedGalleryIndex,
+      setSelectedAssetId,
+      visibleGalleryAssetIds,
+    ],
+  );
+
+  useEffect(() => {
+    if (selectedGalleryIndex < 0) {
+      setPendingGalleryStep(null);
+      return;
+    }
+    if (pendingGalleryStep === "next") {
+      const nextAssetId = visibleGalleryAssetIds[selectedGalleryIndex + 1];
+      if (nextAssetId != null) {
+        setPendingGalleryStep(null);
+        setSelectedFailedJobId(null);
+        setSelectedAssetId(nextAssetId);
+      } else if (!activeGalleryHasMore && !activeGalleryLoadingMore) {
         setPendingGalleryStep(null);
       }
       return;
     }
-
     if (visibleGalleryAssetIds.length < 2) {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      if (
+        [
+          event.defaultPrevented,
+          event.altKey,
+          event.ctrlKey,
+          event.metaKey,
+          event.shiftKey,
+        ].includes(true)
+      ) {
         return;
       }
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
@@ -1368,23 +1391,9 @@ export function MediaStudio({
       if (isTypingTarget(event.target)) {
         return;
       }
-      if (event.key === "ArrowRight" && currentIndex === visibleGalleryAssetIds.length - 1 && activeGalleryHasMore) {
+      if (navigateSelectedGalleryAsset(event.key === "ArrowRight" ? 1 : -1)) {
         event.preventDefault();
-        if (!activeGalleryLoadingMore && pendingGalleryStep == null) {
-          setPendingGalleryStep("next");
-          void loadMoreActiveGalleryAssets();
-        }
-        return;
       }
-      const direction = event.key === "ArrowRight" ? 1 : -1;
-      const nextIndex = (currentIndex + direction + visibleGalleryAssetIds.length) % visibleGalleryAssetIds.length;
-      const nextAssetId = visibleGalleryAssetIds[nextIndex];
-      if (nextAssetId == null || String(nextAssetId) === String(selectedAsset.asset_id)) {
-        return;
-      }
-      event.preventDefault();
-      setSelectedFailedJobId(null);
-      setSelectedAssetId(nextAssetId);
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -1392,17 +1401,55 @@ export function MediaStudio({
   }, [
     activeGalleryHasMore,
     activeGalleryLoadingMore,
-    loadMoreActiveGalleryAssets,
+    isTypingTarget,
+    navigateSelectedGalleryAsset,
     pendingGalleryStep,
-    selectedAsset,
+    selectedGalleryIndex,
     setSelectedAssetId,
     visibleGalleryAssetIds,
-    isTypingTarget,
   ]);
 
+  const openGraphStudio = useCallback(() => {
+    void router.push(
+      graphReturnTargetRef.current?.href ?? buildGraphStudioHref(),
+    );
+  }, [router]);
+
   useEffect(() => {
+    if (graphReturnTargetRef.current?.pathname !== pathname) {
+      const params = new URLSearchParams(window.location.search);
+      graphReturnTargetRef.current = {
+        pathname,
+        href: buildGraphStudioHref(params.get("graphTab")),
+      };
+    }
+
+    const shortcutHandlers = {
+      "open-graph": openGraphStudio,
+      "open-projects": () => {
+        setOpenPicker(null);
+        setProjectBrowserOpen(true);
+      },
+      "open-presets": () => {
+        setOpenPicker(null);
+        setPresetBrowserOpen(true);
+      },
+      "open-settings": () => {
+        void router.push(buildStudioScopedHref("/settings", selectedProjectId));
+      },
+      "open-library": openContextualReferenceLibrary,
+      "toggle-composer": toggleDesktopComposer,
+    };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      if (
+        [
+          event.defaultPrevented,
+          event.altKey,
+          event.ctrlKey,
+          event.metaKey,
+          event.shiftKey,
+        ].includes(true)
+      ) {
         return;
       }
       const action = resolveStudioShortcutAction({
@@ -1411,78 +1458,40 @@ export function MediaStudio({
         typing: isTypingTarget(event.target),
         overlayOpen: lockingOverlayOpen,
       });
-      if (action === "open-graph") {
-        event.preventDefault();
-        void router.push(graphReturnHref);
+      if (!action) return;
+      if (
+        action === "toggle-composer" &&
+        [
+          event.repeat,
+          event.isComposing,
+          projectBrowserOpen,
+          enhanceDialogOpen,
+          Boolean(selectedFailedJobId),
+          window.innerWidth < 768,
+        ].includes(true)
+      ) {
         return;
       }
-      if (action === "open-projects") {
-        event.preventDefault();
-        setProjectBrowserOpen(true);
-        return;
-      }
-      if (action === "open-presets") {
-        event.preventDefault();
-        setPresetBrowserOpen(true);
-        return;
-      }
-      if (action === "open-settings") {
-        event.preventDefault();
-        void router.push(buildStudioScopedHref("/settings", selectedProjectId));
-        return;
-      }
-      if (action === "open-library") {
-        event.preventDefault();
-        openContextualReferenceLibrary();
-      }
+      event.preventDefault();
+      shortcutHandlers[action]();
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
-    graphReturnHref,
+    enhanceDialogOpen,
     isTypingTarget,
     lockingOverlayOpen,
+    pathname,
+    openGraphStudio,
     openContextualReferenceLibrary,
+    projectBrowserOpen,
     router,
+    selectedFailedJobId,
     selectedProjectId,
+    setOpenPicker,
+    toggleDesktopComposer,
   ]);
-
-  const navigateSelectedGalleryAsset = useCallback(
-    (direction: 1 | -1) => {
-      if (!selectedAsset || visibleGalleryAssetIds.length < 2) {
-        return false;
-      }
-      const currentIndex = visibleGalleryAssetIds.findIndex((assetId) => String(assetId) === String(selectedAsset.asset_id));
-      if (currentIndex === -1) {
-        return false;
-      }
-      if (direction === 1 && currentIndex === visibleGalleryAssetIds.length - 1 && activeGalleryHasMore) {
-        if (!activeGalleryLoadingMore && pendingGalleryStep == null) {
-          setPendingGalleryStep("next");
-          void loadMoreActiveGalleryAssets();
-        }
-        return true;
-      }
-      const nextIndex = (currentIndex + direction + visibleGalleryAssetIds.length) % visibleGalleryAssetIds.length;
-      const nextAssetId = visibleGalleryAssetIds[nextIndex];
-      if (nextAssetId == null || String(nextAssetId) === String(selectedAsset.asset_id)) {
-        return false;
-      }
-      setSelectedFailedJobId(null);
-      setSelectedAssetId(nextAssetId);
-      return true;
-    },
-    [
-      activeGalleryHasMore,
-      activeGalleryLoadingMore,
-      loadMoreActiveGalleryAssets,
-      pendingGalleryStep,
-      selectedAsset,
-      setSelectedAssetId,
-      visibleGalleryAssetIds,
-    ],
-  );
 
   function handleSourceTileDrop(
     event: React.DragEvent<HTMLElement>,
@@ -1492,136 +1501,147 @@ export function MediaStudio({
     event.preventDefault();
     event.stopPropagation();
     setIsDragActive(false);
-    const galleryAssetId = event.dataTransfer.getData("application/x-bumblebee-media-asset-id");
-    if (standardSlot) {
-      if (galleryAssetId) {
-        const asset = findMediaAssetById(galleryAssetId, localAssets, favoriteAssets) ?? null;
-        if (!asset) {
-          setFormMessage({ tone: "danger", text: "The dragged gallery asset could not be found." });
-          return;
-        }
-        if (standardSlot.kind === "image") {
-          if (asset.generation_kind !== "image") {
-            setFormMessage({ tone: "danger", text: `${standardSlot.label} only accepts image assets.` });
-            return;
-          }
-          if (slotIndex > orderedImageInputs.length) {
-            setFormMessage({ tone: "warning", text: "Fill the earlier image slot first." });
-            return;
-          }
-          if (slotIndex === 0) {
-            const currentSlot = orderedImageInputs[0] ?? null;
-            if (currentSlot && currentSlot.source !== "asset") {
-              clearOrderedImageInput(currentSlot);
-            }
-            useAssetAsSource(asset, false);
-            return;
-          }
-          void addGalleryAssetAsAttachment(asset, null, ["images"], {
-            insertImageIndex: Math.min(slotIndex, orderedImageInputs.length),
-            replaceImageIndex: slotIndex,
-          });
-          return;
-        }
-        if (asset.generation_kind !== "video") {
-          setFormMessage({ tone: "danger", text: `${standardSlot.label} only accepts video assets.` });
-          return;
-        }
-        if (motionControlVideoAsset) {
-          clearSourceAsset();
-        } else if (motionControlVideoAttachment) {
-          removeAttachment(motionControlVideoAttachment.id);
-        }
-        void addGalleryAssetAsAttachment(asset, null, ["videos"]);
-        return;
-      }
-      if (standardSlot.kind === "image") {
-        if (slotIndex > orderedImageInputs.length) {
-          setFormMessage({ tone: "warning", text: "Fill the earlier image slot first." });
-          return;
-        }
-        const currentSlot = orderedImageInputs[slotIndex] ?? null;
-        if (currentSlot?.source === "asset") {
-          clearSourceAsset();
-        }
-        addFiles(event.dataTransfer.files, {
-          allowedKinds: ["images"],
-          insertImageIndex: Math.min(slotIndex, orderedImageInputs.length),
-          replaceImageIndex: slotIndex,
-        });
-        return;
-      }
-      stageDroppedDrivingVideo(event.dataTransfer.files);
-      return;
-    }
-    if (galleryAssetId) {
-      const asset = findMediaAssetById(galleryAssetId, localAssets, favoriteAssets) ?? null;
-      if (!asset) {
-        setFormMessage({ tone: "danger", text: "The dragged gallery asset could not be found." });
-        return;
-      }
-      if (explicitMotionControlSlots) {
-        if (slotIndex === 0) {
-          if (asset.generation_kind !== "image") {
-            setFormMessage({ tone: "danger", text: "The motion image slot only accepts image assets." });
-            return;
-          }
-          useAssetAsSource(asset, false);
-          return;
-        }
-        if (asset.generation_kind !== "video") {
-          setFormMessage({ tone: "danger", text: "The motion video slot only accepts video assets." });
-          return;
-        }
-        if (motionControlVideoAsset) {
-          clearSourceAsset();
-        } else if (motionControlVideoAttachment) {
-          removeAttachment(motionControlVideoAttachment.id);
-        }
-        void addGalleryAssetAsAttachment(asset, null, ["videos"]);
-        return;
-      }
-      if (asset.generation_kind !== "image") {
-        setFormMessage({ tone: "danger", text: "Only image cards can be staged as source media." });
-        return;
-      }
-      if (slotIndex > orderedImageInputs.length) {
-        setFormMessage({ tone: "warning", text: "Fill the earlier image slot first." });
-        return;
-      }
-      if (seedanceComposer) {
-        const role = slotIndex === 0 ? "first_frame" : "last_frame";
-        void addGalleryAssetAsAttachment(asset, role);
-        return;
-      }
-      if (slotIndex === 0) {
-        useAssetAsSource(asset, false);
-        return;
-      }
-      void addGalleryAssetAsAttachment(asset);
-      return;
-    }
-    if (seedanceComposer) {
-      if (slotIndex > 0 && !seedanceFirstFrameAttachment) {
-        setFormMessage({ tone: "warning", text: "Add a start frame before the end frame." });
-        return;
-      }
-      addFiles(event.dataTransfer.files, {
-        role: slotIndex === 0 ? "first_frame" : "last_frame",
-        allowedKinds: ["images"],
+    const galleryAssetId = event.dataTransfer.getData(
+      "application/x-bumblebee-media-asset-id",
+    );
+    const asset = findMediaAssetById(
+      galleryAssetId || null,
+      localAssets,
+      favoriteAssets,
+    );
+    if (galleryAssetId && !asset) {
+      setFormMessage({
+        tone: "danger",
+        text: "The dragged gallery asset could not be found.",
       });
       return;
     }
-    if (explicitMotionControlSlots) {
-      if (slotIndex === 0) {
-        addFiles(event.dataTransfer.files, { allowedKinds: ["images"], insertImageIndex: 0 });
+    const filledReference = dedicatedImageReferenceRailActive
+      ? orderedImageInputs[slotIndex]
+      : undefined;
+    if (standardSlot) {
+      if (asset) {
+        if (standardSlot.kind === "image") {
+          if (asset.generation_kind !== "image") {
+            setFormMessage({
+              tone: "danger",
+              text: `${standardSlot.label} only accepts image assets.`,
+            });
+            return;
+          }
+          if (slotIndex > orderedImageInputs.length) {
+            setFormMessage({
+              tone: "warning",
+              text: "Fill the earlier image slot first.",
+            });
+            return;
+          }
+          const currentSlot = orderedImageInputs[slotIndex];
+          if (slotIndex === 0) {
+            if (currentSlot && currentSlot.source !== "asset") {
+              clearOrderedImageInput(currentSlot);
+            }
+            stageAssetAsSource(asset, false);
+            return;
+          }
+          addGalleryAssetAsAttachment(
+            asset,
+            null,
+            ["images"],
+            currentSlot
+              ? orderedImageReplacement(currentSlot)
+              : { insertImageIndex: slotIndex },
+          ).catch(reportActionError);
+          return;
+        }
+        if (asset.generation_kind !== "video") {
+          setFormMessage({
+            tone: "danger",
+            text: `${standardSlot.label} only accepts video assets.`,
+          });
+          return;
+        }
+        addGalleryAssetAsAttachment(
+          asset,
+          null,
+          ["videos"],
+          drivingVideoReplacement(),
+        ).catch(reportActionError);
         return;
       }
-      stageDroppedDrivingVideo(event.dataTransfer.files);
+      addFilesToStandardComposerSlot(
+        standardSlot,
+        event.dataTransfer.files,
+        null,
+        true,
+      );
       return;
     }
-    if ((dedicatedImageReferenceRailActive || explicitVideoImageSlots) && slotIndex > orderedImageInputs.length) {
-      setFormMessage({ tone: "warning", text: "Fill the earlier image slot first." });
+    if (seedanceComposer && slotIndex > 0 && !seedanceFirstFrameAttachment) {
+      setFormMessage({
+        tone: "warning",
+        text: "Add a start frame before the end frame.",
+      });
+      return;
+    }
+    const seedanceFrameRole = slotIndex === 0 ? "first_frame" : "last_frame";
+    const seedanceFrame =
+      slotIndex === 0
+        ? seedanceFirstFrameAttachment
+        : seedanceLastFrameAttachment;
+    if (asset) {
+      if (asset.generation_kind !== "image") {
+        setFormMessage({
+          tone: "danger",
+          text: "Only image cards can be staged as source media.",
+        });
+        return;
+      }
+      if (slotIndex > orderedImageInputs.length) {
+        setFormMessage({
+          tone: "warning",
+          text: "Fill the earlier image slot first.",
+        });
+        return;
+      }
+      if (seedanceComposer) {
+        addGalleryAssetAsAttachment(asset, seedanceFrameRole, ["images"], {
+          replaceAttachmentId: seedanceFrame?.id,
+        }).catch(reportActionError);
+        return;
+      }
+      if (filledReference) {
+        addGalleryAssetAsAttachment(
+          asset,
+          null,
+          ["images"],
+          orderedImageReplacement(filledReference),
+        ).catch(reportActionError);
+        return;
+      }
+      if (slotIndex === 0) {
+        stageAssetAsSource(asset, false);
+        return;
+      }
+      addGalleryAssetAsAttachment(asset).catch(reportActionError);
+      return;
+    }
+    if (seedanceComposer) {
+      addFiles(event.dataTransfer.files, {
+        role: seedanceFrameRole,
+        allowedKinds: ["images"],
+        replaceAttachmentId: seedanceFrame?.id,
+      }).catch(reportActionError);
+      return;
+    }
+    if (
+      (dedicatedImageReferenceRailActive || explicitVideoImageSlots) &&
+      slotIndex > orderedImageInputs.length
+    ) {
+      setFormMessage({
+        tone: "warning",
+        text: "Fill the earlier image slot first.",
+      });
       return;
     }
     if (explicitVideoImageSlots) {
@@ -1635,12 +1655,19 @@ export function MediaStudio({
       });
       return;
     }
+    if (filledReference) {
+      void addFiles(Array.from(event.dataTransfer.files).slice(0, 1), {
+        allowedKinds: ["images"],
+        ...orderedImageReplacement(filledReference),
+      }).catch(reportActionError);
+      return;
+    }
     addFiles(
       event.dataTransfer.files,
       dedicatedImageReferenceRailActive
         ? { allowedKinds: ["images"], insertImageIndex: slotIndex }
         : undefined,
-    );
+    ).catch(reportActionError);
   }
 
   function handleSeedanceReferenceDrop(
@@ -1649,44 +1676,64 @@ export function MediaStudio({
   ) {
     event.preventDefault();
     setIsDragActive(false);
-    const galleryAssetId = event.dataTransfer.getData("application/x-bumblebee-media-asset-id");
+    const galleryAssetId = event.dataTransfer.getData(
+      "application/x-bumblebee-media-asset-id",
+    );
     if (galleryAssetId) {
-      const asset = findMediaAssetById(galleryAssetId, localAssets, favoriteAssets) ?? null;
+      const asset =
+        findMediaAssetById(galleryAssetId, localAssets, favoriteAssets) ?? null;
       if (!asset) {
-        setFormMessage({ tone: "danger", text: "The dragged gallery asset could not be found." });
+        setFormMessage({
+          tone: "danger",
+          text: "The dragged gallery asset could not be found.",
+        });
         return;
       }
-      void addGalleryAssetAsAttachment(asset, "reference", [allowedKind]);
+      addGalleryAssetAsAttachment(asset, "reference", [allowedKind]).catch(
+        reportActionError,
+      );
       return;
     }
-    addFiles(event.dataTransfer.files, { role: "reference", allowedKinds: [allowedKind] });
+    addFiles(event.dataTransfer.files, {
+      role: "reference",
+      allowedKinds: [allowedKind],
+    }).catch(reportActionError);
   }
 
-  function handlePresetSlotDrop(event: React.DragEvent<HTMLElement>, slotKey: string) {
+  function handlePresetSlotDrop(
+    event: React.DragEvent<HTMLElement>,
+    slotKey: string,
+  ) {
     event.preventDefault();
     expandStudioComposer();
-    const galleryAssetId = event.dataTransfer.getData("application/x-bumblebee-media-asset-id");
+    const galleryAssetId = event.dataTransfer.getData(
+      "application/x-bumblebee-media-asset-id",
+    );
     if (galleryAssetId) {
-      const asset = findMediaAssetById(galleryAssetId, localAssets, favoriteAssets) ?? null;
+      const asset =
+        findMediaAssetById(galleryAssetId, localAssets, favoriteAssets) ?? null;
       assignPresetSlotAsset(slotKey, asset);
       return;
     }
-    const droppedFile = Array.from(event.dataTransfer.files).find((file) => file.type.startsWith("image/")) ?? null;
+    const droppedFile =
+      Array.from(event.dataTransfer.files).find((file) =>
+        file.type.startsWith("image/"),
+      ) ?? null;
     assignPresetSlotFile(slotKey, droppedFile);
   }
 
-  function stageDroppedDrivingVideo(files: FileList) {
-    if (motionControlVideoAsset) clearSourceAsset();
-    else if (motionControlVideoAttachment) removeAttachment(motionControlVideoAttachment.id);
-    addFiles(files, { allowedKinds: ["videos"] }).catch(reportActionError);
-  }
-
-  function handleGalleryAssetDragStart(event: React.DragEvent<HTMLDivElement>, asset: MediaAsset | null) {
+  function handleGalleryAssetDragStart(
+    event: React.DragEvent<HTMLDivElement>,
+    asset: MediaAsset | null,
+  ) {
     if (!asset) {
       event.preventDefault();
       return;
     }
-    event.dataTransfer.setData("application/x-bumblebee-media-asset-id", String(asset.asset_id));
+    event.dataTransfer.setData(
+      "application/x-bumblebee-media-asset-id",
+      String(asset.asset_id),
+    );
     event.dataTransfer.effectAllowed = "copy";
     const preview = mediaThumbnailUrl(asset);
     if (preview && typeof document !== "undefined") {
@@ -1715,19 +1762,63 @@ export function MediaStudio({
     }
   }
 
-  function useAssetAsSource(asset: MediaAsset | null, animate = false) {
+  function openGalleryImageEditor(asset: MediaAsset, source: ImageEditorSource) {
+    const target = orderedImageInputs[0];
+    const replacedAttachmentId = target && target.source !== "asset"
+      ? orderedImageReplacement(target).replaceAttachmentId
+      : undefined;
+    if (replacedAttachmentId) removeAttachment(replacedAttachmentId);
+    stageSourceAsset(asset);
+    expandStudioComposer();
+    closeAssetInspector();
+    imageGuidance.open(source, () => restoreGalleryEditorTarget(replacedAttachmentId));
+  }
+
+  function restoreGalleryEditorTarget(replacedAttachmentId?: string) {
+    stageSourceAsset(currentSourceAsset);
+    if (!replacedAttachmentId) return;
+    setAttachments(attachments.map((attachment) => {
+      const { id, file, previewUrl } = attachment;
+      // Studio releases the old object URL when it removes the attachment.
+      return id === replacedAttachmentId && file && previewUrl?.startsWith("blob:")
+        ? { ...attachment, previewUrl: URL.createObjectURL(file) }
+        : attachment;
+    }));
+  }
+
+  function useAssetAsSource(
+    asset: MediaAsset | null,
+    animate = false,
+    requestConfirmation = confirmDroppedGalleryImageTargetChange,
+  ) {
     if (!asset) {
       return;
     }
-    if (!animate && !seedanceComposer && !structuredPresetActive && !canUseSourceAsset && !explicitVideoImageSlots && !dedicatedImageReferenceRailActive) {
-      setFormMessage({ tone: "warning", text: "The selected model is text-to-video only, so Studio is hiding source image inputs." });
+    if (
+      !animate &&
+      !seedanceComposer &&
+      !structuredPresetActive &&
+      !canUseSourceAsset &&
+      !explicitVideoImageSlots &&
+      !dedicatedImageReferenceRailActive
+    ) {
+      setFormMessage({
+        tone: "warning",
+        text: "The selected model is text-to-video only, so Studio is hiding source image inputs.",
+      });
       return;
     }
     setDesktopComposerCollapsed(false);
     if (animate && asset.generation_kind === "image") {
-      const animateTargetModel = resolveImageToVideoAnimationModel(models, currentModel);
+      const animateTargetModel = resolveImageToVideoAnimationModel(
+        models,
+        currentModel,
+      );
       if (!animateTargetModel) {
-        setFormMessage({ tone: "warning", text: "No image-to-video model is available for this image." });
+        setFormMessage({
+          tone: "warning",
+          text: "No image-to-video model is available for this image.",
+        });
         return;
       }
       stageSourceAsset(asset);
@@ -1736,25 +1827,20 @@ export function MediaStudio({
       }
       closeAssetInspector();
       setMobileComposerCollapsed(!isCoarsePointerDevice());
-      setFormMessage({ tone: "warning", text: "The selected image is now staged for the animate flow." });
+      setFormMessage({
+        tone: "warning",
+        text: "The selected image is now staged for the animate flow.",
+      });
       return;
     }
     if (explicitMotionControlSlots) {
-      if (asset.generation_kind === "video") {
-        if (motionControlVideoAsset) {
-          clearSourceAsset();
-        } else if (motionControlVideoAttachment) {
-          removeAttachment(motionControlVideoAttachment.id);
-        }
-        void addGalleryAssetAsAttachment(asset, null, ["videos"]);
-        closeAssetInspector();
-        setFormMessage({ tone: "warning", text: "The selected asset is now staged as the driving video." });
-        return;
-      }
       stageSourceAsset(asset);
       closeAssetInspector();
       setMobileComposerCollapsed(!isCoarsePointerDevice());
-      setFormMessage({ tone: "warning", text: "The selected asset is now staged as the source image." });
+      setFormMessage({
+        tone: "warning",
+        text: "The selected asset is now staged as the source image.",
+      });
       return;
     }
     if (seedanceComposer) {
@@ -1777,7 +1863,12 @@ export function MediaStudio({
       });
       return;
     }
-    if (structuredPresetActive && !animate && asset.generation_kind === "image" && structuredPresetImageSlots.length) {
+    if (
+      structuredPresetActive &&
+      !animate &&
+      asset.generation_kind === "image" &&
+      structuredPresetImageSlots.length
+    ) {
       const nextSlot =
         structuredPresetImageSlots.find((slot) => {
           const slotState = presetSlotStates[slot.key];
@@ -1785,9 +1876,26 @@ export function MediaStudio({
         }) ?? structuredPresetImageSlots[0];
       assignPresetSlotAsset(nextSlot.key, asset);
       closeAssetInspector();
-      setFormMessage({ tone: "warning", text: `${asset.prompt_summary ? "Image" : "Selected asset"} assigned to ${nextSlot.label}.` });
+      setFormMessage({
+        tone: "warning",
+        text: `${asset.prompt_summary ? "Image" : "Selected asset"} assigned to ${nextSlot.label}.`,
+      });
       return;
     }
+    const warning = galleryImageTargetChange(
+      imageGuidance,
+      asset,
+      orderedImageInputs,
+      Boolean(prompt.trim()),
+    );
+    if (warning) {
+      requestConfirmation(warning, () => attachGallerySource(asset, animate));
+      return;
+    }
+    attachGallerySource(asset, animate);
+  }
+
+  function attachGallerySource(asset: MediaAsset, animate: boolean) {
     // Keep the gallery asset in ordered slot zero so subsequent image attachments
     // are staged after it without duplicating the source.
     stageSourceAsset(asset);
@@ -1806,10 +1914,12 @@ export function MediaStudio({
     fileList: FileList | File[] | null,
     slotIndex: number,
     input?: HTMLInputElement | null,
-    replaceFilled = false,
   ) {
     if (slotIndex > orderedImageInputs.length) {
-      setFormMessage({ tone: "warning", text: "Fill the earlier image slot first." });
+      setFormMessage({
+        tone: "warning",
+        text: "Fill the earlier image slot first.",
+      });
       resetFileInputValue(input ?? null);
       return;
     }
@@ -1817,12 +1927,42 @@ export function MediaStudio({
     addFiles(fileList, {
       allowedKinds: ["images"],
       insertImageIndex: slotIndex,
-      replaceImageIndex: replaceFilled ? slotIndex : null,
-    });
+    }).catch(reportActionError);
     resetFileInputValue(input ?? null);
   }
 
-  function clearOrderedImageInput(slot: (typeof orderedImageInputs)[number] | null) {
+  function replaceOrderedImageFile(
+    files: FileList | File[] | null,
+    slot: (typeof orderedImageInputs)[number],
+    input: HTMLInputElement | null,
+  ) {
+    expandStudioComposer();
+    addFiles(files, {
+      allowedKinds: ["images"],
+      ...orderedImageReplacement(slot),
+    }).catch(reportActionError);
+    resetFileInputValue(input);
+  }
+
+  function orderedImageReplacement(slot: (typeof orderedImageInputs)[number]) {
+    return slot.source === "asset"
+      ? {
+          claimSourceAsset: prepareSourceReplacement(
+            slot.asset.asset_id,
+            clearSourceAsset,
+          ),
+        }
+      : {
+          replaceAttachmentId:
+            slot.source === "reference"
+              ? slot.attachmentId
+              : slot.attachment.id,
+        };
+  }
+
+  function clearOrderedImageInput(
+    slot: (typeof orderedImageInputs)[number] | null,
+  ) {
     if (!slot) {
       return;
     }
@@ -1832,7 +1972,9 @@ export function MediaStudio({
       return;
     }
     if (slot.source === "reference") {
-      const match = attachments.find((attachment) => attachment.id === slot.attachmentId);
+      const match = attachments.find(
+        (attachment) => attachment.id === slot.attachmentId,
+      );
       if (match) {
         removeAttachment(match.id);
       }
@@ -1841,27 +1983,29 @@ export function MediaStudio({
     removeAttachment(slot.attachment.id);
   }
 
-  const { retryFailedJobInStudio, reviseSelectedAssetInStudio } = useStudioRestoreCoordination({
-    inspector,
-    composer,
-    selectedAssetJob,
-    models,
-    presets: studioPresetCatalog,
-    localAssets,
-    favoriteAssets,
-    selectedProjectId,
-    setSelectedProjectId,
-    studioHrefForProject,
-    setLocalAssets,
-    setLocalJobs,
-    upsertBatch,
-    setSelectedFailedJobId,
-    setSelectedAssetId,
-    setSelectedMediaLightboxOpen,
-    clearSelectedReferencePreview: () => setSelectedReferencePreview(null),
-    setFormMessage,
-    revealComposer,
-  });
+  const { retryFailedJobInStudio, reviseSelectedAssetInStudio } =
+    useStudioRestoreCoordination({
+      inspector,
+      composer,
+      retryJob,
+      selectedAssetJob,
+      models,
+      presets: studioPresetCatalog,
+      localAssets,
+      favoriteAssets,
+      selectedProjectId,
+      setSelectedProjectId,
+      studioHrefForProject,
+      setLocalAssets,
+      setLocalJobs,
+      upsertBatch,
+      setSelectedFailedJobId,
+      setSelectedAssetId,
+      setSelectedMediaLightboxOpen,
+      clearSelectedReferencePreview: () => setSelectedReferencePreview(null),
+      setFormMessage,
+      revealComposer,
+    });
 
   function clearGallerySelection() {
     resetInspector();
@@ -1883,261 +2027,363 @@ export function MediaStudio({
     toggleFavoritesFilter();
   }
 
-  const renderedGalleryTiles = studioHarnessFixtureState?.galleryEmpty ? [] : galleryTiles;
-  const renderedGalleryHasMore = studioHarnessFixtureState?.galleryEmpty ? false : activeGalleryHasMore;
-  const renderedGalleryLoadingMore = studioHarnessFixtureState?.galleryEmpty ? false : activeGalleryLoadingMore;
+  const renderedGalleryTiles = studioHarnessFixtureState?.galleryEmpty
+    ? []
+    : galleryTiles;
+  const renderedGalleryHasMore = studioHarnessFixtureState?.galleryEmpty
+    ? false
+    : activeGalleryHasMore;
+  const renderedGalleryLoadingMore = studioHarnessFixtureState?.galleryEmpty
+    ? false
+    : activeGalleryLoadingMore;
 
   const stageAssetAsSource = useAssetAsSource;
 
   function reportActionError(error: unknown) {
-    setFormMessage({ tone: "danger", text: error instanceof Error ? error.message : "Studio could not complete this action." });
+    setFormMessage({
+      tone: "danger",
+      text:
+        error instanceof Error
+          ? error.message
+          : "Studio could not complete this action.",
+    });
   }
+
+  const modelPickerLeadsComposer = immersive && !structuredPresetActive;
+  const modelPicker = (
+    <StudioComposerModelPicker
+      model={currentModel}
+      modelKey={modelKey}
+      modelIcons={modelIconByKey}
+      choices={enabledStudioModelChoices}
+      presetModelChoices={structuredPresetModelChoices}
+      structuredPresetActive={structuredPresetActive}
+      leading={modelPickerLeadsComposer}
+      open={openPicker === "model"}
+      onOpenChange={(open) => {
+        if (open) expandStudioComposer();
+        setOpenPicker(open ? "model" : null);
+      }}
+      onSelect={(value) => {
+        expandStudioComposer();
+        setModelKey(value);
+        if (!structuredPresetActive) {
+          setSelectedPresetId("");
+          setSelectedPromptIds([]);
+          setPresetInputValues({});
+          setPresetSlotStates({});
+        }
+        setValidation(null);
+      }}
+    />
+  );
+  const outputPicker = (
+    <StudioComposerOutputPicker
+      excludedFormats={imageGuidance.excludedFormats}
+      entries={compactOptionEntries}
+      value={requestOptions.output_format}
+      stillFormat={optionValues.studio_still_format}
+      onSelect={(format) => {
+        expandStudioComposer();
+        setOpenPicker(null);
+        updateOption("output_format", format);
+      }}
+    />
+  );
+  const modelAndOutput = <>{modelPicker}{outputPicker}</>;
+  const [leadingModelPicker, inlineModelPicker] = modelPickerLeadsComposer
+    ? [modelAndOutput, null]
+    : [null, modelAndOutput];
+
+  const composerPresetPicker = (
+    <StudioComposerPresetPicker
+      modelKey={modelKey}
+      modelPresets={modelPresets}
+      selectedPresetId={selectedPresetId}
+      structuredPresetActive={structuredPresetActive}
+      open={openPicker === "preset"}
+      onOpenChange={(open) => {
+        if (open) expandStudioComposer();
+        setOpenPicker(open ? "preset" : null);
+      }}
+      onSelect={(value, options) => {
+        expandStudioComposer();
+        applyPresetSelection(value, options);
+      }}
+    />
+  );
+
+  const renderStudioHeader = (actions?: ReactNode) => (
+    <StudioHeaderChrome
+      immersive={immersive}
+      placement={actions ? "browser" : "fixed"}
+      actions={actions}
+      libraryTriggerRef={actions ? undefined : studioLibraryTriggerRef}
+      apiHealthy={apiHealthy}
+      galleryModelFilter={galleryModelFilter}
+      models={models}
+      favoritesOnly={favoritesOnly}
+      galleryKindFilter={galleryKindFilter}
+      project={selectedProject}
+      remainingCredits={localRemainingCredits}
+      onOpenProjectWorkspace={(projectId) => {
+        setPresetBrowserOpen(false);
+        openProjectWorkspace(projectId);
+      }}
+      onOpenStudio={() => {
+        setPresetBrowserOpen(false);
+        clearGallerySelection();
+      }}
+      onOpenGraph={() => {
+        setPresetBrowserOpen(false);
+        openGraphStudio();
+      }}
+      onGalleryModelFilterChange={handleGalleryModelFilterChange}
+      onActivateGalleryKindFilter={handleGalleryKindFilterChange}
+      onToggleFavoritesFilter={handleFavoritesFilterToggle}
+      onOpenProjects={() => {
+        setPresetBrowserOpen(false);
+        setProjectBrowserOpen(true);
+      }}
+      onOpenPresets={() => setPresetBrowserOpen(true)}
+      onOpenLibrary={() => {
+        setPresetBrowserOpen(false);
+        openContextualReferenceLibrary();
+      }}
+      onOpenSettings={() =>
+        void router.push(buildStudioScopedHref("/settings", selectedProjectId))
+      }
+    />
+  );
 
   return (
     <div className={immersive ? "min-h-dvh" : "space-y-7"}>
-      <StudioCreateStage immersive={immersive}>
-          <StudioHeaderChrome
-            immersive={immersive}
-            apiHealthy={apiHealthy}
-            galleryModelFilter={galleryModelFilter}
-            models={models}
-            favoritesOnly={favoritesOnly}
-            galleryKindFilter={galleryKindFilter}
-            projectWorkspaceActive={Boolean(selectedProject)}
-            metrics={
-              !selectedAsset ? (
-                <div className="hidden items-center gap-2 md:flex">
-                  {selectedProjectMetric}
-                  <StudioCreditMetrics remaining={formattedRemainingCredits} estimated={estimatedCredits} />
-                </div>
-              ) : null
-            }
-            onGalleryModelFilterChange={handleGalleryModelFilterChange}
-            onActivateGalleryKindFilter={handleGalleryKindFilterChange}
-            onToggleFavoritesFilter={handleFavoritesFilterToggle}
-            onOpenProjects={() => setProjectBrowserOpen(true)}
-            onOpenPresets={() => setPresetBrowserOpen(true)}
-            onOpenLibrary={openContextualReferenceLibrary}
-            onOpenSettings={() => void router.push(buildStudioScopedHref("/settings", selectedProjectId))}
-          />
+      <StudioCreateStage
+        immersive={immersive}
+        composerCollapsed={desktopComposerCollapsed}
+        inspectorOpen={Boolean(selectedAsset)}
+        onToggleComposerCollapsed={toggleDesktopComposer}
+      >
+        <div hidden={presetBrowserOpen}>{renderStudioHeader()}</div>
 
-          <StudioGallery
-            apiHealthy={apiHealthy}
-            immersive={immersive}
-            galleryTiles={renderedGalleryTiles}
-            activeGalleryHasMore={renderedGalleryHasMore}
-            firstGalleryPageFailed={gallery.state.firstGalleryPageFailed}
-            activeGalleryLoadingMore={renderedGalleryLoadingMore}
-            selectedAssetId={selectedAssetId}
-            favoriteAssetIdBusy={favoriteAssetIdBusy}
-            galleryLoadMoreRef={galleryLoadMoreRef}
-            onLoadMore={() => { loadMoreActiveGalleryAssets().catch(reportActionError); }}
-            onSelectAsset={(assetId) => {
-              setSelectedFailedJobId(null);
-              setSelectedAssetId(assetId);
-            }}
-            onSelectFailedJob={(jobId) => {
-              setSelectedMediaLightboxOpen(false);
-              setSelectedAssetId(null);
-              setSelectedFailedJobId(jobId);
-            }}
-            onDragAsset={handleGalleryAssetDragStart}
-            onToggleFavorite={(asset) => { toggleAssetFavorite(asset).catch(reportActionError); }}
-          />
+        <StudioGallery
+          apiHealthy={apiHealthy}
+          immersive={immersive}
+          galleryTiles={renderedGalleryTiles}
+          activeGalleryHasMore={renderedGalleryHasMore}
+          firstGalleryPageFailed={gallery.state.firstGalleryPageFailed}
+          activeGalleryLoadingMore={renderedGalleryLoadingMore}
+          selectedAssetId={selectedAssetId}
+          favoriteAssetIdBusy={favoriteAssetIdBusy}
+          galleryLoadMoreRef={galleryLoadMoreRef}
+          onLoadMore={() => {
+            loadMoreActiveGalleryAssets().catch(reportActionError);
+          }}
+          onSelectAsset={(assetId) => {
+            setSelectedFailedJobId(null);
+            setSelectedAssetId(assetId);
+          }}
+          onSelectFailedJob={(jobId) => {
+            setSelectedMediaLightboxOpen(false);
+            setSelectedAssetId(null);
+            setSelectedFailedJobId(jobId);
+          }}
+          onDragAsset={handleGalleryAssetDragStart}
+          onToggleFavorite={(asset) => {
+            toggleAssetFavorite(asset).catch(reportActionError);
+          }}
+        />
 
-          {!selectedAsset ? (
-            <>
-              <div ref={composerShellRef}>
-                <StudioComposer
-                  immersive={immersive}
-                  composerCollapsed={desktopComposerCollapsed}
-                  mobileComposerCollapsed={mobileComposerCollapsed}
-                  mobileComposerExpanded={mobileComposerExpanded}
-                  currentModelLabel={currentModel?.label ?? "Select a model"}
-                  formattedRemainingCredits={formattedRemainingCredits}
-                  estimatedCredits={estimatedCredits}
-                  structuredPresetActive={structuredPresetActive}
-                  presetLabel={currentPreset?.label ?? null}
-                  externalTopContent={
-                    multiImageReferenceStrip || seedanceReferenceStrip ? (
-                      <div className="hidden space-y-3 md:block">
-                        {multiImageReferenceStrip ?? seedanceReferenceStrip}
-                      </div>
-                    ) : null
-                  }
-                  mobileInputsContent={mobileInputsSection}
-                  sourceAttachmentStrip={sourceAttachmentStrip}
-                  floatingComposerStatus={floatingComposerStatus}
-                  onToggleCollapsed={() => setMobileComposerCollapsed((current) => !current)}
-                  onToggleComposerCollapsed={() => setDesktopComposerCollapsed((current) => !current)}
-                >
-                  {structuredPresetActive ? (
-                    <StudioStructuredPresetComposer
-                      preset={currentPreset}
-                      imageSlots={structuredPresetImageSlots}
-                      textFields={structuredPresetTextFields}
-                      slotStates={presetSlotStates}
-                      inputValues={presetInputValues}
-                      localAssets={localAssets ?? []}
-                      favoriteAssets={favoriteAssets ?? []}
-                      onPresetInputValuesChange={(nextValues) => {
-                        expandStudioComposer();
-                        setPresetInputValues(nextValues);
-                      }}
-                      onAssignSlotFile={(slotKey, file) => {
-                        expandStudioComposer();
-                        assignPresetSlotFile(slotKey, file);
-                      }}
-                      onClearSlot={(slotKey) => {
-                        expandStudioComposer();
-                        clearPresetSlot(slotKey);
-                      }}
-                      onDropSlot={handlePresetSlotDrop}
-                      onOpenPreview={openReferencePreview}
-                      onResetFileInput={resetFileInputValue}
-                    />
-	                  ) : (
-	                    <StudioPromptComposerBody
-	                      promptInputRef={promptInputRef}
-	                      prompt={prompt}
-	                      multiShotsEnabled={multiShotsEnabled}
-	                      promptReferencePickerOpen={promptReferencePickerOpen}
-	                      promptReferenceChoices={promptReferenceChoices}
-	                      promptReferenceActiveIndex={promptReferenceActiveIndex}
-	                      enhanceEnabledForModel={
-                          studioHarnessFixtureState?.composerEnhanceMode ? true : enhanceEnabledForModel
-                        }
-	                      enhanceConfiguredForModel={
-                          studioHarnessFixtureState?.composerEnhanceMode === "setup"
-                            ? false
-                            : studioHarnessFixtureState?.composerEnhanceMode === "disabled"
-                              ? true
-                              : enhanceConfiguredForModel
-                        }
-	                      enhanceHasSavedSystemPrompt={
-                          studioHarnessFixtureState?.composerEnhanceMode === "disabled"
-                            ? false
-                            : studioHarnessFixtureState?.composerEnhanceMode
-                              ? true
-                              : enhanceHasSavedSystemPrompt
-                        }
-	                      onPromptChange={(nextPrompt) => {
-                          expandStudioComposer();
-                          setPrompt(nextPrompt);
-                        }}
-	                      onPromptFocusChange={setPromptHasFocus}
-	                      onPromptReferenceDismissedChange={setPromptReferenceDismissed}
-	                      onPromptCursorSync={syncPromptCursorIndex}
-	                      onPromptReferenceActiveIndexChange={setPromptReferenceActiveIndex}
-	                      onApplyPromptReferenceChoice={applyPromptReferenceChoice}
-	                      onOpenEnhanceDialog={openEnhanceDialog}
-	                      onOpenEnhancementSetup={openEnhancementSetup}
-	                    />
-	                  )}
-              <StudioComposerControls
+        {!selectedAsset ? (
+          <>
+            <div id="studio-composer-shell" ref={composerShellRef} tabIndex={-1}>
+              <StudioComposer
+                immersive={immersive}
+                composerCollapsed={desktopComposerCollapsed}
+                mobileComposerCollapsed={mobileComposerCollapsed}
+                mobileComposerExpanded={mobileComposerExpanded}
+                currentModelLabel={currentModel?.label ?? "Select a model"}
+                formattedRemainingCredits={formattedRemainingCredits}
+                estimatedCredits={estimatedCredits}
                 structuredPresetActive={structuredPresetActive}
-                showStructuredPresetModelPicker={showStructuredPresetModelPicker}
-                openPicker={openPicker}
-                modelIconByKey={modelIconByKey}
-                currentModel={currentModel}
-                currentModelIcon={studioComposerModelIcon(currentModel)}
-                currentModelLabel={studioComposerModelLabel(currentModel?.label)}
-                modelKey={modelKey}
-                modelChoices={
-                  structuredPresetActive && showStructuredPresetModelPicker
-                    ? structuredPresetModelChoices
-                    : enabledStudioModelChoices
+                presetLabel={currentPreset?.label ?? null}
+                modelPicker={leadingModelPicker}
+                {...composerInputs}
+                floatingComposerStatus={floatingComposerStatus}
+                onToggleCollapsed={() =>
+                  setMobileComposerCollapsed((current) => !current)
                 }
-                selectedPresetId={selectedPresetId}
-                modelPresets={modelPresets}
-                modelMaxOutputs={modelMaxOutputs}
-                outputCount={outputCount}
-                compactOptionEntries={compactOptionEntries}
-                optionValues={optionValues}
-                inferredInputPattern={inferredInputPattern}
-                canSubmit={canSubmit}
-                generateButtonLabel={generateButtonLabel}
-                onOpenPickerChange={(pickerId) => {
-                  if (pickerId) {
+                onToggleComposerCollapsed={toggleDesktopComposer}
+              >
+                {structuredPresetActive ? (
+                  <StudioStructuredPresetComposer
+                    preset={currentPreset}
+                    onOpenPresets={() => setPresetBrowserOpen(true)}
+                    imageSlots={structuredPresetImageSlots}
+                    textFields={structuredPresetTextFields}
+                    slotStates={presetSlotStates}
+                    inputValues={presetInputValues}
+                    localAssets={localAssets ?? []}
+                    favoriteAssets={favoriteAssets ?? []}
+                    onPresetInputValuesChange={(nextValues) => {
+                      expandStudioComposer();
+                      setPresetInputValues(nextValues);
+                    }}
+                    onAssignSlotFile={(slotKey, file) => {
+                      expandStudioComposer();
+                      assignPresetSlotFile(slotKey, file);
+                    }}
+                    onClearSlot={(slotKey) => {
+                      expandStudioComposer();
+                      clearPresetSlot(slotKey);
+                    }}
+                    onOpenSlotLibrary={openPresetSlotReferenceLibrary}
+                    onDropSlot={handlePresetSlotDrop}
+                    onOpenPreview={openReferencePreview}
+                    onResetFileInput={resetFileInputValue}
+                  />
+                ) : (
+                  <StudioPromptComposerBody
+                    promptInputRef={promptInputRef}
+                    prompt={prompt}
+                    multiShotsEnabled={multiShotsEnabled}
+                    multiShot={
+                      MULTI_SHOT_MODEL_KEYS.has(modelKey) &&
+                      compactOptionEntries.some(
+                        ([key]) => key === "multi_shots",
+                      )
+                        ? {
+                            script: multiShotScript,
+                            error: multiShotScriptError,
+                            duration: optionValues["duration"],
+                            onToggle: () => {
+                              expandStudioComposer();
+                              updateOption("multi_shots", !multiShotsEnabled);
+                            },
+                          }
+                        : undefined
+                    }
+                    promptReferencePickerOpen={promptReferencePickerOpen}
+                    promptReferenceChoices={promptReferenceChoices}
+                    promptReferenceActiveIndex={promptReferenceActiveIndex}
+                    enhanceEnabledForModel={
+                      studioHarnessFixtureState?.composerEnhanceMode
+                        ? true
+                        : enhanceEnabledForModel
+                    }
+                    enhanceConfiguredForModel={
+                      studioHarnessFixtureState?.composerEnhanceMode === "setup"
+                        ? false
+                        : studioHarnessFixtureState?.composerEnhanceMode ===
+                            "disabled"
+                          ? true
+                          : enhanceConfiguredForModel
+                    }
+                    enhanceHasSavedSystemPrompt={
+                      studioHarnessFixtureState?.composerEnhanceMode ===
+                      "disabled"
+                        ? false
+                        : studioHarnessFixtureState?.composerEnhanceMode
+                          ? true
+                          : enhanceHasSavedSystemPrompt
+                    }
+                    onPromptChange={(nextPrompt) => {
+                      expandStudioComposer();
+                      setPrompt(nextPrompt);
+                    }}
+                    onPromptFocusChange={setPromptHasFocus}
+                    onPromptReferenceDismissedChange={
+                      setPromptReferenceDismissed
+                    }
+                    onPromptCursorSync={syncPromptCursorIndex}
+                    onPromptReferenceActiveIndexChange={
+                      setPromptReferenceActiveIndex
+                    }
+                    onApplyPromptReferenceChoice={applyPromptReferenceChoice}
+                    onOpenEnhanceDialog={openEnhanceDialog}
+                    onOpenEnhancementSetup={openEnhancementSetup}
+                  />
+                )}
+                <StudioGuidanceSubmitNote editor={imageGuidance} validation={validation} />
+                <StudioComposerControls
+                  structuredPresetActive={structuredPresetActive}
+                  modelPicker={inlineModelPicker}
+                  openPicker={openPicker}
+                  modelKey={modelKey}
+                  presetPicker={immersive ? null : composerPresetPicker}
+                  showEstimate
+                  estimatedCredits={estimatedCredits}
+                  estimatedPrice={estimatedCostUsd}
+                  usageBasedPricing={usageBasedPricing}
+                  inputError={composer.derived.missingRequiredInputError ?? composer.derived.presetRequirementError}
+                  modelMaxOutputs={modelMaxOutputs}
+                  outputCount={outputCount}
+                  compactOptionEntries={compactOptionEntries}
+                  optionValues={requestOptions}
+                  draftOptionValues={optionValues}
+                  canSubmit={imageGuidance.canSubmit(canSubmit)}
+                  generateButtonLabel={generateButtonLabel}
+                  onOpenPickerChange={(pickerId) => {
+                    if (pickerId) {
+                      expandStudioComposer();
+                    }
+                    setOpenPicker(pickerId);
+                  }}
+                  onOutputCountChange={(nextOutputCount) => {
                     expandStudioComposer();
-                  }
-                  setOpenPicker(pickerId);
-                }}
-                onModelChange={(nextModelKey) => {
-                  expandStudioComposer();
-                  setModelKey(nextModelKey);
-                }}
-                onResetModelScopedSelection={() => {
-                  setSelectedPresetId("");
-                  setSelectedPromptIds([]);
-                  setPresetInputValues({});
-                  setPresetSlotStates({});
-                }}
-                onValidationChange={setValidation}
-                onPresetSelection={(value, options) => {
-                  expandStudioComposer();
-                  applyPresetSelection(value, options);
-                }}
-                onOutputCountChange={(nextOutputCount) => {
-                  expandStudioComposer();
-                  setOutputCount(nextOutputCount);
-                }}
-                onOptionChange={(optionKey, value) => {
-                  expandStudioComposer();
-                  updateOption(optionKey, value);
-                }}
-                onClear={() => {
-                  expandStudioComposer();
-                  clearComposer();
-                }}
-                onSubmit={() => {
-                  expandStudioComposer();
-                  void submitMedia("submit");
-                }}
-              />
-	              {(selectedPromptList.length || multiShotsEnabled) ? (
-                <div className="mt-4 grid gap-3 border-t border-[var(--border-soft)] pt-4">
-                  <div className="grid gap-2">
-                    {multiShotsEnabled ? (
-                      <div className="studio-composer-muted-tile rounded-[20px] px-4 py-3 text-sm text-[var(--text-muted)]">
-                        {multiShotScriptError ? (
-                          <span className="text-[var(--feedback-danger-text)]">{multiShotScriptError}</span>
-                        ) : (
-                          <span>
-                            Multi-shot script ready: {multiShotScript.shots.length} shot
-                            {multiShotScript.shots.length === 1 ? "" : "s"} · {multiShotScript.totalDuration}s total
-                          </span>
-                        )}
-                      </div>
-                    ) : null}
-                    {selectedPromptList.length ? (
-                      <div className="flex flex-wrap gap-2">
-                        {selectedPromptList.map((promptItem) => (
-                          <button
-                            key={promptItem.prompt_id}
-                            type="button"
-                            onClick={() => togglePrompt(promptItem.prompt_id)}
-                            className="studio-composer-muted-tile rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em]"
-                          >
-                            @{promptItem.key}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
+                    setOutputCount(nextOutputCount);
+                  }}
+                  onOptionChange={(optionKey, value) => {
+                    expandStudioComposer();
+                    updateOption(optionKey, value);
+                  }}
+                  onClear={() => {
+                    expandStudioComposer();
+                    clearComposer();
+                  }}
+                  onSubmit={() => {
+                    expandStudioComposer();
+                    void submitMedia("submit");
+                  }}
+                />
+                {selectedPromptList.length ? (
+                  <div className="mt-4 grid gap-3 border-t border-[var(--border-soft)] pt-4">
+                    <div className="grid gap-2">
+                      {selectedPromptList.length ? (
+                        <div className="flex flex-wrap gap-2">
+                          {selectedPromptList.map((promptItem) => (
+                            <button
+                              key={promptItem.prompt_id}
+                              type="button"
+                              onClick={() => togglePrompt(promptItem.prompt_id)}
+                              className="studio-composer-muted-tile rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em]"
+                            >
+                              @{promptItem.key}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              ) : null}
-                </StudioComposer>
-              </div>
-            </>
-          ) : null}
+                ) : null}
+              </StudioComposer>
+            </div>
+          </>
+        ) : null}
       </StudioCreateStage>
 
       <StudioEnhanceDialog
         open={enhanceDialogOpen}
         previewVisual={enhancementPreviewVisual}
-        userPrompt={(structuredPresetActive ? structuredPresetPromptPreview : prompt) || ""}
-        enhancedPrompt={enhancePreview?.final_prompt_used || enhancePreview?.enhanced_prompt || null}
+        userPrompt={
+          (structuredPresetActive ? structuredPresetPromptPreview : prompt) ||
+          ""
+        }
+        enhancedPrompt={
+          enhancePreview?.final_prompt_used ||
+          enhancePreview?.enhanced_prompt ||
+          null
+        }
         imageAnalysisText={enhanceImageAnalysisText}
         currentModelLabel={currentModel?.label ?? null}
         currentPresetLabel={currentPreset?.label ?? null}
@@ -2165,9 +2411,17 @@ export function MediaStudio({
         <StudioPresetBrowser
           presets={availableStudioPresets}
           models={models}
-          returnToHref={typeof window === "undefined" ? pathname : `${window.location.pathname}${window.location.search}`}
-          onClose={() => setPresetBrowserOpen(false)}
-          onSelectPreset={(preset) => { loadPresetIntoStudio(preset.preset_id ?? preset.key, preset).catch(reportActionError); }}
+          returnFocusFallback={studioLibraryTriggerRef}
+          returnToHref={
+            typeof window === "undefined"
+              ? pathname
+              : `${window.location.pathname}${window.location.search}`
+          }
+          onClose={() => {
+            setOpenPicker(null);
+            setPresetBrowserOpen(false);
+          }}
+          onSelectPreset={(preset) => loadPresetIntoStudio(preset.preset_id ?? preset.key, preset)}
         />
       ) : null}
 
@@ -2188,9 +2442,9 @@ export function MediaStudio({
       {referenceLibraryTarget ? (
         <StudioReferenceLibrary
           title={referenceLibraryTarget.title}
-          kind="image"
+          {...referenceLibraryProps}
+          returnFocusFallback={referenceLibraryReturnFocus}
           onClose={() => setReferenceLibraryTarget(null)}
-          onSelect={(reference) => { handleReferenceLibrarySelect(reference).catch(reportActionError); }}
         />
       ) : null}
 
@@ -2206,15 +2460,37 @@ export function MediaStudio({
 
       {selectedAsset ? (
         <StudioAssetInspector
-          suspended={[selectedMediaLightboxOpen, selectedReferencePreview].some(Boolean)}
+          imageEditorAction={galleryImageEditorAction(
+            imageGuidance,
+            selectedAsset,
+            orderedImageInputs,
+            openGalleryImageEditor,
+          )}
+          suspended={[selectedMediaLightboxOpen, selectedReferencePreview].some(
+            Boolean,
+          )}
           selectedAsset={selectedAsset}
+          selectedAssetModelLabel={
+            models.find((model) => model.key === selectedAsset.model_key)?.label
+          }
           selectedAssetDisplayVisual={selectedAssetDisplayVisual}
           selectedAssetPlaybackVisual={selectedAssetPlaybackVisual}
           selectedAssetPrompt={selectedAssetPrompt}
-          selectedAssetStructuredPresetActive={selectedAssetStructuredPresetActive}
-          selectedAssetPresetLabel={selectedAssetPreset?.label || selectedAsset.preset_key || "Preset"}
-          selectedAssetPresetLoadKey={selectedAssetPreset?.preset_id ?? selectedAssetPreset?.key ?? selectedAsset.preset_key ?? null}
-          selectedAssetPresetDescription={selectedAssetPreset?.description ?? null}
+          selectedAssetStructuredPresetActive={
+            selectedAssetStructuredPresetActive
+          }
+          selectedAssetPresetLabel={
+            selectedAssetPreset?.label || selectedAsset.preset_key || "Preset"
+          }
+          selectedAssetPresetLoadKey={
+            selectedAssetPreset?.preset_id ??
+            selectedAssetPreset?.key ??
+            selectedAsset.preset_key ??
+            null
+          }
+          selectedAssetPresetDescription={
+            selectedAssetPreset?.description ?? null
+          }
           selectedAssetPresetSlots={selectedAssetPresetSlots}
           selectedAssetPresetSlotValues={selectedAssetPresetSlotValues}
           selectedAssetPresetFields={selectedAssetPresetFields}
@@ -2231,7 +2507,9 @@ export function MediaStudio({
           onCopyPrompt={() => {
             copyPromptFromAsset(selectedAssetPrompt).catch(reportActionError);
           }}
-          onToggleFavorite={(asset) => { toggleAssetFavorite(asset).catch(reportActionError); }}
+          onToggleFavorite={(asset) => {
+            toggleAssetFavorite(asset).catch(reportActionError);
+          }}
           onUsePreset={(presetIdOrKey) => {
             closeAssetInspector();
             loadPresetIntoStudio(presetIdOrKey).catch(reportActionError);
@@ -2239,13 +2517,33 @@ export function MediaStudio({
           onOpenProject={openProjectWorkspace}
           onOpenReference={setSelectedReferencePreview}
           onMobileInspectorPromptOpenChange={setMobileInspectorPromptOpen}
-          onDownload={() => { downloadAsset(selectedAsset).catch(reportActionError); }}
-          onDismiss={() => { dismissAsset(selectedAsset.asset_id).catch(reportActionError); }}
+          onDownload={() => {
+            downloadAsset(selectedAsset).catch(reportActionError);
+          }}
+          onDismiss={() => {
+            dismissAsset(selectedAsset.asset_id).catch(reportActionError);
+          }}
           onAnimate={() => stageAssetAsSource(selectedAsset, true)}
-          onUseImage={() => stageAssetAsSource(selectedAsset, false)}
-          onRevise={() => { reviseSelectedAssetInStudio(selectedAsset).catch(reportActionError); }}
+          onUseImage={(requestConfirmation) =>
+            stageAssetAsSource(selectedAsset, false, requestConfirmation)
+          }
+          onRevise={() => {
+            reviseSelectedAssetInStudio(selectedAsset).catch(reportActionError);
+          }}
         />
       ) : null}
+
+      {referenceRemovalDialog}
+
+      <StudioComposerImageEditor
+        editor={imageGuidance}
+        orderedInputs={orderedImageInputs}
+        attachments={attachments}
+        upload={editorUpload}
+        suspended={Boolean(referenceLibraryTarget)}
+        prompt={prompt}
+        onPromptChange={setPrompt}
+      />
 
       {selectedFailedJob ? (
         <StudioFailedJobInspector
@@ -2253,8 +2551,13 @@ export function MediaStudio({
           prompt={selectedFailedJobPrompt}
           imageReferences={selectedFailedJobImageReferences}
           onClose={() => setSelectedFailedJobId(null)}
-          onDismiss={() => { dismissJob(selectedFailedJob.job_id).catch(reportActionError); }}
-          onRetry={() => { retryFailedJobInStudio(selectedFailedJob).catch(reportActionError); }}
+          onDismiss={() => {
+            dismissJob(selectedFailedJob.job_id).catch(reportActionError);
+          }}
+          onRetry={() => {
+            retryFailedJobInStudio(selectedFailedJob).catch(reportActionError);
+          }}
+          retryDisabled={busyState !== "idle"}
           onOpenReference={setSelectedReferencePreview}
           statusLabel={jobStatusLabel(selectedFailedJob.status)}
         />
@@ -2278,6 +2581,7 @@ export function MediaStudio({
           alt={selectedReferencePreview.label}
           kind={selectedReferencePreview.kind}
           posterSrc={selectedReferencePreview.posterUrl}
+          guidance={selectedReferencePreview.guidance}
           onClose={() => setSelectedReferencePreview(null)}
         />
       ) : null}

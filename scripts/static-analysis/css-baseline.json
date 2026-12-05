@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "42d9b9995d6e86e473e7e000a2072d1adefb24c598ffe387a91afe4bd4ebba78",
+  "contract": "18ad7c79f470f124ce1cfabf33e26046552913b552c9cf21aebbdaede306088d",
   "metadata": {
     "versions": {
       "stylelint": "17.16.0",
@@ -15,13 +15,13 @@
     ],
     "files": {
       "stylelint.config.mjs": "450518f5b1f7892f36afbf5762730df8c1818f328b6c6d72576d20d02fc9d79a",
-      "package-lock.json": "b0ec31b955420239944cb63949e9f28f97f616a80b0fd2492f5be33f12bafcc5",
+      "package-lock.json": "2b4f24f715cbd7ac140cc28c1ba4b7f3fce2ff8b5ce1be610258057c42ecfb5d",
       "scripts/static-analysis/css.mjs": "93277f0be38bf2e449636af9055f996f8cfb8efb6f9a416cc4eb707509ebc9ca",
       "scripts/static-analysis/css-policy.mjs": "244a770f9dfad9f20804acf5fdc3673e08e254b32d1e813092ca81bc79332c54",
       "scripts/check_style_drift.py": "697bdb704b862545c867b69113f9b2d369a742c47040b7d32494bf6c7c51545f"
     }
   },
-  "reason": "Release 1.0.9: only root/workspace version fields in package-lock.json changed. Read-only analyzers confirm zero new or worsened findings. Existing findings and exemptions preserved exactly.",
+  "reason": "R18: add pinned test-only IndexedDB and File-clone tooling; dependency contract hash only, existing findings and rules unchanged.",
   "findings": [
     {
       "id": "0062e9af8543af7049929d03ac293b7ad56016f5146616ef52f21c3cfb764fef",

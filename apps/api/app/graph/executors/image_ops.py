@@ -50,6 +50,7 @@ def _save_reference_image(
     buffer = BytesIO()
     image.save(buffer, save_format, quality=90)
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=buffer.getvalue(),
         source_name=f"graph-{prefix}-{node.id}.{output_format}",
         source_mime_type=f"image/{'jpeg' if output_format == 'jpeg' else output_format}",

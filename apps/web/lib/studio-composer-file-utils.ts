@@ -17,22 +17,26 @@ export function resolveImageMaxBytes(model: MediaModelSummary | null): number | 
   return Math.trunc(imageMaxMb * 1024 * 1024);
 }
 
-async function loadImageBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
-  if (typeof createImageBitmap === "function") {
-    return createImageBitmap(file);
-  }
-  const objectUrl = URL.createObjectURL(file);
+export async function blobToImageElement(blob: Blob, errorMessage: string) {
+  const objectUrl = URL.createObjectURL(blob);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
       const element = new Image();
       element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error("Unable to decode image for upload optimization."));
+      element.onerror = () => reject(new Error(errorMessage));
       element.src = objectUrl;
     });
     return image;
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+async function loadImageBitmap(file: File): Promise<ImageBitmap | HTMLImageElement> {
+  if (typeof createImageBitmap === "function") {
+    return createImageBitmap(file);
+  }
+  return blobToImageElement(file, "Unable to decode image for upload optimization.");
 }
 
 function renameFileExtension(name: string, nextExtension: string) {

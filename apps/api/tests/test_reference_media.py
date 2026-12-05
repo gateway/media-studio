@@ -624,3 +624,62 @@ def test_invalid_file_size_is_rejected_before_moving_source(app_modules, tmp_pat
     assert source.read_bytes() == b"audio"
     assert app_modules["store"].list_reference_media() == []
     assert not (app_modules["service"].settings.data_root / "reference-media").exists()
+
+
+@pytest.fixture
+def reference_source_records(app_modules):
+    store = app_modules["store"]
+    root = app_modules["service"].settings.data_root
+    records = [
+        ("legacy", "image", {}, "reference-media/legacy.png"),
+        ("upload", "image", {"source": "uploaded"}, "reference-media/upload.png"),
+        ("generated-old", "video", {"source": "generated"}, "reference-media/old.mp4"),
+        ("generated-new", "video", {"source": "generated"}, "reference-media/new.mp4"),
+        ("scanned", "audio", {"backfilled": True}, "uploads/voice.wav"),
+        ("linked-original", "image", {}, "reference-media/linked.png"),
+    ]
+    for index, (identifier, kind, metadata, path) in enumerate(records):
+        file = root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b"fixture")
+        store.create_or_update_reference_media({
+            "reference_id": identifier, "kind": kind, "stored_path": path,
+            "original_filename": f"needle-{identifier}", "sha256": identifier,
+            "file_size_bytes": 7, "metadata_json": metadata,
+            "created_at": f"2026-11-{index + 1:02}T00:00:00Z",
+        })
+    store.create_or_update_asset({"asset_id": "linked-asset", "job_id": "fixture-linked-job", "model_key": "fixture-model", "generation_kind": "image", "hero_original_path": "reference-media/linked.png", "status": "succeeded"})
+    return records
+
+
+def test_reference_sources_preserve_legacy_records(client, reference_source_records):
+    all_items = client.get("/media/reference-media").json()["items"]
+    assert {item["reference_id"] for item in all_items} == {record[0] for record in reference_source_records}
+    assert next(item for item in all_items if item["reference_id"] == "legacy")["source"] == "saved"
+
+
+def test_reference_sources_filter_before_paging(client, reference_source_records):
+    generated = client.get("/media/reference-media?source=generated&kind=video&q=needle&limit=1&offset=1")
+    assert generated.status_code == 200
+    assert [item["reference_id"] for item in generated.json()["items"]] == ["generated-old"]
+    linked = client.get("/media/reference-media?source=generated&kind=image").json()["items"]
+    assert [item["reference_id"] for item in linked] == ["linked-original"]
+    uploaded = client.get("/media/reference-media?source=uploaded").json()["items"]
+    assert {item["reference_id"] for item in uploaded} == {"upload", "scanned"}
+    assert all(item["source"] == "uploaded" for item in uploaded)
+    assert client.get("/media/reference-media?source=made-up").status_code == 422
+
+
+def test_reference_import_records_explicit_provenance_and_hide_preserves_original(client, app_modules):
+    service = app_modules["service"]
+    store = app_modules["store"]
+    imported = client.post("/media/reference-media/import", files={"file": ("upload.png", PNG_1X1_BYTES, "image/png")})
+    assert imported.status_code == 200
+    identifier = imported.json()["reference_id"]
+    uploaded = client.get("/media/reference-media?source=uploaded").json()["items"]
+    assert [item["reference_id"] for item in uploaded] == [identifier]
+    original_path = service.settings.data_root / uploaded[0]["stored_path"]
+    store.create_or_update_asset({"asset_id": "original", "job_id": "fixture-original-job", "model_key": "fixture-model", "generation_kind": "image", "hero_original_path": uploaded[0]["stored_path"], "status": "succeeded"})
+    assert client.delete(f"/media/reference-media/{identifier}").status_code == 200
+    assert original_path.read_bytes() == PNG_1X1_BYTES
+    assert store.get_asset("original")["hero_original_path"] == uploaded[0]["stored_path"]

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { StudioImageLightbox } from "@/components/studio/studio-image-lightbox";
@@ -77,12 +83,51 @@ it("offers each utility and creative action once and dispatches only the selecte
   ).toHaveLength(1);
 });
 
+it("previews an SVG passively and keeps its download callable after a preview error", () => {
+  const asset: MediaAsset = {
+    asset_id: "vector",
+    generation_kind: "image",
+    created_at: "2026-11-15",
+    hero_original_path: "outputs/emblem.svg",
+    prompt_summary: "Observatory emblem",
+  };
+  const props = inspector({
+    selectedAsset: asset,
+    selectedAssetDisplayVisual: null,
+  });
+  const preview = screen.getByRole("img", { name: "Observatory emblem" });
+  expect(preview.getAttribute("src")).toBe(
+    "/api/control/files/outputs/emblem.svg",
+  );
+  expect(screen.queryByTestId("studio-open-lightbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open full size" })).toBeNull();
+
+  fireEvent.error(preview);
+  expect(screen.getByText("SVG preview unavailable")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Download SVG" }));
+  expect(props.onDownload).toHaveBeenCalledOnce();
+  expect(props.onOpenLightbox).not.toHaveBeenCalled();
+
+  props.view.rerender(
+    <StudioAssetInspector
+      {...props}
+      selectedAsset={{ ...asset, hero_original_path: "outputs/second.svg" }}
+    />,
+  );
+  expect(
+    screen.getByRole("img", { name: "Observatory emblem" }).getAttribute("src"),
+  ).toBe("/api/control/files/outputs/second.svg");
+});
+
 it("keeps keyboard focus out of CSS-hidden controls", () => {
   inspector();
   const hidden = screen.getByRole("button", { name: "Collapse prompt" });
   hidden.style.display = "none";
   const first = screen.getByRole("button", { name: "Close media details" });
-  const last = screen.getByRole("button", { name: "Copy", exact: true });
+  const last = screen.getByRole("button", {
+    name: "Saved preset",
+    exact: true,
+  });
   first.focus();
   fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
   expect(document.activeElement).toBe(last);
@@ -190,6 +235,44 @@ it("suspends dismissal for nested references and returns focus to their opener",
   expect(props.onClose).toHaveBeenCalledTimes(1);
 });
 
+it("previews and downloads the retained guidance image", () => {
+  const src = "/api/control/files/studio-image-job-inputs/applied.png";
+  render(
+    <StudioImageLightbox
+      src={src}
+      alt="Submitted mask"
+      guidance="mask"
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("img", { name: "Submitted mask" }).getAttribute("data-guidance-alpha")).toBe("mask");
+  const download = screen.getByRole("link", { name: "Download submitted mask" });
+  expect(download.getAttribute("href")).toBe(src);
+  expect(download.getAttribute("download")).toBe("mask.png");
+});
+
+it("names the reference audio controls with the selected filename", () => {
+  const name = "voice-note-take-02.mp3";
+  const close = vi.fn();
+  render(
+    <StudioImageLightbox
+      src="/voice.mp3"
+      alt={name}
+      kind="audios"
+      onClose={close}
+    />,
+  );
+
+  expect(screen.getByRole("heading", { name })).toBeTruthy();
+  const audio = screen.getByLabelText(name, {
+    selector: "audio",
+  }) as HTMLAudioElement;
+  expect(audio.controls).toBe(true);
+  expect(audio.src).toContain("/voice.mp3");
+  fireEvent.click(screen.getByRole("button", { name: "Close audio preview" }));
+  expect(close).toHaveBeenCalledOnce();
+});
+
 it("copies project-scoped links with feedback and preserves favorite busy state", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });
@@ -219,9 +302,16 @@ it("reports clipboard failure and retains prompt-copy failure feedback", async (
     clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
   });
   inspector({ copyPromptStatus: "error" });
-  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
-  await screen.findAllByRole("button", { name: "Copy failed" });
-  expect(screen.getAllByText("Copy failed")).toHaveLength(2);
+  const copyLink = screen.getByRole("button", { name: "Copy link" });
+  fireEvent.click(copyLink);
+  await waitFor(() =>
+    expect(copyLink.getAttribute("aria-label")).toBe("Copy failed"),
+  );
+  expect(
+    screen
+      .getAllByRole("status")
+      .filter((status) => status.textContent === "Copy failed"),
+  ).toHaveLength(2);
   vi.unstubAllGlobals();
 });
 
@@ -230,4 +320,32 @@ it("keeps the full-size control named when its visible text is hidden", () => {
   const expand = screen.getByRole("button", { name: "Open full size" });
   expand.querySelector("span")!.style.display = "none";
   expect(screen.getByRole("button", { name: "Open full size" })).toBe(expand);
+});
+
+it("returns focus to the gallery opener after closing inspection", () => {
+  const opener = document.createElement("button");
+  opener.textContent = "Inspect image";
+  document.body.append(opener);
+  opener.focus();
+  const props = inspector();
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(props.onClose).toHaveBeenCalledTimes(1);
+  props.view.unmount();
+  expect(document.activeElement).toBe(opener);
+  opener.remove();
+});
+
+it("keeps unavailable media readable without offering an empty full-size action", () => {
+  inspector({
+    selectedAssetDisplayVisual: null,
+    selectedAssetPlaybackVisual: null,
+    selectedAssetPrompt: null,
+    showReviseAction: false,
+  });
+  expect(screen.getByText("Media preview unavailable")).toBeTruthy();
+  expect(
+    screen.getByText("No prompt text was stored for this asset."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open full size" })).toBeNull();
+  expect(screen.getByText("raw-model-key").closest("button")).toBeNull();
 });
