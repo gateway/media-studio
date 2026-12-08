@@ -6,18 +6,19 @@ import type { MutableRefObject } from "react";
 
 import type { AttachmentRecord, ComposerStatusMessage } from "@/lib/media-studio-contract";
 import {
-  buildNormalizedStudioOptions,
   isCoarsePointerDevice,
   type MultiShotParseResult,
   type PresetSlotState,
   studioValidationReady,
-  stripUnsupportedStudioOptions,
   type StructuredPresetImageSlot,
 } from "@/lib/media-studio-helpers";
+import { pendingDraftFileError } from "@/lib/studio-composer-draft";
 import { normalizeImageFileForUpload } from "@/lib/studio-composer-file-utils";
+import type { StudioImageGuidanceInput } from "@/lib/studio-image-guidance-storage";
 import { studioDebug } from "@/lib/studio-debug";
 import { enhancementFailureMessage } from "@/lib/studio-enhancement";
 import { createOptimisticBatch } from "@/lib/studio-gallery";
+import { isRecord } from "@/lib/utils";
 import type {
   MediaBatch,
   MediaEnhancePreviewResponse,
@@ -30,6 +31,16 @@ import type {
 type BusyState = "idle" | "validate" | "submit";
 type ComposerIntent = "validate" | "submit" | "enhance";
 
+function studioValidationMessage(validation: MediaValidationResponse | undefined) {
+  const { impossible_inputs: invalid, missing_inputs: missing, errors } = validation?.validation ?? {};
+  const issues = [invalid, missing, errors].flatMap((entries) => Array.isArray(entries) ? entries : []);
+  for (const issue of issues) {
+    const message = isRecord(issue) ? issue.message : issue;
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return "Check the generation options and try again.";
+}
+
 type UseStudioComposerSubmitOptions = {
   autoValidateTimerRef: MutableRefObject<number | null>;
   validationRequestIdRef: MutableRefObject<number>;
@@ -37,11 +48,9 @@ type UseStudioComposerSubmitOptions = {
   currentModel: MediaModelSummary | null;
   currentPreset: MediaPreset | null;
   currentPresetCompatibleWithModel: boolean;
-  currentPresetDefaultOptions: Record<string, unknown> | null;
   selectedPresetId: string;
   modelKey: string;
-  inferredInputPattern: string;
-  optionValues: Record<string, unknown>;
+  requestOptions: Record<string, unknown>;
   prompt: string;
   structuredPresetActive: boolean;
   structuredPresetPromptPreview: string;
@@ -61,6 +70,8 @@ type UseStudioComposerSubmitOptions = {
   currentImageMaxBytes: number | null;
   sourceAssetId: string | number | null;
   attachments: AttachmentRecord[];
+  imageGuidance?: StudioImageGuidanceInput | null;
+  imageGuidanceBlocked?: boolean;
   enhanceSupportsImage: boolean;
   enhanceSupportsText: boolean;
   enhanceEnabledForModel: boolean;
@@ -91,28 +102,31 @@ type UseStudioComposerSubmitOptions = {
   pollBatch: (batchId: string) => Promise<void>;
 };
 
+function writeComposerRequestOptions(form: FormData, options: UseStudioComposerSubmitOptions, intent: ComposerIntent) {
+  form.set("options", JSON.stringify(options.requestOptions));
+  form.set("system_prompt_ids", JSON.stringify(options.selectedPromptIds));
+  if (intent !== "enhance" && options.imageGuidance) {
+    const { source, revision } = options.imageGuidance;
+    form.set("image_guidance", JSON.stringify({ source, revision }));
+  }
+}
+
+function enhancementRequirement(options: UseStudioComposerSubmitOptions) {
+  return pendingDraftFileError(options.attachments) ?? options.presetRequirementError ??
+    (options.seedanceComposer ? options.missingRequiredInputError : null);
+}
+
 export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions) {
   async function buildMediaFormData(intent: ComposerIntent) {
     const formData = new FormData();
     const includeEnhancementImages = intent !== "enhance" || options.enhanceSupportsImage;
-    const normalizedOptions = buildNormalizedStudioOptions(
-      options.currentModel,
-      options.optionValues,
-      options.currentPresetDefaultOptions,
-    );
-    const sanitizedOptions = stripUnsupportedStudioOptions(
-      options.modelKey,
-      options.inferredInputPattern,
-      normalizedOptions,
-    );
     const effectivePrompt = options.structuredPresetActive ? options.structuredPresetPromptPreview : options.prompt;
     formData.set("intent", intent);
     formData.set("model_key", options.modelKey);
     formData.set("prompt", effectivePrompt);
     formData.set("output_count", String(options.outputCount));
     formData.set("enhance", intent === "enhance" ? "true" : "false");
-    formData.set("options", JSON.stringify(sanitizedOptions));
-    formData.set("system_prompt_ids", JSON.stringify(options.selectedPromptIds));
+    writeComposerRequestOptions(formData, options, intent);
     if (options.seedanceComposer) {
       formData.set("task_mode", options.effectiveSeedanceMode === "prompt_only" ? "text_to_video" : "reference_to_video");
     }
@@ -226,10 +240,11 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
       options.setEnhanceError(options.multiShotScriptError);
       return;
     }
-    if (options.presetRequirementError) {
+    const requirement = enhancementRequirement(options);
+    if (requirement) {
       options.setEnhanceDialogOpen(true);
       options.setEnhancePreview(null);
-      options.setEnhanceError(options.presetRequirementError);
+      options.setEnhanceError(requirement);
       return;
     }
     options.setEnhanceDialogOpen(true);
@@ -277,46 +292,29 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
     options.setEnhancePreview(null);
   }
 
+  function discardValidation(silent: boolean, message?: string) {
+    options.setValidation(null);
+    if (!silent && message) options.setFormMessage({ tone: "danger", text: message });
+    return null;
+  }
+
   async function requestValidation({ silent = false }: { silent?: boolean } = {}) {
     if (options.autoValidateTimerRef.current) {
       window.clearTimeout(options.autoValidateTimerRef.current);
       options.autoValidateTimerRef.current = null;
     }
     if (!options.currentModelEnabled) {
-      options.setValidation(null);
-      if (!silent) {
-        options.setFormMessage({ tone: "danger", text: "This model is disabled in Settings. Re-enable it before validating." });
-      }
-      return null;
+      return discardValidation(silent, "This model is disabled in Settings. Re-enable it before validating.");
     }
-    if (options.missingRequiredInputError) {
-      options.setValidation(null);
-      if (!silent) {
-        options.setFormMessage({ tone: "danger", text: options.missingRequiredInputError });
-      }
-      return null;
-    }
+    if (options.missingRequiredInputError) return discardValidation(silent, options.missingRequiredInputError);
     if (
       (!options.structuredPresetActive && !options.prompt.trim() && !options.attachments.length && !options.sourceAssetId) ||
       (options.structuredPresetActive && !options.structuredPresetPromptPreview.trim())
     ) {
-      options.setValidation(null);
-      return null;
+      return discardValidation(silent);
     }
-    if (options.multiShotScriptError) {
-      options.setValidation(null);
-      if (!silent) {
-        options.setFormMessage({ tone: "danger", text: options.multiShotScriptError });
-      }
-      return null;
-    }
-    if (options.presetRequirementError) {
-      options.setValidation(null);
-      if (!silent) {
-        options.setFormMessage({ tone: "danger", text: options.presetRequirementError });
-      }
-      return null;
-    }
+    const requirementError = options.multiShotScriptError || options.presetRequirementError;
+    if (requirementError) return discardValidation(silent, requirementError);
     const requestId = options.validationRequestIdRef.current + 1;
     options.validationRequestIdRef.current = requestId;
     if (!silent) {
@@ -344,12 +342,10 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
         return null;
       }
       options.setValidation(payload.validation ?? null);
-      if (!silent) {
-        options.setFormMessage({ tone: "healthy", text: payload.success ?? "Estimate ready." });
-      }
+      if (!silent) reportValidation(payload.validation, payload.success);
       return payload.validation ?? null;
     } catch {
-      if (!silent) {
+      if (!silent && requestId === options.validationRequestIdRef.current) {
         options.setFormMessage({ tone: "danger", text: "Studio could not reach the local media service." });
       }
       return null;
@@ -358,6 +354,16 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
         options.setBusyState("idle");
       }
     }
+  }
+
+  function reportValidation(validation: MediaValidationResponse | undefined, success?: string) {
+    if (studioValidationReady(validation ?? null)) {
+      options.setFormMessage({ tone: "healthy", text: success ?? "Estimate ready." });
+      return;
+    }
+    const message = { tone: "danger", text: studioValidationMessage(validation) } as const;
+    options.setFormMessage(message);
+    options.showFloatingComposerBanner(message, 5600);
   }
 
   async function submitMedia(intent: "validate" | "submit") {
@@ -436,7 +442,7 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
         options.showActivity({ tone: "danger", message }, { autoHideMs: 3200 });
         return;
       }
-      options.setValidation(null);
+      // Submission does not change composer inputs or invalidate their estimate.
       options.setOptimisticBatches((current) => current.filter((batch) => batch.batch_id !== optimisticBatch.batch_id));
       if (payload.job) {
         options.setLocalJobs((current) => [payload.job as MediaJob, ...current.filter((job) => job.job_id !== payload.job?.job_id)].slice(0, 12));
@@ -444,13 +450,11 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
       if (payload.batch) {
         const batch = payload.batch as MediaBatch;
         options.upsertBatch(batch);
-        if (Array.isArray(batch.jobs) && batch.jobs.length) {
+        const jobs = batch.jobs;
+        if (Array.isArray(jobs) && jobs.length) {
           options.setLocalJobs((current) => {
-            const byId = new Map(current.map((job) => [job.job_id, job]));
-            for (const job of batch.jobs ?? []) {
-              byId.set(job.job_id, job);
-            }
-            return Array.from(byId.values()).sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 24);
+            const byId = new Map([...current, ...jobs].map((job) => [job.job_id, job]));
+            return [...byId.values()].sort((left, right) => right.created_at.localeCompare(left.created_at)).slice(0, 24);
           });
         }
       }
@@ -481,7 +485,9 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
     buildMediaFormData,
     requestEnhancementPreview,
     openEnhanceDialog,
-    requestValidation,
-    submitMedia,
+    requestValidation: (config?: { silent?: boolean }) =>
+      options.imageGuidanceBlocked ? Promise.resolve(null) : requestValidation(config),
+    submitMedia: (intent: "validate" | "submit") =>
+      options.imageGuidanceBlocked ? Promise.resolve() : submitMedia(intent),
   };
 }

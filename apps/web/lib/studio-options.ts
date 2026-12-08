@@ -3,6 +3,7 @@ import {
   Clock3,
   Globe2,
   Monitor,
+  Ratio,
   RectangleHorizontal,
   RectangleVertical,
   SlidersHorizontal,
@@ -11,7 +12,12 @@ import {
   Volume2,
 } from "lucide-react";
 
-import { HIDDEN_STUDIO_OPTION_KEYS, optionChoices } from "@/lib/studio-model-support";
+import {
+  HIDDEN_STUDIO_OPTION_KEYS,
+  legacyStudioOptionEntries,
+  optionChoices,
+} from "@/lib/studio-model-support";
+import { parseStudioAspectRatio } from "@/lib/studio-aspect-ratio";
 import type { MediaModelSummary } from "@/lib/types";
 import { isRecord } from "@/lib/utils";
 
@@ -41,38 +47,31 @@ const STUDIO_PICKER_WIDTHS: Record<string, string> = {
 };
 
 export function optionEntries(model: MediaModelSummary | null) {
-  if (Array.isArray(model?.studio_dynamic_options) && model.studio_dynamic_options.length) {
+  if (
+    Array.isArray(model?.studio_dynamic_options) &&
+    model.studio_dynamic_options.length
+  ) {
     return model.studio_dynamic_options
-      .filter((option) => option && !option.hidden_from_studio && option.key && !HIDDEN_STUDIO_OPTION_KEYS.has(option.key))
+      .filter(
+        (option) =>
+          option &&
+          !option.hidden_from_studio &&
+          option.key &&
+          !HIDDEN_STUDIO_OPTION_KEYS.has(option.key),
+      )
       .map((option) => {
-        const schema: Record<string, unknown> = {
-          type: option.type,
-          allowed: option.allowed,
-          default: option.default,
-          min: option.min,
-          max: option.max,
-          required: option.required,
-          label: option.label,
-          help_text: option.help_text,
-          ui_group: option.ui_group,
-          ui_order: option.ui_order,
-          advanced: option.advanced,
-        };
-        return [option.key, schema] as [string, Record<string, unknown>];
+        const { key, ...schema } = option;
+        return [key, schema] as [string, Record<string, unknown>];
       });
   }
-  if (!model?.options || !isRecord(model.options)) {
-    return [] as Array<[string, Record<string, unknown>]>;
-  }
-  return Object.entries(model.options).filter(
-    (entry): entry is [string, Record<string, unknown>] =>
-      !HIDDEN_STUDIO_OPTION_KEYS.has(entry[0]) && isRecord(entry[1]),
-  );
+  return legacyStudioOptionEntries(model);
 }
 
 export function sanitizeStudioOptions(options: Record<string, unknown>) {
   return Object.fromEntries(
-    Object.entries(options).filter(([key]) => !HIDDEN_STUDIO_OPTION_KEYS.has(key)),
+    Object.entries(options).filter(
+      ([key]) => !HIDDEN_STUDIO_OPTION_KEYS.has(key),
+    ),
   );
 }
 
@@ -100,7 +99,10 @@ export function buildNormalizedStudioOptions(
     ...currentOptions,
   };
   for (const [optionKey, schema] of optionEntries(model)) {
-    if (optionKey === "sound" && !hasUsableOptionValue(currentOptions[optionKey])) {
+    if (
+      optionKey === "sound" &&
+      !hasUsableOptionValue(currentOptions[optionKey])
+    ) {
       seededOptions[optionKey] = false;
       continue;
     }
@@ -119,29 +121,91 @@ export function buildNormalizedStudioOptions(
   return sanitizeStudioOptions(seededOptions);
 }
 
-export function stripUnsupportedStudioOptions(
-  modelKey: string,
+export function resolveStudioOptions(
+  model: MediaModelSummary | null,
+  currentOptions: Record<string, unknown>,
+  presetDefaults: Record<string, unknown> | null,
   inputPattern: string,
-  options: Record<string, unknown>,
 ) {
-  const sanitized = { ...options };
-  if (modelKey === "kling-3.0-i2v" && inputPattern === "first_last_frames") {
-    delete sanitized.aspect_ratio;
+  const entries = optionEntries(model);
+  const schemas = new Map(entries);
+  const options = buildNormalizedStudioOptions(model, currentOptions, presetDefaults);
+  delete options.studio_still_format;
+  const active = new Map<string, Record<string, unknown> | null>();
+
+  function matches(conditions: unknown) {
+    if (!isRecord(conditions)) return true;
+    return Object.entries(conditions).every(([field, expected]) => {
+      const actual = effectiveValue(field);
+      return Array.isArray(expected) ? expected.includes(actual) : expected === actual;
+    });
   }
-  return sanitized;
+
+  function effectiveValue(key: string): unknown {
+    if (key === "$input_pattern") return inputPattern;
+    const schema = schemas.get(key);
+    if (!schema) return null;
+    resolve(key, schema);
+    return options[key] ?? null;
+  }
+
+  function resolve(key: string, schema: Record<string, unknown>) {
+    if (active.has(key)) return;
+    const value = options[key];
+    // A recursive lookup sees a missing value until its upstream field is resolved.
+    active.set(key, null);
+    delete options[key];
+    if (!matches(schema.ui_visible_when)) return;
+    const effective = resolveStudioOptionValue(schema, value, matches);
+    if (effective.schema) active.set(key, effective.schema);
+    if (hasUsableOptionValue(effective.value)) options[key] = effective.value;
+  }
+
+  for (const [key, schema] of entries) resolve(key, schema);
+  const activeEntries = entries.flatMap(([key]): Array<[string, Record<string, unknown>]> => {
+    const schema = active.get(key);
+    return schema ? [[key, schema]] : [];
+  });
+  return { options, entries: activeEntries };
+}
+
+function resolveStudioOptionValue(
+  schema: Record<string, unknown>,
+  value: unknown,
+  matches: (conditions: unknown) => boolean,
+) {
+  const aliasKey = typeof value === "string" ? value.toLowerCase() : "";
+  const aliases = schema.value_aliases;
+  const selected = aliasKey && isRecord(aliases) && Object.hasOwn(aliases, aliasKey)
+    ? aliases[aliasKey]
+    : value;
+  const rules = schema.ui_choice_visible_when;
+  if (!isRecord(rules)) return { schema, value: selected };
+
+  const allowed = optionChoices(schema, selected).filter((choice) => {
+    const key = String(choice);
+    return !Object.hasOwn(rules, key) || matches(rules[key]);
+  });
+  if (!allowed.length) return { schema: null, value: undefined };
+  return {
+    schema: { ...schema, effective_choices: allowed },
+    value: studioChoiceOrDefault(allowed, selected, schema.default),
+  };
+}
+
+function studioChoiceOrDefault(choices: unknown[], value: unknown, defaultValue: unknown) {
+  if (choices.includes(value)) return value;
+  return choices.includes(defaultValue) ? defaultValue : choices[0];
+}
+
+export function studioOptionChoices(schema: Record<string, unknown>, value: unknown) {
+  return Array.isArray(schema.effective_choices) ? schema.effective_choices : optionChoices(schema, value);
 }
 
 function aspectRatioIcon(value: unknown) {
-  const raw = String(value ?? "").trim();
-  const match = raw.match(/^(\d+(?:\.\d+)?)\s*[:x/]\s*(\d+(?:\.\d+)?)$/i);
-  if (!match) {
-    return RectangleHorizontal;
-  }
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return RectangleHorizontal;
-  }
+  const dimensions = parseStudioAspectRatio(String(value ?? ""), ":x/");
+  if (!dimensions) return Ratio;
+  const { width, height } = dimensions;
   if (Math.abs(width - height) < 0.001) {
     return Square;
   }
@@ -162,7 +226,7 @@ export function optionIcon(optionKey: string, value?: unknown) {
     return aspectRatioIcon(value);
   }
   if (optionKey.includes("resolution") || optionKey.includes("size")) {
-    return RectangleHorizontal;
+    return Monitor;
   }
   if (optionKey.includes("preset")) {
     return Sparkles;
@@ -184,7 +248,8 @@ export function pickerWidth(pickerId: string) {
   if (pickerId.includes("audio")) return STUDIO_PICKER_WIDTHS.audio;
   if (pickerId.includes("duration")) return STUDIO_PICKER_WIDTHS.duration;
   if (pickerId.includes("ratio")) return STUDIO_PICKER_WIDTHS.aspect_ratio;
-  if (pickerId.includes("resolution") || pickerId.includes("size")) return STUDIO_PICKER_WIDTHS.resolution;
+  if (pickerId.includes("resolution") || pickerId.includes("size"))
+    return STUDIO_PICKER_WIDTHS.resolution;
   if (pickerId.includes("format")) return STUDIO_PICKER_WIDTHS.output_format;
   if (pickerId.includes("web")) return STUDIO_PICKER_WIDTHS.google_search;
   return "w-[calc(50%-0.25rem)] sm:w-[108px]";
@@ -204,11 +269,23 @@ export function serializeOptionChoice(value: unknown) {
   return String(value ?? "");
 }
 
-export function parseOptionChoice(schema: Record<string, unknown>, value: string) {
-  if (schema.type === "bool" || schema.type === "boolean" || typeof schema.default === "boolean") {
+export function parseOptionChoice(
+  schema: Record<string, unknown>,
+  value: string,
+) {
+  if (
+    schema.type === "bool" ||
+    schema.type === "boolean" ||
+    typeof schema.default === "boolean"
+  ) {
     return value === "true";
   }
-  if (schema.type === "number" || schema.type === "int_range" || schema.type === "float_range" || schema.type === "number_range") {
+  if (
+    schema.type === "number" ||
+    schema.type === "int_range" ||
+    schema.type === "float_range" ||
+    schema.type === "number_range"
+  ) {
     const parsed = Number(value);
     return Number.isNaN(parsed) ? value : parsed;
   }
@@ -256,7 +333,10 @@ export function toWholeNumber(value: unknown) {
   return null;
 }
 
-export function parseMultiShotScript(script: string, selectedDuration: unknown): MultiShotParseResult {
+export function parseMultiShotScript(
+  script: string,
+  selectedDuration: unknown,
+): MultiShotParseResult {
   const trimmed = script.trim();
   if (!trimmed) {
     return {
@@ -283,12 +363,16 @@ export function parseMultiShotScript(script: string, selectedDuration: unknown):
       const duration = Number(durationText);
 
       if (!Number.isInteger(duration) || duration <= 0) {
-        errors.push(`Line ${index + 1} needs a whole-number duration before the pipe.`);
+        errors.push(
+          `Line ${index + 1} needs a whole-number duration before the pipe.`,
+        );
         return [];
       }
 
       if (duration < 1 || duration > 12) {
-        errors.push(`Line ${index + 1} duration must stay between 1 and 12 seconds.`);
+        errors.push(
+          `Line ${index + 1} duration must stay between 1 and 12 seconds.`,
+        );
         return [];
       }
 
@@ -302,34 +386,50 @@ export function parseMultiShotScript(script: string, selectedDuration: unknown):
 
   const totalDuration = shots.reduce((sum, shot) => sum + shot.duration, 0);
   const expectedDuration = toWholeNumber(selectedDuration);
-  if (expectedDuration != null && shots.length && totalDuration !== expectedDuration) {
-    errors.push(`Shot durations total ${totalDuration}s, but the selected duration is ${expectedDuration}s.`);
+  if (
+    expectedDuration != null &&
+    shots.length &&
+    totalDuration !== expectedDuration
+  ) {
+    errors.push(
+      `Shot durations total ${totalDuration}s, but the selected duration is ${expectedDuration}s.`,
+    );
   }
 
   return { shots, errors, totalDuration };
 }
 
-export function displayChoiceLabel(optionKey: string, _schema: Record<string, unknown>, value: unknown) {
+export function displayChoiceLabel(
+  optionKey: string,
+  schema: Record<string, unknown>,
+  value: unknown,
+) {
   if (value == null || value === "") {
     return "Select";
   }
+  const labels = schema.ui_choice_labels;
+  const label =
+    isRecord(labels) && Object.hasOwn(labels, String(value))
+      ? labels[String(value)]
+      : undefined;
+  if (typeof label === "string") return label;
   if (optionKey === "mode" && typeof value === "string") {
     if (value === "std" || value === "720p") return "Standard";
     if (value === "pro" || value === "1080p") return "High";
   }
   if (optionKey === "duration") {
-    const duration = toWholeNumber(value);
-    return duration != null ? `${duration}s` : String(value);
+    return durationChoiceLabel(value);
   }
   if (optionKey === "output_format" && typeof value === "string") {
     return value.toUpperCase();
   }
-  if ((optionKey === "resolution" || optionKey === "size") && typeof value === "string") {
+  if (
+    (optionKey === "resolution" || optionKey === "size") &&
+    typeof value === "string"
+  ) {
     return value.replaceAll("_", " ").toUpperCase();
   }
   if (typeof value === "boolean") {
-    if (optionKey === "google_search") return value ? "On" : "Off";
-    if (optionKey === "sound") return value ? "On" : "Off";
     return value ? "On" : "Off";
   }
   if (typeof value === "string") {
@@ -338,30 +438,31 @@ export function displayChoiceLabel(optionKey: string, _schema: Record<string, un
   return String(value);
 }
 
-export function displayOptionControlLabel(optionKey: string, valueLabel: string) {
+export function displayOptionControlLabel(
+  optionKey: string,
+  valueLabel: string,
+) {
   if (optionKey === "duration") {
-    return valueLabel.toLowerCase() === "select" ? "Duration" : `Duration ${valueLabel}`;
+    return valueLabel.toLowerCase() === "select"
+      ? "Duration"
+      : `Duration ${valueLabel}`;
   }
   return valueLabel;
 }
 
-export function studioOptionChoices(
-  modelKey: string | null | undefined,
-  optionKey: string,
-  schema: Record<string, unknown>,
-  currentValue: unknown,
-) {
-  return optionChoices(schema, currentValue);
-}
-
 export function buildChoiceList(
-  modelKey: string | null | undefined,
   optionKey: string,
   schema: Record<string, unknown>,
   currentValue: unknown,
 ): StudioChoice[] {
-  return studioOptionChoices(modelKey, optionKey, schema, currentValue).map((choice) => ({
+  return studioOptionChoices(schema, currentValue).map((choice) => ({
     value: serializeOptionChoice(choice),
     label: displayChoiceLabel(optionKey, schema, choice),
   }));
+}
+
+function durationChoiceLabel(value: unknown) {
+  const duration = toWholeNumber(value);
+  if (duration === -1) return "Auto";
+  return duration != null ? `${duration}s` : String(value);
 }

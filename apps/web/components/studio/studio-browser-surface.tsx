@@ -1,9 +1,17 @@
 "use client";
 
-import { Search } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { ChevronDown, LoaderCircle, Search } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
 import { OverlayShell } from "@/components/ui/surface-primitives";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function StudioBrowserOverlay({
@@ -12,7 +20,13 @@ export function StudioBrowserOverlay({
   zIndexClassName,
   title,
   description,
+  heading,
+  navigation,
+  center,
   actions,
+  toolbar,
+  footer,
+  returnFocusFallback,
   onClose,
   suspended = false,
   layout = "grid",
@@ -22,13 +36,19 @@ export function StudioBrowserOverlay({
   zIndexClassName: string;
   title: string;
   description?: ReactNode;
+  heading?: ReactNode;
+  navigation?: ReactNode;
+  center?: ReactNode;
   actions?: ReactNode;
+  toolbar?: ReactNode;
+  footer?: ReactNode;
+  returnFocusFallback?: RefObject<HTMLElement | null>;
   onClose: () => void;
   suspended?: boolean;
-  layout?: "grid" | "list";
+  layout?: "grid" | "list" | "presets" | "references";
 }) {
   const titleId = useId();
-  const panelRef = useDialogFocus(onClose, suspended);
+  const panelRef = useDialogFocus(onClose, suspended, returnFocusFallback);
 
   return (
     <OverlayShell
@@ -40,6 +60,8 @@ export function StudioBrowserOverlay({
       panelClassName={cn(
         "studio-browser-panel",
         layout === "list" && "studio-browser-panel-list",
+        layout === "presets" && "studio-browser-panel-presets",
+        layout === "references" && "studio-browser-panel-references",
       )}
     >
       <div
@@ -52,16 +74,61 @@ export function StudioBrowserOverlay({
         className="studio-browser-shell"
         inert={suspended || undefined}
       >
-        <header className="studio-browser-header">
-          <div>
-            <h2 id={titleId}>{title}</h2>
-            {description ? <p>{description}</p> : null}
-          </div>
-          <div className="studio-browser-header-actions">{actions}</div>
-        </header>
+        <StudioBrowserHeader
+          titleId={titleId}
+          title={title}
+          heading={heading}
+          navigation={navigation}
+          center={center}
+          description={description}
+          actions={actions}
+        />
+        {toolbar}
         <div className="studio-browser-body scrollbar-none">{children}</div>
+        {footer}
       </div>
     </OverlayShell>
+  );
+}
+
+function StudioBrowserHeader({
+  titleId,
+  title,
+  heading,
+  navigation,
+  center,
+  description,
+  actions,
+}: {
+  titleId: string;
+  title: string;
+  heading?: ReactNode;
+  navigation?: ReactNode;
+  center?: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  if (navigation)
+    return (
+      <>
+        <h2 id={titleId} className="sr-only">
+          {title}
+        </h2>
+        {navigation}
+      </>
+    );
+  return (
+    <header className="studio-browser-header">
+      <div>
+        <h2 id={titleId} className={heading ? "sr-only" : undefined}>
+          {title}
+        </h2>
+        {heading}
+        {description ? <p>{description}</p> : null}
+      </div>
+      {center}
+      <div className="studio-browser-header-actions">{actions}</div>
+    </header>
   );
 }
 
@@ -127,13 +194,20 @@ export function StudioBrowserLoadSentinel({
   disabled = false,
   onLoadMore,
   label = "Loading more...",
+  actionLabel,
 }: {
   loading: boolean;
   disabled?: boolean;
   onLoadMore: () => Promise<void>;
   label?: string;
+  actionLabel?: string;
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const requestMore = useCallback(() => {
+    onLoadMore().catch((error: unknown) => {
+      console.error("Browser page loading failed.", error);
+    });
+  }, [onLoadMore]);
   useEffect(() => {
     const target = sentinelRef.current;
     if (
@@ -146,24 +220,60 @@ export function StudioBrowserLoadSentinel({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          onLoadMore().catch((error: unknown) => {
-            console.error("Browser page loading failed.", error);
-          });
+          requestMore();
         }
       },
       { rootMargin: "420px 0px" },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [disabled, loading, onLoadMore]);
+  }, [disabled, loading, requestMore]);
   return (
     <div
       ref={sentinelRef}
       className="studio-browser-load-sentinel"
       aria-live="polite"
-      aria-hidden={!loading}
+      aria-hidden={!loading && !actionLabel}
     >
-      {loading ? label : null}
+      {actionLabel ? (
+        <BrowserLoadMoreButton
+          loading={loading}
+          disabled={disabled}
+          label={label}
+          actionLabel={actionLabel}
+          onLoadMore={requestMore}
+        />
+      ) : loading ? (
+        label
+      ) : null}
     </div>
+  );
+}
+
+function BrowserLoadMoreButton({
+  loading,
+  disabled,
+  label,
+  actionLabel,
+  onLoadMore,
+}: {
+  loading: boolean;
+  disabled: boolean;
+  label: string;
+  actionLabel: string;
+  onLoadMore: () => void;
+}) {
+  const Icon = loading ? LoaderCircle : ChevronDown;
+  return (
+    <Button
+      appearance="admin"
+      variant="subtle"
+      size="compact"
+      disabled={disabled || loading}
+      onClick={onLoadMore}
+    >
+      <Icon className={cn("size-4", loading && "animate-spin")} />
+      {loading ? label : actionLabel}
+    </Button>
   );
 }

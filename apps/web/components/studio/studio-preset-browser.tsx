@@ -1,11 +1,27 @@
 "use client";
 
-import { ListFilter, LogIn, LoaderCircle, Pencil, Plus, X } from "lucide-react";
+import {
+  Box,
+  ChevronDown,
+  LoaderCircle,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  type RefObject,
+} from "react";
 
 import { useMediaPresetPages } from "@/hooks/use-media-preset-pages";
 import { MediaBrowserItem } from "@/components/media/media-browser-item";
+import { StudioImageLightbox } from "./studio-image-lightbox";
+import { resolvePresetPreviewOriginal } from "@/lib/preset-preview";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { PillSelect } from "@/components/ui/pill-select";
@@ -37,8 +53,9 @@ type StudioPresetBrowserProps = {
   presets: MediaPreset[];
   models: MediaModelSummary[];
   returnToHref?: string | null;
+  returnFocusFallback?: RefObject<HTMLElement | null>;
   onClose: () => void;
-  onSelectPreset: (preset: MediaPreset) => void;
+  onSelectPreset: (preset: MediaPreset) => void | Promise<void>;
 };
 
 const PRESET_BROWSER_PAGE_SIZE = 60;
@@ -105,6 +122,7 @@ export function StudioPresetBrowser({
   presets,
   models,
   returnToHref = null,
+  returnFocusFallback,
   onClose,
   onSelectPreset,
 }: StudioPresetBrowserProps) {
@@ -112,6 +130,11 @@ export function StudioPresetBrowser({
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+  const [previewItem, setPreviewItem] = useState<{
+    src: string;
+    label: string;
+    fallbackSrc?: string;
+  } | null>(null);
   const deferredQuery = useDeferredValue(query);
   const deferredCategory = useDeferredValue(selectedCategory);
   const {
@@ -154,17 +177,6 @@ export function StudioPresetBrowser({
   const totalPresets = remotePage?.total ?? presets.length;
   const nextOffset = pageError ? null : (remotePage?.next_offset ?? null);
 
-  const categoryChoices = useMemo(
-    () => [
-      { value: "all", label: "All categories" },
-      ...MEDIA_PRESET_CATEGORY_OPTIONS,
-    ],
-    [],
-  );
-  const categoryPickerLabel =
-    categoryChoices.find((category) => category.value === selectedCategory)
-      ?.label ?? "All categories";
-
   async function selectPreset(preset: PresetBrowserItem) {
     const presetId = preset.preset_id ?? preset.key;
     if (!presetId || selectingPresetId) return;
@@ -172,7 +184,7 @@ export function StudioPresetBrowser({
     setSelectionError(null);
     try {
       const detail = await fetchPresetDetail(presetId);
-      onSelectPreset(detail);
+      await onSelectPreset(detail);
     } catch (error) {
       setSelectionError(
         error instanceof Error
@@ -184,192 +196,346 @@ export function StudioPresetBrowser({
     }
   }
 
-  return (
-    <StudioBrowserOverlay
-      testId="studio-preset-browser"
-      zIndexClassName="z-[118]"
+  async function previewPreset(src: string, label: string) {
+    setPreviewItem({ src, label });
+    const original = await resolvePresetPreviewOriginal(src);
+    if (original)
+      setPreviewItem((current) =>
+        current?.src === src
+          ? { ...current, src: original, fallbackSrc: src }
+          : current,
+      );
+  }
+
+  const browserActions = (
+    <PresetBrowserActions
       onClose={onClose}
-      title="Studio presets"
-      description="Choose a preset to load its model and composer setup."
-      actions={
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            onClick={() =>
-              router.push(
-                `/presets/new?returnTo=${encodeURIComponent(studioReturnToHref)}`,
-              )
+      onCreate={() =>
+        router.push(
+          `/presets/new?returnTo=${encodeURIComponent(studioReturnToHref)}`,
+        )
+      }
+    />
+  );
+  return (
+    <>
+      <StudioBrowserOverlay
+        testId="studio-preset-browser"
+        zIndexClassName="z-[118]"
+        onClose={onClose}
+        suspended={previewItem != null}
+        title="Media presets"
+        description="Choose a preset to get started."
+        returnFocusFallback={returnFocusFallback}
+        layout="presets"
+        actions={browserActions}
+      >
+        <PresetBrowserToolbar
+          query={query}
+          onQueryChange={setQuery}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+          categoryPickerOpen={categoryPickerOpen}
+          onCategoryPickerOpenChange={setCategoryPickerOpen}
+          visibleCount={visiblePresets.length}
+          totalPresets={totalPresets}
+        />
+        {loadError ? (
+          <CalloutPanel tone="warning" className="mb-4">
+            {loadError}
+            {pageError && !remotePage
+              ? " Showing the first matching local presets instead."
+              : null}
+            {pageError ? (
+              <Button
+                appearance="admin"
+                type="button"
+                variant="subtle"
+                size="compact"
+                onClick={retry}
+              >
+                Retry loading presets
+              </Button>
+            ) : null}
+          </CalloutPanel>
+        ) : null}
+        {visiblePresets.length ? (
+          <>
+            <StudioBrowserGrid>
+              {visiblePresets.map((preset) => (
+                <PresetBrowserCard
+                  key={preset.preset_id}
+                  preset={preset}
+                  models={models}
+                  selectingPresetId={selectingPresetId}
+                  onPreview={(src) => {
+                    previewPreset(src, preset.label).catch((error: unknown) =>
+                      setSelectionError(String(error)),
+                    );
+                  }}
+                  onSelect={(item) => {
+                    selectPreset(item).catch((error: unknown) =>
+                      setSelectionError(String(error)),
+                    );
+                  }}
+                  onEdit={() =>
+                    router.push(
+                      `/presets/${preset.preset_id}?returnTo=${encodeURIComponent(studioReturnToHref)}`,
+                    )
+                  }
+                />
+              ))}
+            </StudioBrowserGrid>
+            {nextOffset != null ? (
+              <StudioBrowserLoadSentinel
+                onLoadMore={loadMorePresets}
+                disabled={loading}
+                loading={loadingMore}
+                label="Loading more presets..."
+                actionLabel="Load more presets"
+              />
+            ) : null}
+          </>
+        ) : (
+          <EmptyState
+            appearance="admin"
+            title={
+              loading
+                ? "Loading presets..."
+                : "No active Studio presets are available yet."
             }
-            variant="primary"
-            appearance="admin"
-          >
-            <Plus className="size-4" /> New preset
-          </Button>
-          <IconButton
-            icon={X}
-            onClick={onClose}
-            appearance="admin"
-            quiet
-            aria-label="Close preset browser"
+            description={
+              query.trim()
+                ? "Try a different preset search."
+                : "Add one in the Presets admin route first."
+            }
+            className="text-left"
           />
-        </div>
+        )}
+      </StudioBrowserOverlay>
+      {previewItem ? (
+        <StudioImageLightbox
+          src={previewItem.src}
+          fallbackSrc={previewItem.fallbackSrc}
+          alt={previewItem.label}
+          closeLabel="Close preset image preview"
+          onClose={() => setPreviewItem(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function PresetBrowserActions({
+  onClose,
+  onCreate,
+}: {
+  onClose: () => void;
+  onCreate: () => void;
+}) {
+  const [actionsOpen, setActionsOpen] = useState(false);
+  return (
+    <div className="flex items-center gap-2">
+      <PillSelect
+        pickerId="studio-preset-actions"
+        menuAlign="end"
+        icon={MoreHorizontal}
+        iconOnly
+        label="Preset actions"
+        appearance="admin"
+        open={actionsOpen}
+        onToggle={() => setActionsOpen((open) => !open)}
+        onClose={() => setActionsOpen(false)}
+        choices={[{ value: "new", label: "New preset" }]}
+        onSelect={onCreate}
+      />
+      <IconButton
+        icon={X}
+        onClick={onClose}
+        appearance="admin"
+        quiet
+        aria-label="Close preset browser"
+      />
+    </div>
+  );
+}
+
+function PresetBrowserCard({
+  preset,
+  models,
+  selectingPresetId,
+  onSelect,
+  onEdit,
+  onPreview,
+}: {
+  preset: PresetBrowserItem;
+  models: MediaModelSummary[];
+  selectingPresetId: string | null;
+  onSelect: (preset: PresetBrowserItem) => void;
+  onEdit: () => void;
+  onPreview: (src: string) => void;
+}) {
+  const modelScope = studioPresetSupportedModels(preset as MediaPreset, models)
+    .map(
+      (modelKey) =>
+        models.find((model) => model.key === modelKey)?.label ??
+        prettifyModelLabel(modelKey),
+    )
+    .join(" · ");
+  const thumb = presetBrowserThumbnailVisual(preset);
+  const selecting = selectingPresetId === (preset.preset_id ?? preset.key);
+  const apply = () => {
+    onSelect(preset);
+  };
+  return (
+    <MediaBrowserItem
+      key={preset.preset_id}
+      testId={`studio-preset-browser-card-${preset.preset_id}`}
+      label={preset.label}
+      previewUrl={thumb}
+      previewLabel={`Preview ${preset.label}`}
+      previewTitle={thumb ? "Preview full image" : "No preview image available"}
+      onPreview={() => {
+        if (thumb) onPreview(thumb);
+      }}
+      disabled={selectingPresetId != null || !thumb}
+      layout="editorial"
+      description={preset.description ?? "No description added yet."}
+      metadata={
+        <details className="studio-preset-models">
+          <summary tabIndex={0}>
+            <Box aria-hidden="true" className="size-4" />
+            Compatible models
+            <ChevronDown aria-hidden="true" className="size-3" />
+          </summary>
+          <div>{modelScope || "No model scope"}</div>
+          <div>{presetInputSummary(preset)}</div>
+          <div>{mediaPresetCategoryLabel(preset.category)}</div>
+        </details>
+      }
+      actions={
+        <>
+          <Button
+            onClick={onEdit}
+            appearance="admin"
+            size="compact"
+            variant="ghost"
+            aria-label={`Edit ${preset.label}`}
+            title="Edit preset"
+          >
+            <Pencil className="size-4" /> Edit
+          </Button>
+          <Button
+            data-testid={`studio-preset-browser-item-${preset.preset_id}`}
+            onClick={apply}
+            disabled={selectingPresetId != null}
+            appearance="admin"
+            size="compact"
+            variant="primary"
+            aria-label={selecting ? "Loading preset" : "Use preset"}
+            title="Use preset"
+          >
+            {selecting ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <Play className="size-4" />
+            )}
+            Use preset
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+function PresetBrowserToolbar({
+  query,
+  onQueryChange,
+  selectedCategory,
+  onCategoryChange,
+  categoryPickerOpen,
+  onCategoryPickerOpenChange,
+  visibleCount,
+  totalPresets,
+}: {
+  query: string;
+  onQueryChange: (query: string) => void;
+  selectedCategory: string;
+  onCategoryChange: (category: string) => void;
+  categoryPickerOpen: boolean;
+  onCategoryPickerOpenChange: (open: boolean) => void;
+  visibleCount: number;
+  totalPresets: number;
+}) {
+  const categoryChoices = [
+    { value: "all", label: "All categories" },
+    ...MEDIA_PRESET_CATEGORY_OPTIONS,
+  ];
+  const categoryPickerLabel =
+    categoryChoices.find((category) => category.value === selectedCategory)
+      ?.label ?? "All categories";
+
+  return (
+    <StudioBrowserToolbar
+      countLabel={
+        selectedCategory === "all"
+          ? `Showing ${visibleCount} of ${totalPresets}`
+          : `${mediaPresetCategoryLabel(selectedCategory)} · ${visibleCount} of ${totalPresets}`
       }
     >
-      <StudioBrowserToolbar
-        countLabel={
-          selectedCategory === "all"
-            ? `Showing ${visiblePresets.length} of ${totalPresets}`
-            : `${mediaPresetCategoryLabel(selectedCategory)} · ${visiblePresets.length} of ${totalPresets}`
-        }
-      >
-        <div className="studio-browser-filters">
-          <StudioBrowserSearchInput
-            id="studio-preset-browser-search"
-            label="Search presets"
-            value={query}
-            onChange={setQuery}
-            placeholder="Search presets by name, key, or description..."
-          />
+      <div className="studio-browser-filters">
+        <div className="studio-preset-category-controls">
+          <div
+            className="studio-browser-category-shortcuts"
+            aria-label="Preset categories"
+          >
+            {categoryChoices
+              .filter((category) =>
+                ["all", "portrait", "product", "character"].includes(
+                  category.value,
+                ),
+              )
+              .map((category) => (
+                <Button
+                  key={category.value}
+                  appearance="admin"
+                  variant={
+                    selectedCategory === category.value ? "primary" : "subtle"
+                  }
+                  aria-label={`Filter presets: ${category.label}`}
+                  aria-pressed={selectedCategory === category.value}
+                  onClick={() => onCategoryChange(category.value)}
+                >
+                  {category.value === "all" ? "All" : category.label}
+                </Button>
+              ))}
+          </div>
           <PillSelect
             pickerId="studio-preset-category"
+            menuAlign="end"
             open={categoryPickerOpen}
-            onToggle={() => setCategoryPickerOpen((value) => !value)}
-            onClose={() => setCategoryPickerOpen(false)}
+            onToggle={() => onCategoryPickerOpenChange(!categoryPickerOpen)}
+            onClose={() => onCategoryPickerOpenChange(false)}
             appearance="admin"
-            icon={ListFilter}
+            iconOnly
             label={categoryPickerLabel}
             choices={categoryChoices}
             selectedValue={selectedCategory}
             menuTitle="Preset category"
             onSelect={(value) => {
-              setSelectedCategory(value);
-              setCategoryPickerOpen(false);
+              onCategoryChange(value);
+              onCategoryPickerOpenChange(false);
             }}
           />
         </div>
-      </StudioBrowserToolbar>
-      {loadError ? (
-        <CalloutPanel tone="warning" className="mb-4">
-          {loadError}
-          {pageError && !remotePage
-            ? " Showing the first matching local presets instead."
-            : null}
-          {pageError ? (
-            <Button
-              appearance="admin"
-              type="button"
-              variant="subtle"
-              size="compact"
-              onClick={retry}
-            >
-              Retry loading presets
-            </Button>
-          ) : null}
-        </CalloutPanel>
-      ) : null}
-      {visiblePresets.length ? (
-        <>
-          <StudioBrowserGrid>
-            {visiblePresets.map((preset) => {
-              const modelScope = studioPresetSupportedModels(
-                preset as MediaPreset,
-                models,
-              )
-                .map(
-                  (modelKey) =>
-                    models.find((model) => model.key === modelKey)?.label ??
-                    prettifyModelLabel(modelKey),
-                )
-                .join(" · ");
-              const thumb = presetBrowserThumbnailVisual(preset);
-              const selecting =
-                selectingPresetId === (preset.preset_id ?? preset.key);
-              const apply = () => {
-                selectPreset(preset).catch((error: unknown) =>
-                  setSelectionError(String(error)),
-                );
-              };
-              return (
-                <MediaBrowserItem
-                  key={preset.preset_id}
-                  testId={`studio-preset-browser-card-${preset.preset_id}`}
-                  label={preset.label}
-                  previewUrl={thumb}
-                  previewLabel={`Apply ${preset.label}`}
-                  onPreview={apply}
-                  disabled={selectingPresetId != null}
-                  category={mediaPresetCategoryLabel(preset.category)}
-                  description={
-                    preset.description ?? "No description added yet."
-                  }
-                  metadata={
-                    <>
-                      <div title={modelScope}>
-                        {modelScope || "No model scope"}
-                      </div>
-                      <div>{presetInputSummary(preset)}</div>
-                    </>
-                  }
-                  actions={
-                    <>
-                      <IconButton
-                        data-testid={`studio-preset-browser-item-${preset.preset_id}`}
-                        icon={selecting ? LoaderCircle : LogIn}
-                        iconClassName={selecting ? "animate-spin" : undefined}
-                        onClick={apply}
-                        disabled={selectingPresetId != null}
-                        appearance="admin"
-                        size="compact"
-                        quiet
-                        tone="primary"
-                        aria-label={selecting ? "Loading preset" : "Use preset"}
-                        title="Use preset"
-                      />
-                      <IconButton
-                        icon={Pencil}
-                        onClick={() =>
-                          router.push(
-                            `/presets/${preset.preset_id}?returnTo=${encodeURIComponent(studioReturnToHref)}`,
-                          )
-                        }
-                        appearance="admin"
-                        size="compact"
-                        quiet
-                        tone="primary"
-                        aria-label={`Edit ${preset.label}`}
-                        title="Edit preset"
-                      />
-                    </>
-                  }
-                />
-              );
-            })}
-          </StudioBrowserGrid>
-          {nextOffset != null ? (
-            <StudioBrowserLoadSentinel
-              onLoadMore={loadMorePresets}
-              disabled={loading}
-              loading={loadingMore}
-              label="Loading more presets..."
-            />
-          ) : null}
-        </>
-      ) : (
-        <EmptyState
-          appearance="admin"
-          title={
-            loading
-              ? "Loading presets..."
-              : "No active Studio presets are available yet."
-          }
-          description={
-            query.trim()
-              ? "Try a different preset search."
-              : "Add one in the Presets admin route first."
-          }
-          className="text-left"
+        <StudioBrowserSearchInput
+          id="studio-preset-browser-search"
+          label="Search presets"
+          value={query}
+          onChange={onQueryChange}
+          placeholder="Search presets"
         />
-      )}
-    </StudioBrowserOverlay>
+      </div>
+    </StudioBrowserToolbar>
   );
 }

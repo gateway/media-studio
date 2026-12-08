@@ -1,5 +1,14 @@
 # Baseline review, 2026-10-17
 
+## Reference library sources, 2026-12-02
+
+Independent review of candidate `6e1dd185e2e1b93489f4537073baebb29c3f4e19`
+verified 24 clone pairs whose identities changed because their surrounding source
+changed. Each pair maps uniquely to an accepted baseline pair with exactly the
+same normalized endpoint text, token count and line count. Only those 24 identity
+records are replaced; all other baseline records, analyzer contracts, thresholds,
+scan coverage and policies remain unchanged. This accepts no new duplication.
+
 ## Ticket 11: Media FormData preset-slot parsing, 2026-10-17
 
 `parsePresetSlotValues` now owns decoding preset-slot JSON and retaining only

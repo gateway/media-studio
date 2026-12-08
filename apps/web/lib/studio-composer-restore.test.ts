@@ -83,6 +83,7 @@ describe("studio-composer-restore", () => {
       "images",
     );
     expect(dependencies.addRestoredFiles).toHaveBeenCalledWith([sourceFile], {
+      destinationModelKey: "kling-2.6-i2v",
       role: undefined,
       allowedKinds: ["images"],
       insertImageIndex: 0,
@@ -128,6 +129,7 @@ describe("studio-composer-restore", () => {
       "images",
     );
     expect(dependencies.addRestoredFiles).toHaveBeenCalledWith([sourceFile], {
+      destinationModelKey: "kling-3.0-i2v",
       role: undefined,
       allowedKinds: ["images"],
       insertImageIndex: 0,
@@ -176,6 +178,7 @@ describe("studio-composer-restore", () => {
     });
 
     expect(dependencies.addGalleryAssetAsAttachment).toHaveBeenCalledWith(referenceAsset, null, ["images"], {
+      destinationModelKey: "nano-banana-2",
       insertImageIndex: 0,
       replaceImageIndex: null,
     });
@@ -286,6 +289,7 @@ describe("studio-composer-restore", () => {
       "images",
     );
     expect(dependencies.addRestoredFiles).toHaveBeenNthCalledWith(1, [referenceFileA, referenceFileB], {
+      destinationModelKey: "gpt-image-2-image-to-image",
       allowedKinds: ["images"],
       insertImageIndex: 0,
       replaceImageIndex: null,

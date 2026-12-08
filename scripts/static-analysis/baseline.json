@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "contract": "e67fbf6060573a041aeb779ffa9e28957d8b458ac3401455663da99b4e709c1d",
+  "contract": "030bccf8c248bb993e751a535282eaefc673db413f2375b9c835f48caa1e4168",
   "metadata": {
     "versions": {
-      "eslint": "10.13.0",
+      "eslint": "10.15.0",
       "@eslint/js": "10.0.1",
-      "typescript-eslint": "8.71.2",
+      "typescript-eslint": "8.74.0",
       "eslint-plugin-sonarjs": "4.2.2",
       "eslint-plugin-react-hooks": "7.1.1",
       "typescript": "5.9.3"
@@ -20,14 +20,14 @@
       "eslint.config.mjs": "e7b04be24cce89b3097fd3fb0344646c91e89f3aec6b15b9868d65df52b1c568",
       "apps/web/tsconfig.json": "9d4f94ee8caca352f8d2bd015b926ed965becb47567ab794675ae2cbcbc947a7",
       "apps/web/tsconfig.lint.json": "affb7903fadd406f018291abf40821b7e88751276699181817eda5cc2322946a",
-      "package-lock.json": "b0ec31b955420239944cb63949e9f28f97f616a80b0fd2492f5be33f12bafcc5",
+      "package-lock.json": "2b4f24f715cbd7ac140cc28c1ba4b7f3fce2ff8b5ce1be610258057c42ecfb5d",
       "scripts/static-analysis/policy.mjs": "571a38fd87c9676a2e9f669ae561189e19b1081bf8e49c3a343dd7be9e37d9d4",
       "scripts/static-analysis/scan.mjs": "c9e5004a103c9668f437c6155f2b8dc831c1758112f634387807dc730ed07c38",
       "scripts/static-analysis/gate.mjs": "6b04ba0279a6d123010399880866de11760aabcbd37724931ffe867791234de1",
       "scripts/lint_web.mjs": "39a7b75729a0568ab0a0683285cf9674ef54e1c14bfc78a91c2b16cdea29876c"
     }
   },
-  "reason": "Reviewed unchanged JSX promise anchors; geometry undo complexity 13 to 9; remove obsolete spacing tests and fix callback dependencies",
+  "reason": "R18: add pinned test-only IndexedDB and File-clone tooling; dependency contract hash only, existing findings and rules unchanged.",
   "findings": [
     {
       "rule": "@typescript-eslint/no-floating-promises",
@@ -473,16 +473,6 @@
       "id": "09a320e270e6c7be829797672d3fc778a104749219e84ef1ef60d10e6b0d7bbb"
     },
     {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 225,
-      "column": 7,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:0721e2b90eb31d0b1b3af99f38e5030266e646f5cdc903c40fe3f289c20d60d3/anonymous:dcc8da81a4c44738ef16a43dcd3f695118ff3b78ec3184bc0a7787497a4a0d69",
-      "id": "09aa9f1e3c53a90fe8e4bec186057e9c39963226159fe0de73dbae927b387905"
-    },
-    {
       "rule": "complexity",
       "message": "Function 'savedArtifactFromMessage' has a complexity of 13. Maximum allowed is 8.",
       "severity": 1,
@@ -612,6 +602,16 @@
       "file": "apps/web/hooks/studio/use-studio-composer-guard-effects.ts",
       "owner": "FunctionDeclaration:[\"useStudioComposerGuardEffects\"]/anonymous:6a78890aac510f45ee5cfd2ea93d0dfae4a4f5bb893b12c75cf8be7fc0b94079",
       "id": "0cc969fd63c35f8398fcd55923215e6547ea11619e1420b4ce02a9d6da9daf92"
+    },
+    {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 225,
+      "column": 7,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:0721e2b90eb31d0b1b3af99f38e5030266e646f5cdc903c40fe3f289c20d60d3/anonymous:dcc8da81a4c44738ef16a43dcd3f695118ff3b78ec3184bc0a7787497a4a0d69",
+      "id": "0cec420d6d2c91c6164eb42e25c5226179ccbc8b6989174db931f59875d9865f"
     },
     {
       "rule": "complexity",
@@ -1108,16 +1108,6 @@
       "id": "156e5ca24f5c6ffe87f136f6387468f5ba29ba91fca02a1e40711c336ab55ac0"
     },
     {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 379,
-      "column": 17,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:e1dce2c00f60bc97d136677ccc872da769e2b348948c9e68567c6c11e606af72/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
-      "id": "1576e986f174bb20d61bcf869a83effc1ded1484ac7ca7b56895d4345111a795"
-    },
-    {
       "rule": "sonarjs/cognitive-complexity",
       "message": "Refactor this function to reduce its Cognitive Complexity from 20 to the 12 allowed.",
       "severity": 1,
@@ -1356,16 +1346,6 @@
       "id": "1972de95f5593e2de9e3a8bbceea701dd7a366115fa9cfd280eb87fd56f5b3f1"
     },
     {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 422,
-      "column": 7,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:54d9d3eb733ecde6587b5b873a1fd6e8b7981d4dfa7878858a558ce4768d7a2c/anonymous:24c16eea234012298d1982b28b873abace54968af9bc2ee39966e9dada8606ac",
-      "id": "199991069a36f581dd874b798b5d46286f4c2dd355cc0ccaba5761eaa38461a7"
-    },
-    {
       "rule": "complexity",
       "message": "Arrow function has a complexity of 17. Maximum allowed is 8.",
       "severity": 1,
@@ -1450,16 +1430,6 @@
       "file": "apps/web/components/graph-studio/hooks/use-creative-assistant.ts",
       "owner": "FunctionDeclaration:[\"useCreativeAssistant\"]/VariableDeclaration:[\"reloadConversation\"]/anonymous:74dc37d69e91382c444878e1bca4e76c171d268acb606d61f81a75abf8592a33",
       "id": "1b7e8eae4fa28da172e8b1f5f92b0052fb7db6b2a13ae1254529fe1376a867c4"
-    },
-    {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 198,
-      "column": 7,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:8f1d7a4be19971746a6929613e960201e6f19b844c7f6be4e965bcc639dfc4b3/anonymous:e26cd13924684588b1dd466403798d1e9e38ac0c303b813d0d0879bf8794724f",
-      "id": "1b95fcf05bfaf0e40208e35541571a3642e413ff030ea0974fb7e51230510499"
     },
     {
       "rule": "complexity",
@@ -3327,6 +3297,16 @@
       "file": "apps/web/lib/control-api.ts",
       "owner": "FunctionDeclaration:[\"mapEnhancePreviewResponseRecord\"]",
       "id": "4406a3361b7b4e02827d6b335cd6ca87d81b5f36967dc1bcb5e48dc98a30ae16"
+    },
+    {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 360,
+      "column": 17,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:0d22e4d852ce21c433cddaa26f03e54949de449d5a4dd9ad10897424b34200ad/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
+      "id": "4461ea9ce74217f8337e4c5667efb12b6a5c2a5aa0a751dbab6cfec412c39363"
     },
     {
       "rule": "complexity",
@@ -7125,6 +7105,16 @@
       "id": "95fe3973599b1ddf63c037bbe379b822a0a6eab4afdd1aa602eb6a657e540afc"
     },
     {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 379,
+      "column": 17,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:e1dce2c00f60bc97d136677ccc872da769e2b348948c9e68567c6c11e606af72/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
+      "id": "9643aef0857c1e5c4b6a55e5cd7d7a356de08d3f1fcece3a2c11db757e784b3d"
+    },
+    {
       "rule": "complexity",
       "message": "Arrow function has a complexity of 14. Maximum allowed is 8.",
       "severity": 1,
@@ -7219,16 +7209,6 @@
       "file": "apps/web/components/settings/studio-enhancement-settings-panel.tsx",
       "owner": "FunctionDeclaration:[\"StudioEnhancementSettingsPanel\"]/anonymous:4a06c4a92710047fd00ec4801970cd29a09b375fc350625879c1ac96b3c8ca98",
       "id": "97760214538d15b0a0370d8ad4e3d3d32a2038faadb0c4cf146d29c773f2a016"
-    },
-    {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 274,
-      "column": 17,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:70d3e1af09e4dead01a64ccfcda152ba23332784282465ba6bd4fb6dfd2c5074/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
-      "id": "97824cba970d257ac09ec75ef394c9c6d7f82cfefc7691edb45e70803987f35f"
     },
     {
       "rule": "complexity",
@@ -7891,6 +7871,16 @@
       "id": "a71299ba7e60565af7ba674f0a914ef5d76d36846711ddac7981583cf05cf28f"
     },
     {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 274,
+      "column": 17,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:70d3e1af09e4dead01a64ccfcda152ba23332784282465ba6bd4fb6dfd2c5074/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
+      "id": "a716b1215a487368fa86549deb055454086c6e55585dbe938c8696f7b6e38030"
+    },
+    {
       "rule": "complexity",
       "message": "Function 'killPid' has a complexity of 15. Maximum allowed is 8.",
       "severity": 1,
@@ -8389,6 +8379,16 @@
       "id": "b0b7f84a111a6e7a3ce21427e54d05e0a58e0f844a16d1578129ba5d139e5c00"
     },
     {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 199,
+      "column": 7,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:8f1d7a4be19971746a6929613e960201e6f19b844c7f6be4e965bcc639dfc4b3/anonymous:e26cd13924684588b1dd466403798d1e9e38ac0c303b813d0d0879bf8794724f",
+      "id": "b17eab54b39b72da59a533d574df5b8c1e4668a074206ca302099adf4530579f"
+    },
+    {
       "rule": "complexity",
       "message": "Async function 'proxy' has a complexity of 17. Maximum allowed is 8.",
       "severity": 1,
@@ -8496,16 +8496,6 @@
       "file": "apps/web/hooks/studio/use-studio-composer-guard-effects.ts",
       "owner": "FunctionDeclaration:[\"useStudioComposerGuardEffects\"]/anonymous:1ac5898d65947fb4e70b2c6946713f2dd2a33e314a6b175045df52b224ef000f/anonymous:252d5113a91024e79fcd0b839a2c09cebca5d073b8619acf1f24f9f9d576cbb4",
       "id": "b2df3f072719a02ddbc1255399d6505899f9178738b11865306252c64d66e128"
-    },
-    {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 399,
-      "column": 17,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:4e7b9d59763f8be0fb0647be39d35cc8f2101486c9acf9cc96bffbe93d4c641a/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
-      "id": "b2fd52b1809a61db0cf765862891211f2d554292ea96e05f9c5a6685371deae0"
     },
     {
       "rule": "complexity",
@@ -10113,6 +10103,16 @@
       "id": "d70c8dd745527f433f95a22ce1961d68a113b6873daa23cfc03555c11daac357"
     },
     {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 422,
+      "column": 7,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:54d9d3eb733ecde6587b5b873a1fd6e8b7981d4dfa7878858a558ce4768d7a2c/anonymous:24c16eea234012298d1982b28b873abace54968af9bc2ee39966e9dada8606ac",
+      "id": "d7883b0329436d1dcb01f3f8c115c813c259d0d8e64ebf25778fa5d022c2f472"
+    },
+    {
       "rule": "sonarjs/cognitive-complexity",
       "message": "Refactor this function to reduce its Cognitive Complexity from 49 to the 12 allowed.",
       "severity": 1,
@@ -10632,6 +10632,16 @@
       "id": "e2b4e4354dd49c9670a1ba180708e5752241b7e2b48c7d76e1a77fdbac285a18"
     },
     {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 198,
+      "column": 7,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:8f1d7a4be19971746a6929613e960201e6f19b844c7f6be4e965bcc639dfc4b3/anonymous:e26cd13924684588b1dd466403798d1e9e38ac0c303b813d0d0879bf8794724f",
+      "id": "e34e0ec4d16ce3c100a010b6151f5abd7650dc7d44e8ecef3e9da5ac7e463656"
+    },
+    {
       "rule": "complexity",
       "message": "Function 'PlanningRecoveryCard' has a complexity of 14. Maximum allowed is 8.",
       "severity": 1,
@@ -10756,16 +10766,6 @@
       "file": "apps/web/components/graph-studio/hooks/use-graph-run-lifecycle.test.tsx",
       "owner": "FunctionDeclaration:[\"Harness\"]/JsxAttribute:[\"onClick\"]/anonymous:cf358ea1d3c283a2e262642ba81cb2fc75088d41340f7d672d68dd871adaf6ec",
       "id": "e7032c15cce3d21a2ccbdb95356d0f0f031b00536e34a6ed2b3f4b85466a23e4"
-    },
-    {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 360,
-      "column": 17,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:0d22e4d852ce21c433cddaa26f03e54949de449d5a4dd9ad10897424b34200ad/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
-      "id": "e74af992eec282ec502ae7ad6dae8195174cc2d502d21571c704dda737ed7c83"
     },
     {
       "rule": "@typescript-eslint/no-floating-promises",
@@ -11372,6 +11372,16 @@
       "id": "f1c2a4c36abe955a40c3d41d67b6dd424ef5d1642a14187bf6e8b89f847bc06a"
     },
     {
+      "rule": "@typescript-eslint/no-floating-promises",
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "severity": 2,
+      "line": 399,
+      "column": 17,
+      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
+      "owner": "anonymous:29abd26d869f4fe9bb43c16923538c6a9107868948d4b92dc3a9e8df90b7cd17/anonymous:4e7b9d59763f8be0fb0647be39d35cc8f2101486c9acf9cc96bffbe93d4c641a/anonymous:c6fa7226f4d25f03fadd3afd74479d48c459c5d64608564bcb74c63f9641d794",
+      "id": "f1c31599214639aed4ea96f71690a575cbdd345cfde4f510ee3109fd4d82fe58"
+    },
+    {
       "rule": "complexity",
       "message": "Function 'motionControlVideoInputError' has a complexity of 11. Maximum allowed is 8.",
       "severity": 1,
@@ -11785,16 +11795,6 @@
       "file": "apps/web/components/media-studio.tsx",
       "owner": "FunctionDeclaration:[\"MediaStudio\"]/VariableDeclaration:[\"graphReturnHref\"]",
       "id": "fb39c5544feb521a316bdad43166dee7da5047a85d9f25774e9163f4827a7356"
-    },
-    {
-      "rule": "@typescript-eslint/no-floating-promises",
-      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
-      "severity": 2,
-      "line": 199,
-      "column": 7,
-      "file": "apps/web/hooks/studio/use-studio-gallery-feed.test.tsx",
-      "owner": "anonymous:dcdaaaf8768630083e0d1484bbd85e1a03b555eb19bb33af063240783fe5b3f8/anonymous:8f1d7a4be19971746a6929613e960201e6f19b844c7f6be4e965bcc639dfc4b3/anonymous:e26cd13924684588b1dd466403798d1e9e38ac0c303b813d0d0879bf8794724f",
-      "id": "fb54017f8ca7983cffccd63486a0c03de9abd3de48539753eb8eec514a93f491"
     },
     {
       "rule": "complexity",

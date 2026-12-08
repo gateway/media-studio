@@ -182,19 +182,30 @@ function GraphPresetLazyPicker({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectingPresetId, setSelectingPresetId] = useState<string | null>(null);
+  const [hydrationFailed, setHydrationFailed] = useState(false);
+  const [hydrationAttempt, setHydrationAttempt] = useState(0);
   const selectedLabel = selectedPreset?.label ?? (selectedValue ? selectedValue : "Select preset");
 
   useEffect(() => {
+    setHydrationFailed(false);
     if (!selectedValue || selectedPreset || !onSetFields) return;
     let cancelled = false;
-    void fetchGraphPresetDetail(selectedValue).then((preset) => {
-      if (cancelled || !preset) return;
-      onSetFields(nodeId, { __preset_catalog_item_json: preset });
-    });
+    fetchGraphPresetDetail(selectedValue)
+      .then((preset) => {
+        if (cancelled) return;
+        if (!preset) {
+          setHydrationFailed(true);
+          return;
+        }
+        onSetFields(nodeId, { __preset_catalog_item_json: preset });
+      })
+      .catch(() => {
+        if (!cancelled) setHydrationFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [nodeId, onSetFields, selectedPreset, selectedValue]);
+  }, [hydrationAttempt, nodeId, onSetFields, selectedPreset, selectedValue]);
 
   useEffect(() => {
     if (!open) return;
@@ -259,6 +270,18 @@ function GraphPresetLazyPicker({
         <span>{selectedLabel}</span>
         <small>{selectedPreset ? "Selected preset" : "Search presets"}</small>
       </button>
+      <div role="alert" hidden={!hydrationFailed}>
+        <span className="graph-node-field-note">
+          Unable to load selected preset details.
+        </span>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setHydrationAttempt((attempt) => attempt + 1)}
+        >
+          Retry loading preset
+        </button>
+      </div>
       {open ? (
         <div className="graph-node-large-picker-panel">
           <input
@@ -302,8 +325,6 @@ function GraphPresetLazyPicker({
 
 function GraphPromptProviderSelect({
   nodeId,
-  definition,
-  nodeFields,
   field,
   value,
   disabled,

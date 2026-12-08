@@ -4,10 +4,16 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useStudioComposer } from "./use-studio-composer";
 import { readStudioComposerDraft, writeStudioComposerDraft } from "@/lib/studio-composer-draft";
-import type { MediaPreset, MediaModelSummary, MediaJob, MediaAsset } from "@/lib/types";
-import type { ComposerStatusMessage } from "@/lib/media-studio-contract";
+import type { MediaPreset, MediaModelSummary, MediaJob, MediaAsset, MediaReference } from "@/lib/types";
+import { readDraftFiles, updateDraftFiles } from "@/lib/studio-composer-draft-files";
+import type { AttachmentRecord, ComposerStatusMessage } from "@/lib/media-studio-contract";
 import { useStudioRestoreActions } from "./use-studio-restore-actions";
 import { buildStudioRetryRestorePlan } from "@/lib/media-studio-helpers";
+
+vi.mock("@/lib/studio-composer-draft-files", () => ({
+  readDraftFiles: vi.fn(async () => new Map()),
+  updateDraftFiles: vi.fn(async () => {}),
+}));
 
 const model = { key: "gpt-image-2-image-to-image", label: "GPT Image 2", generation_kind: "image", studio_exposed: true,
   task_modes: ["image_edit"], input_patterns: ["image_edit"], image_inputs: { required_min: 1, required_max: 16 },
@@ -35,7 +41,15 @@ function savedDraft() {
     optionValues: { quality: "high" }, attachments: [], outputCount: 1, sourceAssetId: null, stagedSourceAssetSnapshot: null, lastNanoPresetModelKey: model.key });
 }
 
-afterEach(() => { cleanup(); writeStudioComposerDraft(null); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => {
+  cleanup();
+  writeStudioComposerDraft(null);
+  vi.mocked(readDraftFiles).mockReset();
+  vi.mocked(updateDraftFiles).mockReset();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 it("keeps retained attachment URLs alive through attachment and slot edits, then releases them on unmount", () => {
   const revoke = vi.fn();
@@ -293,4 +307,605 @@ it.each(["requires_image", "requires_video", "requires_audio"] as const)("retain
   expect(result.current.derived.structuredPresetActive).toBe(false);
   expect(result.current.derived.presetRequirementError).toBeTruthy();
   expect(result.current.derived.canSubmit).toBe(false);
+});
+
+
+const outputModels: MediaModelSummary[] = [{
+  ...model,
+  key: "image-output-fixture",
+  input_patterns: ["prompt_only"],
+  task_modes: ["text_to_image"],
+  image_inputs: { required_min: 0, required_max: 0 },
+  defaults: {},
+  studio_dynamic_options: [
+    { key: "output_format", type: "enum", allowed: ["png", "gif"], default: "gif" },
+    { key: "frame_duration_ms", type: "int_range", min: 20, max: 2000, default: 200,
+      ui_visible_when: { output_format: "gif" } },
+  ],
+}];
+
+it("retains validation when clearing a field leaves its effective default unchanged", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true, validation: { state: "ready" } }));
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useComposer([], outputModels));
+  act(() => result.current.actions.setPrompt("A circle"));
+  await waitFor(() => expect(result.current.derived.validationReady).toBe(true));
+  expect(result.current.derived.requestOptions).toEqual({ output_format: "gif", frame_duration_ms: 200 });
+
+  act(() => result.current.actions.updateOption("frame_duration_ms", ""));
+  expect(result.current.state.optionValues.frame_duration_ms).toBe("");
+  expect(result.current.derived.validationReady).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("replaces a pending validation when the composer switches output modes", async () => {
+  let finishPrevious!: (response: Response) => void;
+  const fetch = vi.fn()
+    .mockImplementationOnce(() => new Promise<Response>((resolve) => { finishPrevious = resolve; }))
+    .mockResolvedValueOnce(Response.json({ ok: true, validation: { state: "ready" } }));
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useComposer([], outputModels));
+  act(() => result.current.actions.setPrompt("A circle"));
+  let previousValidation!: ReturnType<typeof result.current.actions.requestValidation>;
+  act(() => { previousValidation = result.current.actions.requestValidation(); });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+
+  act(() => result.current.actions.updateOption("output_format", "png"));
+  await act(async () => {
+    finishPrevious(Response.json({ ok: true, validation: { state: "ready" } }));
+    await previousValidation;
+  });
+  await expect(previousValidation).resolves.toBeNull();
+  await waitFor(() => expect(result.current.derived.validationReady).toBe(true));
+  const body = fetch.mock.calls[1][1].body as FormData;
+  expect(JSON.parse(String(body.get("options")))).toEqual({ output_format: "png" });
+});
+
+const seedanceFast = {
+  key: "seedance-2.0-fast",
+  label: "Seedance 2.0 Fast",
+  generation_kind: "video",
+  input_patterns: [
+    "prompt_only",
+    "single_image",
+    "first_last_frames",
+    "multimodal_reference",
+  ],
+  image_inputs: { required_max: 9 },
+  video_inputs: { required_max: 3 },
+  audio_inputs: { required_max: 3 },
+} as MediaModelSummary;
+const switchingModels = [model, seedanceFast];
+const editorReferences = ["deer", "robot-gif", "robot"];
+const sourceId = "gallery-dragon";
+
+function stageImageEditorInputs(composer: ReturnType<typeof useComposer>) {
+  composer.actions.setPrompt("Keep the same arrangement.");
+  composer.actions.stageSourceAsset({ ...asset, asset_id: sourceId });
+  for (const id of editorReferences) {
+    composer.actions.addReferenceMediaAsAttachment({
+      reference_id: id,
+      kind: "image",
+      thumb_url: `/${id}.png`,
+    } as MediaReference);
+  }
+}
+
+function addSeedanceImage(
+  composer: ReturnType<typeof useComposer>,
+  referenceId: string,
+  role: "first_frame" | "last_frame" | "reference",
+) {
+  composer.actions.addReferenceMediaAsAttachment(
+    { reference_id: referenceId, kind: "image" } as MediaReference,
+    { role },
+  );
+}
+
+function mockMediaValidation() {
+  const fetchMock = vi.fn<typeof fetch>(async () =>
+    Response.json({ ok: true, validation: { state: "ready" } }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return () => fetchMock.mock.lastCall?.[1]?.body as FormData;
+}
+
+function inputManifest(body: FormData) {
+  return JSON.parse(String(body.get("attachment_manifest"))) as {
+    role: string | null;
+    reference_id: string;
+  }[];
+}
+
+it("restores the gallery source first and keeps the three image references in order after switching through Seedance", async () => {
+  const lastRequest = mockMediaValidation();
+  const { result } = renderHook(() => useComposer([], switchingModels));
+  act(() => stageImageEditorInputs(result.current));
+  act(() => result.current.actions.setModelKey(seedanceFast.key));
+  act(() => result.current.actions.setModelKey(model.key));
+
+  expect(result.current.derived.currentSourceAsset?.asset_id).toBe(sourceId);
+  expect(result.current.derived.stagedImageCount).toBe(4);
+  await act(async () => {
+    await result.current.actions.requestValidation();
+  });
+  expect(lastRequest().getAll("source_asset_id")).toEqual([sourceId]);
+  expect(
+    inputManifest(lastRequest()).map(({ reference_id }) => reference_id),
+  ).toEqual(editorReferences);
+});
+
+it("keeps editor inputs out of Seedance frame payloads and resumes them from the saved draft", async () => {
+  const lastRequest = mockMediaValidation();
+  const { result, unmount } = renderHook(() =>
+    useComposer([], switchingModels),
+  );
+  act(() => stageImageEditorInputs(result.current));
+  act(() => result.current.actions.setModelKey(seedanceFast.key));
+
+  expect(result.current.derived.effectiveSeedanceMode).toBe("prompt_only");
+  act(() => addSeedanceImage(result.current, "opening", "first_frame"));
+  act(() => addSeedanceImage(result.current, "ending", "last_frame"));
+  expect(result.current.derived.effectiveSeedanceMode).toBe(
+    "first_last_frames",
+  );
+  await act(async () => {
+    await result.current.actions.requestValidation();
+  });
+  expect(lastRequest().has("source_asset_id")).toBe(false);
+  expect(inputManifest(lastRequest())).toMatchObject([
+    { role: "first_frame", reference_id: "opening" },
+    { role: "last_frame", reference_id: "ending" },
+  ]);
+
+  unmount();
+  window.__mediaStudioComposerDraft = null;
+  const restored = renderHook(() => useComposer([], switchingModels));
+  expect(
+    restored.result.current.derived.seedanceFirstFrameAttachment?.referenceId,
+  ).toBe("opening");
+  act(() => restored.result.current.actions.setModelKey(model.key));
+  await act(async () => {
+    await restored.result.current.actions.requestValidation();
+  });
+  expect(lastRequest().getAll("source_asset_id")).toEqual([sourceId]);
+  expect(
+    inputManifest(lastRequest()).map(({ reference_id }) => reference_id),
+  ).toEqual(editorReferences);
+});
+
+it("keeps a late image reference replacement preview alive while Seedance is active", async () => {
+  let finishFetch!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishFetch = resolve;
+        }),
+    ),
+  );
+  const revoke = vi.fn();
+  vi.stubGlobal(
+    "createImageBitmap",
+    vi.fn(async () => ({ width: 0, height: 0 })),
+  );
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = () => "blob:replacement";
+      static revokeObjectURL = revoke;
+    },
+  );
+  const { result } = renderHook(() => useComposer([], switchingModels));
+  act(() => stageImageEditorInputs(result.current));
+  const replacing = result.current.actions.addGalleryAssetAsAttachment(
+    {
+      ...asset,
+      asset_id: "replacement",
+      hero_original_url: "/files/replacement.png",
+    },
+    null,
+    ["images"],
+    { replaceAttachmentId: result.current.state.attachments[0].id },
+  );
+  act(() => result.current.actions.setModelKey(seedanceFast.key));
+  await act(async () => {
+    finishFetch(
+      new Response("replacement", { headers: { "Content-Type": "image/png" } }),
+    );
+    await replacing;
+  });
+  expect(result.current.state.attachments).toEqual([]);
+  act(() => result.current.actions.setModelKey(model.key));
+  expect(result.current.state.attachments[0]?.previewUrl).toBe(
+    "blob:replacement",
+  );
+  expect(revoke).not.toHaveBeenCalledWith("blob:replacement");
+});
+
+it("uses Seedance reference capacity without editor images and blocks mixed frame and reference requests", async () => {
+  const lastRequest = mockMediaValidation();
+  const { result } = renderHook(() => useComposer([], switchingModels));
+  act(() => stageImageEditorInputs(result.current));
+  act(() => result.current.actions.setModelKey(seedanceFast.key));
+  const references = Array.from(
+    { length: 9 },
+    (_, index) => `reference-${index}`,
+  );
+  act(() => {
+    for (const reference of references)
+      addSeedanceImage(result.current, reference, "reference");
+  });
+  act(() => addSeedanceImage(result.current, "over-capacity", "reference"));
+  expect(
+    result.current.derived.seedanceReferenceImages.map(
+      ({ referenceId }) => referenceId,
+    ),
+  ).toEqual(references);
+
+  act(() => addSeedanceImage(result.current, "opening", "first_frame"));
+  await act(async () => {
+    await result.current.actions.submitMedia("submit");
+  });
+  expect(lastRequest()).toBeUndefined();
+  const opening = result.current.derived.seedanceFirstFrameAttachment;
+  if (!opening) throw new Error("Expected a staged start frame");
+  act(() => result.current.actions.removeAttachment(opening.id));
+
+  await act(async () => {
+    await result.current.actions.requestValidation();
+  });
+  expect(lastRequest().get("task_mode")).toBe("reference_to_video");
+  expect(lastRequest().has("source_asset_id")).toBe(false);
+  expect(
+    inputManifest(lastRequest()).map(({ reference_id, role }) => [
+      reference_id,
+      role,
+    ]),
+  ).toEqual(references.map((reference) => [reference, "reference"]));
+});
+
+it("restores applied gallery guidance and temporary references after reloading in Seedance", async () => {
+  mockFileStorage();
+  const guide = { source: `asset:${sourceId}`, revision: "rectangle-1" };
+  const supported = { ...model, studio_image_guidance: { markup: [] } };
+  const availableModels = [supported, seedanceFast];
+  const fetchMock = vi.fn<typeof fetch>(async (input) =>
+    String(input).startsWith("/api/control/image-guidance/")
+      ? Response.json({ draft: { ...guide, mode: "markup", marks: [] } })
+      : Response.json({ ok: true, validation: { state: "ready" } }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const { result, unmount } = renderHook(() => useComposer([], availableModels));
+  act(() => {
+    stageStandardDraftFiles(result.current);
+    result.current.actions.stageSourceAsset({
+      ...asset,
+      asset_id: sourceId,
+      hero_original_url: "/files/gallery-dragon.png",
+    });
+  });
+  const source = result.current.derived.imageGuidance.firstImage;
+  if (!source) throw new Error("Expected the editable gallery source");
+  await act(async () => result.current.derived.imageGuidance.open(source));
+  await act(async () =>
+    result.current.derived.imageGuidance.apply({
+      sourceId: source.id,
+      mode: "markup",
+      marks: [],
+      png: new Blob(["markup"], { type: "image/png" }),
+    }),
+  );
+  expect(result.current.derived.imageGuidance.guidance).toMatchObject(guide);
+  act(() => result.current.actions.setModelKey(seedanceFast.key));
+  await act(async () => {
+    await result.current.actions.requestValidation();
+  });
+  const validated = () =>
+    fetchMock.mock.calls
+      .filter(([url]) => url === "/api/control/media")
+      .at(-1)?.[1]?.body as FormData;
+  expect(validated().get("task_mode")).toBe("text_to_video");
+  expect(validated().has("image_guidance")).toBe(false);
+
+  act(() => result.current.actions.setModelKey(model.key));
+  await act(async () => {
+    await result.current.actions.requestValidation();
+  });
+  expect(JSON.parse(String(validated().get("image_guidance")))).toEqual(guide);
+
+  act(() => result.current.actions.setModelKey(seedanceFast.key));
+  const restored = reloadComposer(unmount, availableModels);
+  act(() => restored.result.current.actions.setModelKey(model.key));
+
+  await waitFor(() => {
+    const { attachments } = restored.result.current.state;
+    expect(attachments[1]?.file?.name).toBe("gallery-inline-deer.png");
+    expect(restored.result.current.derived.imageGuidance.guidance).toMatchObject(guide);
+  });
+});
+
+function temporaryReference(
+  id: string,
+  kind: AttachmentRecord["kind"] = "images",
+  role: AttachmentRecord["role"] = null,
+): AttachmentRecord {
+  const media = {
+    images: ["png", "image/png"],
+    videos: ["mp4", "video/mp4"],
+    audios: ["wav", "audio/wav"],
+  };
+  const [extension, type] = media[kind];
+  return {
+    id,
+    kind,
+    role,
+    file: new File([id], `${id}.${extension}`, { type, lastModified: 123 }),
+    previewUrl: `blob:original-${id}`,
+    width: 640,
+    height: 480,
+    durationSeconds: 2,
+  };
+}
+
+function mockFileStorage() {
+  const files = new Map<string, File>();
+  const read = vi.mocked(readDraftFiles);
+  const update = vi.mocked(updateDraftFiles);
+  read.mockImplementation(
+    async (ids) => new Map([...files].filter(([id]) => ids.includes(id))),
+  );
+  update.mockImplementation(async (added, removed) => {
+    added.forEach((file, id) => files.set(id, file));
+    removed.forEach((id) => files.delete(id));
+  });
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = (file: File) => `blob:restored-${file.name}`;
+      static revokeObjectURL = () => {};
+    },
+  );
+  return { files, read, update };
+}
+
+function reloadComposer(unmount: () => void, availableModels = switchingModels) {
+  unmount();
+  delete window.__mediaStudioComposerDraft;
+  return renderHook(() => useComposer([], availableModels));
+}
+
+function stageStandardDraftFiles(composer: ReturnType<typeof useComposer>) {
+  stageImageEditorInputs(composer);
+  composer.actions.setAttachments((current) => [
+    ...current.slice(0, 1),
+    temporaryReference("gallery-inline-deer"),
+    ...current.slice(1),
+  ]);
+}
+
+function stageSeedanceFiles(composer: ReturnType<typeof useComposer>) {
+  composer.actions.setAttachments([
+    temporaryReference("scene", "videos", "reference"),
+    temporaryReference("sound", "audios", "reference"),
+  ]);
+}
+
+it("restores the gallery source and ordered file references in both composers after reload", async () => {
+  const { files, update } = mockFileStorage();
+  const lastRequest = mockMediaValidation();
+  const mounted = renderHook(() => useComposer([], switchingModels));
+  act(() => stageStandardDraftFiles(mounted.result.current));
+  act(() => mounted.result.current.actions.setModelKey(seedanceFast.key));
+  act(() => stageSeedanceFiles(mounted.result.current));
+
+  const writes = update.mock.calls.length;
+  const restored = reloadComposer(mounted.unmount);
+  await waitFor(() =>
+    expect(restored.result.current.state.attachments).toMatchObject([
+      {
+        id: "scene",
+        role: "reference",
+        kind: "videos",
+        durationSeconds: 2,
+        previewUrl: "blob:restored-scene.mp4",
+      },
+      {
+        id: "sound",
+        role: "reference",
+        kind: "audios",
+        previewUrl: "blob:restored-sound.wav",
+      },
+    ]),
+  );
+  await act(async () => restored.result.current.actions.requestValidation());
+  expect(lastRequest().has("source_asset_id")).toBe(false);
+  expect(inputManifest(lastRequest())).toMatchObject([
+    { id: "scene", role: "reference", has_file: true },
+    { id: "sound", role: "reference", has_file: true },
+  ]);
+  expect(lastRequest().getAll("attachments")).toMatchObject([
+    { name: "scene.mp4" },
+    { name: "sound.wav" },
+  ]);
+
+  act(() => restored.result.current.actions.setModelKey(model.key));
+  expect(restored.result.current.derived.currentSourceAsset?.asset_id).toBe(
+    sourceId,
+  );
+  expect(
+    restored.result.current.state.attachments.map(
+      ({ referenceId, file }) => referenceId ?? file?.name,
+    ),
+  ).toEqual(["deer", "gallery-inline-deer.png", "robot-gif", "robot"]);
+  expect(restored.result.current.state.attachments[1]).toMatchObject({
+    id: "gallery-inline-deer",
+    file: {
+      name: "gallery-inline-deer.png",
+      type: "image/png",
+      lastModified: 123,
+    },
+    previewUrl: "blob:restored-gallery-inline-deer.png",
+    width: 640,
+    height: 480,
+  });
+  expect(files.size).toBe(3);
+  expect(update).toHaveBeenCalledTimes(writes);
+  expect(
+    vi.mocked(fetch).mock.calls.every(([url]) => url === "/api/control/media"),
+  ).toBe(true);
+});
+
+it.each(["remove", "clear"] as const)(
+  "does not resurrect files after %s while a reload read is pending",
+  async (action) => {
+    const { files, read } = mockFileStorage();
+    const lastRequest = mockMediaValidation();
+    const mounted = renderHook(() => useComposer([], switchingModels));
+    act(() => stageStandardDraftFiles(mounted.result.current));
+    act(() => mounted.result.current.actions.setModelKey(seedanceFast.key));
+    act(() => stageSeedanceFiles(mounted.result.current));
+    const staleFiles = new Map(files);
+    let finishRead!: (files: Map<string, File>) => void;
+    read.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+
+    const restored = reloadComposer(mounted.unmount);
+    expect(restored.result.current.derived.canSubmit).toBe(false);
+    await act(async () => restored.result.current.actions.requestValidation());
+    expect(lastRequest()).toBeUndefined();
+    act(() => {
+      if (action === "remove")
+        restored.result.current.actions.removeAttachment("scene");
+      else restored.result.current.actions.clearComposer();
+    });
+    await act(async () => finishRead(staleFiles));
+
+    const reloadedAgain = reloadComposer(restored.unmount);
+    await waitFor(() => {
+      expect(
+        reloadedAgain.result.current.state.attachments.map(({ id }) => id),
+      ).toEqual(action === "remove" ? ["sound"] : []);
+    });
+    act(() => reloadedAgain.result.current.actions.setModelKey(model.key));
+    await waitFor(() => {
+      expect(
+        reloadedAgain.result.current.state.attachments
+          .map(({ file }) => file?.name)
+          .filter(Boolean),
+      ).toEqual(action === "remove" ? ["gallery-inline-deer.png"] : []);
+    });
+    expect(files.has("scene")).toBe(false);
+    expect(files.size).toBe(action === "remove" ? 2 : 0);
+  },
+);
+
+it("keeps a staged file usable and reports when it cannot be saved or restored", async () => {
+  const { update } = mockFileStorage();
+  update.mockRejectedValueOnce(new Error("Storage unavailable"));
+  mockMediaValidation();
+  const mounted = renderHook(() => useComposer([], switchingModels));
+  act(() => stageStandardDraftFiles(mounted.result.current));
+
+  await waitFor(() =>
+    expect(mounted.result.current.state.floatingComposerStatus?.text).toContain("could not be saved"),
+  );
+  expect(mounted.result.current.state.attachments[1].file?.name).toBe(
+    "gallery-inline-deer.png",
+  );
+
+  const restored = reloadComposer(mounted.unmount);
+  await waitFor(() =>
+    expect(restored.result.current.state.floatingComposerStatus?.text).toContain("could not be restored"),
+  );
+  expect(
+    restored.result.current.state.attachments.map(
+      ({ referenceId }) => referenceId,
+    ),
+  ).toEqual(editorReferences);
+  expect(restored.result.current.derived.currentSourceAsset?.asset_id).toBe(
+    sourceId,
+  );
+});
+
+it("persists reference removal before the saved preset details finish loading", async () => {
+  const { files } = mockFileStorage();
+  const fetchMock = vi.fn<typeof fetch>().mockImplementation((url) => {
+    if (url === "/api/control/media-presets/older") {
+      return new Promise<Response>(() => {});
+    }
+    return Promise.resolve(Response.json({ ok: true, validation: { state: "ready" } }));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  savedDraft();
+  const draft = readStudioComposerDraft();
+  if (!draft) throw new Error("Expected saved preset draft");
+  writeStudioComposerDraft({ ...draft, attachments: [temporaryReference("old")] });
+
+  delete window.__mediaStudioComposerDraft;
+  const restored = renderHook(() => useComposer([summary]));
+  await waitFor(() => {
+    expect(fetchMock).toHaveBeenCalledWith("/api/control/media-presets/older", expect.anything());
+    expect(restored.result.current.state.attachments[0]?.file?.name).toBe("old.png");
+  });
+  act(() => restored.result.current.actions.removeAttachment("old"));
+  restored.unmount();
+
+  delete window.__mediaStudioComposerDraft;
+  expect(readStudioComposerDraft()?.attachments).toEqual([]);
+  expect(readStudioComposerDraft()?.presetInputValues).toEqual({ unit_code: "USER-42" });
+  expect(files.size).toBe(0);
+});
+
+it("removes saved file bytes even when the browser rejects session manifest updates", async () => {
+  const { files } = mockFileStorage();
+  mockMediaValidation();
+  const mounted = renderHook(() => useComposer([], switchingModels));
+  act(() => stageStandardDraftFiles(mounted.result.current));
+  const unavailable = () => { throw new Error("Session storage unavailable"); };
+  const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(unavailable);
+  const removeItem = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(unavailable);
+
+  await act(async () => mounted.result.current.actions.removeAttachment("gallery-inline-deer"));
+  expect(mounted.result.current.state.floatingComposerStatus).toMatchObject({
+    showInExpandedMobile: true,
+    text: expect.stringContaining("could not be saved"),
+  });
+  expect(files.has("gallery-inline-deer")).toBe(false);
+  setItem.mockRestore();
+  removeItem.mockRestore();
+
+  const restored = reloadComposer(mounted.unmount);
+  await waitFor(() =>
+    expect(restored.result.current.state.attachments.map(({ referenceId }) => referenceId))
+      .toEqual(editorReferences),
+  );
+});
+
+it("shows a failed file write after another reference finishes saving", async () => {
+  vi.useFakeTimers();
+  const { update } = mockFileStorage();
+  mockMediaValidation();
+  const failed = Promise.withResolvers<void>();
+  const slow = Promise.withResolvers<void>();
+  update.mockReturnValueOnce(failed.promise).mockReturnValueOnce(slow.promise);
+  const { result } = renderHook(() => useComposer([], switchingModels));
+
+  act(() => stageStandardDraftFiles(result.current));
+  act(() => result.current.actions.setAttachments((current) => [
+    ...current,
+    temporaryReference("second-write"),
+  ]));
+  await act(async () => failed.reject(new Error("Storage unavailable")));
+  await act(async () => vi.advanceTimersByTimeAsync(8100));
+  expect(result.current.state.draftReferenceStatus?.text).toContain("Saving");
+
+  await act(async () => slow.resolve());
+  expect(result.current.state.draftReferenceStatus?.text).toContain("could not be saved");
+  await act(async () => vi.advanceTimersByTimeAsync(8100));
+  expect(result.current.state.draftReferenceStatus).toBeNull();
 });

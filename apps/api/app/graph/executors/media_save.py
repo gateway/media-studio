@@ -164,6 +164,7 @@ def _run_audio_ffmpeg(args: List[str]) -> None:
 
 def _import_transcoded_video(path: Path, node: GraphWorkflowNode, source_ref: GraphOutputRef, *, format_preset: str, codec: str, crf: int) -> GraphOutputRef:
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=path.read_bytes(),
         source_name=f"graph-save-video-{node.id}{path.suffix}",
         source_mime_type="video/webm" if path.suffix == ".webm" else "video/mp4",
@@ -207,6 +208,7 @@ def _import_processed_audio(path: Path, node: GraphWorkflowNode, source_ref: Gra
         ".wav": "audio/wav",
     }.get(path.suffix.lower(), "audio/wav")
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=path.read_bytes(),
         source_name=f"graph-save-audio-{node.id}{path.suffix}",
         source_mime_type=mime_type,
@@ -271,6 +273,7 @@ def _import_muxed_video(
     video_audio_volume: float,
 ) -> GraphOutputRef:
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=path.read_bytes(),
         source_name=f"graph-save-video-audio-{node.id}.mp4",
         source_mime_type="video/mp4",

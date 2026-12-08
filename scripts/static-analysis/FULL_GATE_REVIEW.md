@@ -156,3 +156,26 @@ The four existing control-api focused test files pass all 16 tests before and
 after this visibility-only change; fetch is mocked. Web typechecking passes.
 Final full lint verifies the reviewed identities. No application/runtime,
 provider calls, local Python fixtures, data or settings are involved.
+
+## Studio theming branch (2026-11-13)
+
+The pre-reskin base 6ef94a0 reproduces the 262 tracked production clone
+identities. On f4a3a71, the architecture gate reported 30 changed identities.
+The raw report contained eight unmatched fragments in Studio CSS, Seedance
+frame drag handling, attachment staging, thumbnail paths, launcher options and
+the Graph image picker smoke. The refactor shares the corresponding behavior
+and centralizes aspect-ratio parsing while preserving the gallery's accepted
+separator. Moving fixture controls to the existing Studio test harness reduces
+the screen coordinator from 2,749 to 2,452 lines against the 2,600-line cap.
+
+All 240 candidate production pairs match the original file endpoints, raw
+fragments, token counts, line counts and multiplicity. The 21 pairs still
+reported by the architecture gate have byte-identical endpoint source lines
+and changed surrounding context. The tracked baseline still contains the
+original 262 records. Dependency Cruiser reports zero violations.
+
+The focused web suite passed 131 tests. Offline Chromium returned the same
+computed Studio option-grid and gallery icon styles across seven viewport
+sizes, including the 767/768-pixel and 1,024-by-1,000-pixel layout boundaries.
+Nine launcher tests passed against loopback HTTP stubs, and eleven startup
+checks passed with mocked stores and workers.

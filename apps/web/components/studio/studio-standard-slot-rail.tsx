@@ -1,25 +1,36 @@
 "use client";
 
-import type { DragEvent, ReactNode } from "react";
-
-import { ImagePlus } from "lucide-react";
+import type { DragEvent } from "react";
+import { Film, Image as ImageIcon } from "lucide-react";
 
 import { StudioMediaSlotAddTile } from "@/components/studio/studio-media-slot-add-tile";
+import { StudioReferenceSourceMenu } from "@/components/studio/studio-reference-source-menu";
 import { StudioStagedMediaTile } from "@/components/studio/studio-staged-media-tile";
-import type { StudioComposerSlot, StudioReferencePreview } from "@/lib/media-studio-helpers";
+import type {
+  StudioComposerSlot,
+  StudioReferencePreview,
+} from "@/lib/media-studio-helpers";
 
-type StudioStandardSlotRailProps = {
+export type StudioStandardSlotRailProps = {
   slots: StudioComposerSlot[];
   mobile?: boolean;
   isDragActive: boolean;
-  mobileAddTileClassName?: string;
-  mobileAddTilePlusIconClassName?: string;
-  buildPreview: (slot: StudioComposerSlot, testIdPrefix: string) => StudioReferencePreview | null;
+  buildPreview: (
+    slot: StudioComposerSlot,
+    testIdPrefix: string,
+  ) => StudioReferencePreview | null;
   resolveVisualUrl: (slot: StudioComposerSlot) => string | null;
   isAssetBackedImageSlot: (slot: StudioComposerSlot) => boolean;
   onSetDragActive: (value: boolean) => void;
-  onSlotDrop: (event: DragEvent<HTMLDivElement | HTMLLabelElement>, slot: StudioComposerSlot) => void;
+  onSlotDrop: (
+    event: DragEvent<HTMLDivElement | HTMLLabelElement>,
+    slot: StudioComposerSlot,
+  ) => void;
   onOpenPreview: (preview: StudioReferencePreview | null) => void;
+  onOpenSlotLibrary: (
+    slot: StudioComposerSlot,
+    trigger: HTMLButtonElement,
+  ) => void;
   onClearSlot: (slot: StudioComposerSlot) => void;
   onPickFiles: (
     slot: StudioComposerSlot,
@@ -29,59 +40,40 @@ type StudioStandardSlotRailProps = {
   ) => void;
 };
 
-function renderSlotLabel(slot: StudioComposerSlot) {
-  const label = slot.role === "end_frame" ? "End frame" : slot.label;
-  return (
-    <div className="studio-slot-label">
-      {label}
-    </div>
-  );
-}
-
 export function StudioStandardSlotRail({
   slots,
   mobile = false,
   isDragActive,
-  mobileAddTileClassName = "h-[58px] w-[58px] rounded-[18px]",
-  mobileAddTilePlusIconClassName = "size-5",
   buildPreview,
   resolveVisualUrl,
   isAssetBackedImageSlot,
   onSetDragActive,
   onSlotDrop,
   onOpenPreview,
+  onOpenSlotLibrary,
   onClearSlot,
   onPickFiles,
 }: StudioStandardSlotRailProps) {
-  function renderReplaceControl(slot: StudioComposerSlot, testId: string): ReactNode {
-    return (
-      <label className="studio-slot-utility-button inline-flex h-8 w-8 cursor-pointer">
-        <ImagePlus className="size-3.5" />
-        <input
-          type="file"
-          accept={slot.accept}
-          data-testid={testId}
-          className="hidden"
-          onChange={(event) => {
-            onPickFiles(slot, event.target.files, event.currentTarget, true);
-          }}
-        />
-      </label>
-    );
-  }
+  const testIdPrefix = mobile
+    ? "studio-mobile-standard-slot"
+    : "studio-standard-slot";
 
   return (
-    <>
+    <div
+      className="studio-fixed-slot-rail studio-media-slot-grid"
+      data-frame-pair={slots.some(({ role }) => role === "end_frame") || undefined}
+    >
       {slots.map((slot) => {
-        const preview = buildPreview(slot, `${mobile ? "studio-mobile-standard-slot" : "studio-standard-slot"}-${slot.id}`);
+        const testId = `${testIdPrefix}-${slot.id}`;
+        const preview = buildPreview(slot, testId);
         const visualUrl = resolveVisualUrl(slot);
-        const previewClassName = mobile ? "h-[72px] w-[72px]" : "h-full w-full";
-        const testIdPrefix = mobile ? "studio-mobile-standard-slot" : "studio-standard-slot";
+
+        const label = slot.role === "end_frame" ? "End frame" : slot.label;
+        const Icon = slot.kind === "video" ? Film : ImageIcon;
 
         return (
-          <div key={slot.id} className={mobile ? "shrink-0" : "flex w-[96px] flex-col gap-2"}>
-            {renderSlotLabel(slot)}
-            <div className={mobile ? "h-[72px] w-[72px]" : "relative h-[82px] w-[82px]"}>
+          <div key={slot.id} className="studio-fixed-slot">
+            <div className="studio-fixed-slot-media">
               {preview ? (
                 <div
                   onDragOver={(event) => {
@@ -90,29 +82,53 @@ export function StudioStandardSlotRail({
                   }}
                   onDragLeave={() => onSetDragActive(false)}
                   onDrop={(event) => void onSlotDrop(event, slot)}
-                  className={previewClassName}
+                  className="h-full w-full"
                 >
                   <StudioStagedMediaTile
                     preview={preview}
                     visualUrl={visualUrl}
                     footerLabel={preview.metadataLabel ?? null}
+                    previewBadge={
+                      <span className="studio-fixed-slot-caption">
+                        <Icon aria-hidden="true" />
+                        <span className="studio-fixed-slot-label">{label}</span>
+                      </span>
+                    }
                     onOpenPreview={(nextPreview) => onOpenPreview(nextPreview)}
                     onRemove={() => onClearSlot(slot)}
-                    replaceControl={mobile ? undefined : renderReplaceControl(slot, `${testIdPrefix}-${slot.id}-replace`)}
-                    className={previewClassName}
-                    tileClassName={slot.kind === "image" && isAssetBackedImageSlot(slot) ? "border-[rgba(216,141,67,0.24)]" : undefined}
-                    testId={`${testIdPrefix}-${slot.id}-filled`}
+                    replaceControl={
+                      <StudioReferenceSourceMenu
+                        action="Replace"
+                        label={`Replace ${slot.label}`}
+                        accept={slot.accept}
+                        testId={`${testId}-replace`}
+                        onPickFiles={(files, input) => {
+                          if (files?.length)
+                            onPickFiles(slot, files, input, true);
+                        }}
+                        onOpenLibrary={(trigger) =>
+                          onOpenSlotLibrary(slot, trigger)
+                        }
+                      />
+                    }
+                    className="studio-fixed-slot-tile studio-standard-slot-tile h-full w-full"
+                    tileClassName={
+                      slot.kind === "image" && isAssetBackedImageSlot(slot)
+                        ? "border-[rgba(216,141,67,0.24)]"
+                        : undefined
+                    }
+                    testId={`${testId}-filled`}
                   />
                 </div>
               ) : (
                 <StudioMediaSlotAddTile
                   accept={slot.accept}
+                  inputLabel={`Add ${slot.label.toLowerCase()}`}
                   isDragActive={isDragActive}
-                  testId={`${testIdPrefix}-${slot.id}`}
+                  testId={testId}
                   required={slot.required}
-                  wrapperClassName={mobile ? "shrink-0" : "h-full w-full"}
-                  tileClassName={mobile ? mobileAddTileClassName : "h-full w-full"}
-                  plusIconClassName={mobile ? mobileAddTilePlusIconClassName : undefined}
+                  wrapperClassName="h-full w-full"
+                  tileClassName="studio-fixed-slot-add"
                   onDragOver={(event) => {
                     event.preventDefault();
                     onSetDragActive(true);
@@ -122,12 +138,14 @@ export function StudioStandardSlotRail({
                   onPickFiles={(fileList, input) => {
                     onPickFiles(slot, fileList, input);
                   }}
-                />
+                >
+                  <span className="studio-fixed-slot-empty-label">{label}</span>
+                </StudioMediaSlotAddTile>
               )}
             </div>
           </div>
         );
       })}
-    </>
+    </div>
   );
 }

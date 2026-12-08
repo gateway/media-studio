@@ -880,7 +880,28 @@ export type PromptRecipeImageInput = {
   reference_roles?: PromptRecipeFieldReferenceRole[];
 };
 
-export type PromptRecipe = {
+type PromptRecipeDefinition = {
+  output_format: PromptRecipeOutputFormat | string;
+  output_contract_json?: Record<string, unknown>;
+  output_contract?: Record<string, unknown>;
+  input_variables_json?: PromptRecipeVariable[];
+  input_variables?: PromptRecipeVariable[];
+  custom_fields_json?: PromptRecipeCustomField[];
+  custom_fields?: PromptRecipeCustomField[];
+  image_input_json?: PromptRecipeImageInput;
+  image_input?: PromptRecipeImageInput;
+  validation_warnings_json?: string[];
+  validation_warnings?: string[];
+  default_options_json?: Record<string, unknown>;
+  default_options?: Record<string, unknown>;
+  rules_json?: Record<string, unknown>;
+  rules?: Record<string, unknown>;
+  thumbnail_path?: string | null;
+  thumbnail_url?: string | null;
+  notes?: string | null;
+};
+
+export type PromptRecipe = PromptRecipeDefinition & {
   recipe_id: string;
   key: string;
   label: string;
@@ -890,24 +911,6 @@ export type PromptRecipe = {
   system_prompt_template: string;
   image_analysis_prompt?: string | null;
   user_prompt_placeholder: string;
-  output_format: PromptRecipeOutputFormat | string;
-  output_contract_json?: Record<string, unknown>;
-  output_contract?: Record<string, unknown>;
-  input_variables_json?: PromptRecipeVariable[];
-  input_variables?: PromptRecipeVariable[];
-  custom_fields_json?: PromptRecipeCustomField[];
-  custom_fields?: PromptRecipeCustomField[];
-  image_input_json?: PromptRecipeImageInput;
-  image_input?: PromptRecipeImageInput;
-  validation_warnings_json?: string[];
-  validation_warnings?: string[];
-  default_options_json?: Record<string, unknown>;
-  default_options?: Record<string, unknown>;
-  rules_json?: Record<string, unknown>;
-  rules?: Record<string, unknown>;
-  thumbnail_path?: string | null;
-  thumbnail_url?: string | null;
-  notes?: string | null;
   source_kind: "builtin" | "built_in_override" | "custom" | "imported" | string;
   version?: string | null;
   priority?: number;
@@ -915,7 +918,7 @@ export type PromptRecipe = {
   updated_at?: string | null;
 };
 
-export type PromptRecipeDraftPayload = {
+export type PromptRecipeDraftPayload = PromptRecipeDefinition & {
   key: string;
   label: string;
   description?: string | null;
@@ -924,24 +927,6 @@ export type PromptRecipeDraftPayload = {
   system_prompt_template: string;
   image_analysis_prompt?: string | null;
   user_prompt_placeholder?: string;
-  output_format: PromptRecipeOutputFormat | string;
-  output_contract_json?: Record<string, unknown>;
-  output_contract?: Record<string, unknown>;
-  input_variables_json?: PromptRecipeVariable[];
-  input_variables?: PromptRecipeVariable[];
-  custom_fields_json?: PromptRecipeCustomField[];
-  custom_fields?: PromptRecipeCustomField[];
-  image_input_json?: PromptRecipeImageInput;
-  image_input?: PromptRecipeImageInput;
-  validation_warnings_json?: string[];
-  validation_warnings?: string[];
-  default_options_json?: Record<string, unknown>;
-  default_options?: Record<string, unknown>;
-  rules_json?: Record<string, unknown>;
-  rules?: Record<string, unknown>;
-  thumbnail_path?: string | null;
-  thumbnail_url?: string | null;
-  notes?: string | null;
   source_kind?: string | null;
   version?: string | null;
   priority?: number;
@@ -1134,7 +1119,20 @@ export type MediaModelQueuePolicy = {
   updated_at?: string | null;
 };
 
-export type MediaAsset = {
+type MediaAssetPreviewFields = {
+  hero_original_path?: string | null;
+  hero_web_path?: string | null;
+  hero_thumb_path?: string | null;
+  hero_poster_path?: string | null;
+  hero_original_url?: string | null;
+  hero_web_url?: string | null;
+  hero_thumb_url?: string | null;
+  hero_poster_url?: string | null;
+  width?: number | null;
+  height?: number | null;
+};
+
+export type MediaAsset = MediaAssetPreviewFields & {
   asset_id: string | number;
   job_id?: string | null;
   project_id?: string | null;
@@ -1154,16 +1152,6 @@ export type MediaAsset = {
   artifact_run_dir?: string | null;
   manifest_path?: string | null;
   run_json_path?: string | null;
-  hero_original_path?: string | null;
-  hero_web_path?: string | null;
-  hero_thumb_path?: string | null;
-  hero_poster_path?: string | null;
-  hero_original_url?: string | null;
-  hero_web_url?: string | null;
-  hero_thumb_url?: string | null;
-  hero_poster_url?: string | null;
-  width?: number | null;
-  height?: number | null;
   remote_output_url?: string | null;
   preset_key?: string | null;
   preset_source?: string | null;
@@ -1172,7 +1160,7 @@ export type MediaAsset = {
   source_asset?: MediaAsset | null;
 };
 
-export type MediaAssetPickerItem = {
+export type MediaAssetPickerItem = MediaAssetPreviewFields & {
   asset_id: string | number;
   generation_kind?: string | null;
   created_at: string;
@@ -1180,16 +1168,6 @@ export type MediaAssetPickerItem = {
   status?: string | null;
   task_mode?: string | null;
   prompt_summary?: string | null;
-  hero_original_path?: string | null;
-  hero_web_path?: string | null;
-  hero_thumb_path?: string | null;
-  hero_poster_path?: string | null;
-  hero_original_url?: string | null;
-  hero_web_url?: string | null;
-  hero_thumb_url?: string | null;
-  hero_poster_url?: string | null;
-  width?: number | null;
-  height?: number | null;
   project_id?: string | null;
   duration_seconds?: number | null;
 };
@@ -1211,6 +1189,7 @@ export type MediaAssetSummaryItem = MediaAssetPickerItem & {
 };
 
 export type MediaReference = {
+  source?: "generated" | "uploaded" | "saved";
   reference_id: string;
   kind: "image" | "video" | "audio";
   status: string;
@@ -1462,6 +1441,10 @@ export type MediaReferenceResponse = {
   item?: MediaReference | null;
 };
 
+export type StudioImageGuidanceCapabilities = Partial<
+  Record<"mask" | "markup", string[]>
+>;
+
 export type MediaModelSummary = {
   key: string;
   label: string;
@@ -1485,6 +1468,7 @@ export type MediaModelSummary = {
   studio_support_summary?: string | null;
   studio_unsupported_option_keys?: string[];
   studio_dynamic_options?: StudioDynamicOption[];
+  studio_image_guidance?: StudioImageGuidanceCapabilities;
   studio_exposed?: boolean;
   kie_spec_version?: string | null;
 };
@@ -1503,6 +1487,12 @@ export type StudioDynamicOption = {
   min?: number | null;
   max?: number | null;
   hidden_from_studio?: boolean;
+  ui_control?: string;
+  ui_visible_when?: Record<string, unknown>;
+  ui_choice_visible_when?: Record<string, Record<string, unknown>>;
+  ui_choice_labels?: Record<string, string>;
+  ui_step?: number;
+  value_aliases?: Record<string, string>;
 };
 
 export type MediaModelDetailResponse = {
@@ -1577,15 +1567,18 @@ export type MediaEnhancementProviderProbeResponse = {
   available_models: MediaEnhancementProviderModel[];
 };
 
-export type MediaEnhancePreviewResponse = {
-  ok?: boolean;
-  raw_prompt?: string;
+type MediaRequestDetails = {
   normalized_request?: Record<string, unknown> | null;
   prompt_context?: Record<string, unknown>;
   preset_source?: "builtin" | "db_override" | "db_custom";
   selected_system_prompts?: MediaSystemPrompt[];
   resolved_system_prompt?: Record<string, unknown>;
   resolved_options?: Record<string, unknown>;
+};
+
+export type MediaEnhancePreviewResponse = MediaRequestDetails & {
+  ok?: boolean;
+  raw_prompt?: string;
   enhancement_config?: MediaEnhancementConfig | null;
   helper_capabilities?: LlmHelperCapabilities | null;
   image_analysis?: Record<string, unknown> | string | null;
@@ -1600,15 +1593,9 @@ export type MediaEnhancePreviewResponse = {
   provider_model_id?: string | null;
 };
 
-export type MediaValidationResponse = {
+export type MediaValidationResponse = MediaRequestDetails & {
   ok?: boolean;
   state: string;
-  normalized_request?: Record<string, unknown> | null;
-  prompt_context?: Record<string, unknown>;
-  preset_source?: "builtin" | "db_override" | "db_custom";
-  selected_system_prompts?: MediaSystemPrompt[];
-  resolved_system_prompt?: Record<string, unknown>;
-  resolved_options?: Record<string, unknown>;
   dynamic_options?: Record<string, unknown>;
   compatibility?: Record<string, unknown>;
   validation?: Record<string, unknown>;

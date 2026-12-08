@@ -108,6 +108,7 @@ def _parse_fps(value: str) -> float:
 
 def _import_video(path: Path, node: GraphWorkflowNode, prefix: str) -> GraphOutputRef:
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=path.read_bytes(),
         source_name=f"graph-{prefix}-{node.id}{path.suffix}",
         source_mime_type="video/webm" if path.suffix == ".webm" else "video/mp4",
@@ -279,6 +280,7 @@ class VideoCombineExecutor(GraphExecutor):
 
 def _import_audio(path: Path, node: GraphWorkflowNode, prefix: str) -> GraphOutputRef:
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=path.read_bytes(),
         source_name=f"graph-{prefix}-{node.id}{path.suffix}",
         source_mime_type="audio/mpeg" if path.suffix == ".mp3" else "audio/wav",
@@ -288,6 +290,7 @@ def _import_audio(path: Path, node: GraphWorkflowNode, prefix: str) -> GraphOutp
 
 def _import_image(path: Path, node: GraphWorkflowNode, prefix: str) -> GraphOutputRef:
     record = service.import_reference_media_bytes(
+        source="generated",
         source_bytes=path.read_bytes(),
         source_name=f"graph-{prefix}-{node.id}{path.suffix}",
         source_mime_type="image/jpeg" if path.suffix in {".jpg", ".jpeg"} else "image/png",

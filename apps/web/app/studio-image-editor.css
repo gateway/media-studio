@@ -1,0 +1,359 @@
+.studio-image-editor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 118;
+  display: grid;
+  place-items: center;
+  padding: clamp(8px, 2vw, 28px);
+  background: var(--surface-overlay-backdrop);
+  backdrop-filter: blur(3px);
+}
+
+.studio-image-editor-backdrop[data-suspended] {
+  pointer-events: none;
+}
+
+.studio-image-editor {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(220px, 26%);
+  gap: 14px;
+  width: min(100%, 1250px);
+  height: min(100%, 860px);
+  padding: clamp(12px, 2vw, 22px);
+  overflow: auto;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-overlay-panel);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-overlay);
+  outline: none;
+}
+
+.studio-image-editor-header,
+.studio-image-editor-options,
+.studio-image-editor-settings,
+.studio-image-editor-history,
+.studio-image-editor-view,
+.studio-image-editor-footer,
+.studio-image-editor-colors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-image-editor-header,
+.studio-image-editor-footer {
+  grid-column: 1 / -1;
+}
+
+.studio-image-editor-header > svg {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.studio-image-editor-header > button {
+  margin-inline-start: auto;
+}
+
+.studio-image-editor-header h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.studio-image-editor-header p,
+.studio-image-editor-footer p {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.studio-image-editor-workspace {
+  display: grid;
+  grid-template:
+    "modes modes" auto "tools options" auto "tools viewport" minmax(120px, 1fr)
+    "tools view" auto / auto minmax(0, 1fr);
+  gap: 6px 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.studio-image-editor-modes {
+  grid-area: modes;
+  display: flex;
+  gap: 2px;
+  margin-block-end: 4px;
+}
+
+.studio-image-editor-modes button {
+  min-width: 110px;
+  border: 1px solid var(--border-soft);
+}
+
+.studio-image-editor
+  :is(
+    .studio-image-editor-modes,
+    .studio-image-editor-tools,
+    .studio-image-editor-view
+  )
+  [aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.studio-image-editor-tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+
+.studio-image-editor-tools button {
+  flex-direction: column;
+  gap: 4px;
+  height: auto;
+  padding: 7px 5px;
+  font-size: 0.75rem;
+}
+
+.studio-image-editor-options {
+  grid-area: options;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 3px 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 0 var(--radius-control) 0 0;
+}
+
+.studio-image-editor-settings {
+  flex-wrap: wrap;
+}
+
+.studio-image-editor-settings label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.studio-image-editor-settings input[type="range"] {
+  width: clamp(45px, 8vw, 110px);
+  accent-color: var(--accent-strong);
+}
+
+.studio-image-editor-settings input[type="text"] {
+  width: min(220px, 100%);
+}
+
+.studio-image-editor-colors button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--surface-overlay-panel);
+}
+
+.studio-image-editor-viewport {
+  position: relative;
+  grid-area: viewport;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--ms-surface-primary);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.studio-image-editor-viewport .konvajs-content {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-image-editor-viewport[data-tool="select"] {
+  cursor: default;
+}
+
+.studio-image-editor-viewport[data-tool="pan"] {
+  cursor: grab;
+}
+
+.studio-image-editor-viewport[data-tool="pan"]:active {
+  cursor: grabbing;
+}
+
+.studio-image-editor-view {
+  grid-area: view;
+  justify-content: center;
+  padding: 4px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 0 0 var(--radius-control) 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.studio-image-editor-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+}
+
+.studio-image-editor-prompt {
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.studio-image-editor-prompt textarea {
+  min-height: 86px;
+  resize: vertical;
+  font-weight: 400;
+}
+
+.studio-image-editor-footer {
+  justify-content: flex-end;
+}
+
+.studio-image-editor-footer p {
+  margin-inline-end: auto;
+}
+
+.studio-guidance-references,
+.studio-guidance-references section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studio-guidance-references h3 {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.studio-guidance-reference-tile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset-bg);
+}
+
+.studio-guidance-reference-tile img {
+  width: 54px;
+  height: 40px;
+  flex: none;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.studio-guidance-reference-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.studio-ordered-reference-tile .studio-guidance-tile-edit {
+  position: absolute;
+  z-index: 10;
+  inset: auto auto var(--studio-reference-control-inset)
+    var(--studio-reference-control-inset);
+}
+
+.studio-guidance-tile-menu {
+  position: absolute;
+  z-index: 10;
+  inset: auto var(--studio-reference-control-inset)
+    calc(
+      var(--studio-reference-control-inset) +
+        var(--studio-reference-control-size) + 4px
+    )
+    var(--studio-reference-control-inset);
+  display: flex;
+}
+
+.studio-guidance-tile-menu .studio-guidance-tile-status {
+  width: auto;
+  max-width: 100%;
+  height: 22px;
+  gap: 3px;
+  padding-inline: 5px;
+  background: var(--surface-overlay-backdrop);
+  font-size: 0.625rem;
+  letter-spacing: normal;
+}
+
+.studio-guidance-tile-status > .studio-select-chevron {
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+
+.studio-guidance-submit-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+details.studio-guidance-submit-note {
+  display: block;
+}
+
+@media (width <= 760px) {
+  .studio-image-editor {
+    grid-template: auto auto auto auto / minmax(0, 1fr);
+    height: auto;
+    max-height: 100%;
+  }
+
+  .studio-image-editor-workspace {
+    grid-template:
+      "modes" auto "tools" auto "options" auto "viewport" minmax(230px, 42dvh)
+      "view" auto / minmax(0, 1fr);
+  }
+
+  .studio-image-editor-tools {
+    flex-flow: row wrap;
+    border-radius: var(--radius-control);
+  }
+
+  .studio-image-editor-tools button {
+    min-height: 38px;
+    flex-direction: row;
+  }
+
+  .studio-image-editor-options,
+  .studio-image-editor-view {
+    border-radius: var(--radius-control);
+  }
+
+  .studio-image-editor-sidebar {
+    overflow: visible;
+  }
+
+  .studio-image-editor-footer {
+    flex-wrap: wrap;
+  }
+}

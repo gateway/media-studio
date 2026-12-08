@@ -2,7 +2,7 @@
   "name": "media-studio-web",
   "private": true,
   "license": "SEE LICENSE IN ../../LICENSE",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "scripts": {
     "dev": "node --require ../../scripts/dev-stdio.cjs ../../node_modules/next/dist/bin/next dev",
     "build": "npm run lint && next build",
@@ -14,10 +14,12 @@
   "dependencies": {
     "@xyflow/react": "^12.10.2",
     "jszip": "^3.10.1",
+    "konva": "9.3.22",
     "lucide-react": "^0.577.0",
-    "next": "^16.4.3",
+    "next": "16.4.5",
     "react": "19.0.0",
     "react-dom": "19.0.0",
+    "react-konva": "19.0.3",
     "sharp": "^0.35.5"
   },
   "devDependencies": {

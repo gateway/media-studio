@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveStudioPricingOptions, estimateFromPricingSnapshot, resolveStudioPricingDisplay } from "@/lib/studio-pricing";
+import { deriveStudioPricingOptions, estimateFromPricingSnapshot, resolveStudioPricingDisplay, studioUsageBasedPricing } from "@/lib/studio-pricing";
 
 describe("studio-pricing", () => {
   it("applies multipliers and output count from the pricing snapshot", () => {
@@ -290,5 +290,23 @@ describe("studio-pricing", () => {
     expect(display.estimatedCredits).toBe("24");
     expect(display.estimatedCostUsd).toBeNull();
     expect(display.generatePriceLabel).toBe("24 credits");
+  });
+
+  it("displays token prices as planning estimates and identifies usage-based rules", () => {
+    const model = "gpt-image-2-6-flare-image-to-image";
+    const snapshot = { rules: [{ model_key: model, billing_unit: "million_tokens" }] };
+    const estimateUnavailable = estimateFromPricingSnapshot(snapshot, model, {}, 1);
+    expect(studioUsageBasedPricing(snapshot, model)).toBe(true);
+    expect(studioUsageBasedPricing(snapshot, "another-model")).toBe(false);
+    expect(estimateUnavailable.estimatedCredits).toBeNull();
+
+    const display = resolveStudioPricingDisplay({
+      state: "ready",
+      pricing_summary: {
+        billing_unit: "million_tokens",
+        total: { estimated_credits: 6.7442, estimated_cost_usd: 0.033721 },
+      },
+    }, estimateUnavailable, 1);
+    expect(display.generatePriceLabel).toBe("~$0.03");
   });
 });

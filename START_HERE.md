@@ -1,6 +1,6 @@
 # Start Here
 
-This is the fastest way to get `media-studio` running for the first time.
+This is the fastest way to get `media-studio` running for the first time. Existing users should follow [safe update and rollback](docs/updating-and-rollback.md) before changing an installation.
 
 Media Studio is a local Next.js + FastAPI app that sits on top of the shared Python `kie-api` layer. It gives you your own image and video generation dashboard instead of another subscription-hosted tool website, and it uses Kie AI for pay-as-you-go generation.
 
@@ -21,7 +21,7 @@ See the [product overview](README.md) and [documentation map](docs/README.md) fo
 ## What you need
 
 - `git`
-- Node.js LTS with `node` and `npm`
+- Node.js 22.23.5 with `node` and `npm` (the verified release runtime)
 - a `KIE_API_KEY` for live generation through Kie AI
 
 Video thumbnail and playback derivative support is installed through the shared `kie-api` Python environment. You do not need a separate FFmpeg install for normal setup.
@@ -112,7 +112,7 @@ Stop it later with:
 npm run stop:studio
 ```
 
-Those commands use the same shared launcher as the platform scripts. On startup it checks whether the sibling `kie-api` checkout has newer releases, offers to fast-forward it when safe, checks database migration status, creates a database backup before pending migrations, refreshes shared Python dependencies and the production web build if needed, starts the API and web app together, waits for readiness, and opens Studio.
+Those commands use the same shared launcher as the platform scripts. On startup it checks whether the selected `kie-api` checkout is behind its tracked branch, offers to fast-forward it when safe, checks database migration status, creates a database backup before pending migrations, refreshes shared Python dependencies and the production web build if needed, starts the API and web app together, waits for readiness, and opens Studio.
 
 If you ever close that launcher window by mistake or the local app feels stuck, the easiest reset is:
 
@@ -160,7 +160,7 @@ If port `3000` is already in use, the launcher automatically picks another web p
 ## What to look at first
 
 - `/setup`
-  Confirms readiness, keys, and runner state.
+  Opens Settings → Connections for provider readiness and setup. Settings → General owns queue and startup recovery controls.
 - `/studio`
   Main generation interface.
 - `/pricing`
@@ -171,9 +171,9 @@ If port `3000` is already in use, the launcher automatically picks another web p
 ## Optional extras
 
 - `OPENROUTER_API_KEY`
-  For hosted prompt enhancement. Optional, and you can add it later in `Settings -> AI`.
+  For hosted prompt enhancement. Optional, and you can add it later in `Settings → Connections`.
 - `MEDIA_LOCAL_OPENAI_BASE_URL`
-  For a local OpenAI-compatible endpoint if you choose to switch later in `Settings -> AI`.
+  For a local OpenAI-compatible endpoint if you choose to switch later in `Settings → Connections`.
 - `MEDIA_LOCAL_OPENAI_API_KEY`
   Only if that local endpoint requires auth.
 - `MEDIA_STUDIO_ADMIN_USERNAME` and `MEDIA_STUDIO_ADMIN_PASSWORD`

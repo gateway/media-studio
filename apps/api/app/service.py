@@ -12,12 +12,14 @@ from pathlib import Path
 from time import perf_counter
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw
 
 from . import enhancement_provider, external_llm_usage, kie_adapter, store
 from .pricing import attach_pricing_summary
 from .service_errors import ServiceError
+from .service_image_guidance import apply_mask_edit_instructions, guidance_input, retain_job_guidance, uses_retained_guidance
 from .store_provider_connections import get_provider_connection
 from .service_provider_config import (
     GLOBAL_ENHANCEMENT_CONFIG_KEY,
@@ -271,14 +273,17 @@ def generate_prompt_recipe_draft(payload: PromptRecipeDraftRequest) -> Dict[str,
         provider_kind,
         stored_base_url=str(payload.provider_base_url or matching_config.get("provider_base_url") or "").strip() or None,
     )
+    draft_inputs = {
+        "category": str(payload.category or "").strip() or None,
+        "output_format": str(payload.output_format or "").strip() or None,
+        "image_input_mode": str(payload.image_input_mode or "").strip() or None,
+    }
     try:
         if provider_kind == "codex_local":
             provider_result = enhancement_provider.run_codex_local_prompt_recipe_draft(
                 model_id=provider_model_id,
                 idea=idea,
-                category=str(payload.category or "").strip() or None,
-                output_format=str(payload.output_format or "").strip() or None,
-                image_input_mode=str(payload.image_input_mode or "").strip() or None,
+                **draft_inputs,
             )
         else:
             provider_result = enhancement_provider.run_openai_compatible_prompt_recipe_draft(
@@ -287,9 +292,7 @@ def generate_prompt_recipe_draft(payload: PromptRecipeDraftRequest) -> Dict[str,
                 api_key=str(runtime.get("api_key") or ""),
                 model_id=provider_model_id,
                 idea=idea,
-                category=str(payload.category or "").strip() or None,
-                output_format=str(payload.output_format or "").strip() or None,
-                image_input_mode=str(payload.image_input_mode or "").strip() or None,
+                **draft_inputs,
                 temperature=float(matching_config.get("temperature") or PROMPT_RECIPE_DRAFTING_DEFAULT_TEMPERATURE),
                 max_tokens=int(matching_config.get("max_tokens") or PROMPT_RECIPE_DRAFTING_DEFAULT_MAX_TOKENS),
             )
@@ -302,11 +305,7 @@ def generate_prompt_recipe_draft(payload: PromptRecipeDraftRequest) -> Dict[str,
         usage=provider_result.get("usage"),
         source_kind="prompt_recipe_drafting",
         recipe_id=None,
-        metadata_json={
-            "category": str(payload.category or "").strip() or None,
-            "output_format": str(payload.output_format or "").strip() or None,
-            "image_input_mode": str(payload.image_input_mode or "").strip() or None,
-        },
+        metadata_json=draft_inputs,
     )
     if isinstance(provider_result.get("raw_text"), str):
         try:
@@ -551,6 +550,19 @@ def _strip_injected_retry_image_refs(
     return kept
 
 
+def _retry_image_inputs(
+    images: List[Dict[str, Any]], source_asset_id: str | None, preset_image_slots: Dict[str, Any],
+) -> tuple[List[Dict[str, Any]], bool]:
+    original = [dict(item) for item in images if isinstance(item, dict)]
+    if uses_retained_guidance(original):
+        return original, True
+    return _strip_injected_retry_image_refs(
+        original,
+        source_asset_id=source_asset_id,
+        preset_image_slots={key: [dict(item) for item in value if isinstance(item, dict)] for key, value in preset_image_slots.items() if isinstance(value, list)},
+    ), False
+
+
 def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, Any]] = None) -> JobSubmitRequest:
     normalized_request = job.get("normalized_request_json") or {}
     if not isinstance(normalized_request, dict):
@@ -576,11 +588,7 @@ def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, An
     images = normalized_request.get("images") or []
     if not isinstance(images, list):
         images = []
-    replay_images = _strip_injected_retry_image_refs(
-        [dict(item) for item in images if isinstance(item, dict)],
-        source_asset_id=job.get("source_asset_id"),
-        preset_image_slots={key: [dict(item) for item in value if isinstance(item, dict)] for key, value in preset_image_slots.items() if isinstance(value, list)},
-    )
+    replay_images, use_saved_inputs = _retry_image_inputs(images, job.get("source_asset_id"), preset_image_slots)
 
     videos = normalized_request.get("videos") or []
     if not isinstance(videos, list):
@@ -596,7 +604,7 @@ def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, An
     if not isinstance(selected_system_prompt_ids, list):
         selected_system_prompt_ids = []
 
-    return JobSubmitRequest(
+    request = JobSubmitRequest(
         model_key=str(normalized_request.get("model_key") or job["model_key"]),
         task_mode=normalized_request.get("task_mode") or job.get("task_mode"),
         prompt=job.get("raw_prompt") if job.get("raw_prompt") is not None else normalized_request.get("prompt"),
@@ -620,6 +628,9 @@ def build_retry_submit_request(job: Dict[str, Any], batch: Optional[Dict[str, An
         prompt_profile_key=normalized_request.get("prompt_profile_key"),
         system_prompt_override=normalized_request.get("system_prompt_override"),
     )
+
+    request._uses_saved_image_inputs = use_saved_inputs
+    return request
 
 
 def _image_reference_tokens(count: int, start_index: int) -> List[str]:
@@ -692,6 +703,34 @@ def _resolve_preset(request: ValidateRequest) -> Tuple[Optional[Dict[str, Any]],
     return preset, text_values, image_slot_values, prompt
 
 
+def _include_source_asset(
+    source_asset_id: str | None, images: List[Dict[str, Any]], videos: List[Dict[str, Any]],
+) -> None:
+    source = _source_asset_to_kie_ref(source_asset_id)
+    if not source:
+        return
+    if str(source.get("mime_type") or "").startswith("video/"):
+        videos.append(source)
+    else:
+        images.insert(0, source)
+
+
+def _merged_request_media(
+    request: ValidateRequest, resolved_slots: Dict[str, List[Dict[str, Any]]],
+) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    images = [_ref_to_kie(item.model_dump()) for item in request.images]
+    videos = [_ref_to_kie(item.model_dump()) for item in request.videos]
+    if request._uses_saved_image_inputs:
+        return images, videos
+    for refs in resolved_slots.values():
+        images.extend(refs)
+    _include_source_asset(request.source_asset_id, images, videos)
+    guide = guidance_input(request, images)
+    if guide:
+        images.append(guide)
+    return images, videos
+
+
 def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
     _enforce_output_count_policy(request)
     preset, text_values, image_slot_values, final_prompt = _resolve_preset(request)
@@ -700,21 +739,12 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
         for key, refs in image_slot_values.items()
     }
     selected_prompts = _collect_system_prompts(request.selected_system_prompt_ids)
-    merged_images = [_ref_to_kie(item.model_dump()) for item in request.images]
-    for refs in resolved_image_slot_values.values():
-        merged_images.extend(refs)
-    merged_videos = [_ref_to_kie(item.model_dump()) for item in request.videos]
-    source_asset_ref = _source_asset_to_kie_ref(request.source_asset_id)
-    if source_asset_ref:
-        mime_type = str(source_asset_ref.get("mime_type") or "")
-        if mime_type.startswith("video/"):
-            merged_videos.append(source_asset_ref)
-        else:
-            merged_images.insert(0, source_asset_ref)
+    merged_images, merged_videos = _merged_request_media(request, resolved_image_slot_values)
+    final_prompt = apply_mask_edit_instructions(request, final_prompt or request.prompt, merged_images)
     raw_request = {
         "model_key": request.model_key,
         "task_mode": request.task_mode,
-        "prompt": final_prompt or request.prompt,
+        "prompt": final_prompt,
         "images": merged_images,
         "videos": merged_videos,
         "audios": [_ref_to_kie(item.model_dump()) for item in request.audios],
@@ -733,8 +763,9 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
     prompt_budget = enforce_prompt_budget(request.model_key, str(raw_request.get("prompt") or ""))
     prompt_context = kie_adapter.resolve_prompt_context(raw_request)
     validation = kie_adapter.validate_request(raw_request)
+    snapshot = kie_adapter.pricing_snapshot(force_refresh=False)
     try:
-        preflight = kie_adapter.run_preflight(validation)
+        preflight = kie_adapter.run_preflight(validation, snapshot=snapshot)
     except Exception as exc:
         preflight = {
             "decision": "reject",
@@ -757,7 +788,7 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
     has_numeric_estimate = bool(estimated_cost and estimated_cost.get("has_numeric_estimate"))
     if not has_numeric_estimate or kie_adapter.needs_duration_aware_estimate(raw_request):
         try:
-            preflight["estimated_cost"] = kie_adapter.estimate_request_cost(raw_request)
+            preflight["estimated_cost"] = kie_adapter.estimate_request_cost(raw_request, snapshot=snapshot)
         except Exception:
             pass
     preflight = attach_pricing_summary(preflight, output_count=request.output_count)
@@ -768,7 +799,7 @@ def build_validation_bundle(request: ValidateRequest) -> Dict[str, Any]:
         "validation": validation,
         "preflight": preflight,
         "pricing_summary": preflight.get("pricing_summary") or {},
-        "final_prompt": final_prompt or request.prompt,
+        "final_prompt": final_prompt,
         "resolved_options": request.options,
         "selected_prompts": selected_prompts,
         "text_values": text_values,
@@ -915,41 +946,28 @@ def _run_external_enhancement(config: Dict[str, Any], request: EnhancePreviewReq
     provider_api_key = runtime["api_key"]
     provider_base_url = runtime["base_url"]
     def run_provider_call() -> Dict[str, Any]:
-        if provider_kind == "openrouter":
-            return enhancement_provider.run_openai_compatible_enhancement(
-                provider_kind="openrouter",
-                base_url=str(provider_base_url or settings.openrouter_base_url),
-                api_key=str(provider_api_key or settings.openrouter_api_key or ""),
-                model_id=provider_model_id,
-                prompt=prompt_text,
-                media_model_key=request.model_key,
-                task_mode=request.task_mode,
-                system_prompt=config.get("system_prompt"),
-                image_analysis_prompt=config.get("image_analysis_prompt"),
-                image_paths=image_paths[:1] if using_image_analysis else [],
-            )
-        if provider_kind == "local_openai":
-            return enhancement_provider.run_openai_compatible_enhancement(
-                provider_kind="local_openai",
-                base_url=str(provider_base_url or settings.local_openai_base_url),
-                api_key=str(provider_api_key or settings.local_openai_api_key or ""),
-                model_id=provider_model_id,
-                prompt=prompt_text,
-                media_model_key=request.model_key,
-                task_mode=request.task_mode,
-                system_prompt=config.get("system_prompt"),
-                image_analysis_prompt=config.get("image_analysis_prompt"),
-                image_paths=image_paths[:1] if using_image_analysis else [],
-            )
+        provider_inputs = {
+            "model_id": provider_model_id,
+            "prompt": prompt_text,
+            "media_model_key": request.model_key,
+            "task_mode": request.task_mode,
+            "system_prompt": config.get("system_prompt"),
+            "image_analysis_prompt": config.get("image_analysis_prompt"),
+            "image_paths": image_paths[:1] if using_image_analysis else [],
+        }
         if provider_kind == "codex_local":
-            return enhancement_provider.run_codex_local_enhancement(
-                model_id=provider_model_id,
-                prompt=prompt_text,
-                media_model_key=request.model_key,
-                task_mode=request.task_mode,
-                system_prompt=config.get("system_prompt"),
-                image_analysis_prompt=config.get("image_analysis_prompt"),
-                image_paths=image_paths[:1] if using_image_analysis else [],
+            return enhancement_provider.run_codex_local_enhancement(**provider_inputs)
+        if provider_kind in {"openrouter", "local_openai"}:
+            fallback_base, fallback_key = (
+                (settings.openrouter_base_url, settings.openrouter_api_key)
+                if provider_kind == "openrouter"
+                else (settings.local_openai_base_url, settings.local_openai_api_key)
+            )
+            return enhancement_provider.run_openai_compatible_enhancement(
+                provider_kind=provider_kind,
+                base_url=str(provider_base_url or fallback_base),
+                api_key=str(provider_api_key or fallback_key or ""),
+                **provider_inputs,
             )
         raise ServiceError("Unsupported enhancement provider.")
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -1054,6 +1072,7 @@ def submit_jobs(request: ValidateRequest) -> Tuple[Dict[str, Any], List[Dict[str
         },
     }
     normalized_request_for_storage = dict(bundle["validation"].get("normalized_request") or {})
+    retain_job_guidance(request, normalized_request_for_storage)
     if bundle["image_slot_values"]:
         normalized_request_for_storage["preset_image_slots"] = bundle["image_slot_values"]
     jobs_payload = []
@@ -1165,12 +1184,17 @@ def _relative_media_path(artifact: Dict[str, Any], path_value: Optional[str]) ->
         return absolute_path.as_posix()
 
 
+def _output_header(output_path: Path) -> bytes:
+    try:
+        with output_path.open("rb") as handle:
+            return handle.read(32)
+    except OSError:
+        return b""
+
+
 def _infer_output_kind(job: Dict[str, Any], output_path: Path, remote_output_url: Optional[str]) -> str:
-    if output_path.exists():
-        try:
-            header = output_path.read_bytes()[:32]
-        except OSError:
-            header = b""
+    header = _output_header(output_path)
+    if header:
         if b"ftyp" in header[:16]:
             return "video"
         if header.startswith(b"\x1a\x45\xdf\xa3"):
@@ -1187,8 +1211,8 @@ def _infer_output_kind(job: Dict[str, Any], output_path: Path, remote_output_url
             return "image"
         if header.startswith((b"GIF87a", b"GIF89a")):
             return "image"
-    for candidate in (remote_output_url, str(output_path)):
-        mime_type = mimetypes.guess_type(candidate or "")[0] or ""
+    for candidate in (urlsplit(remote_output_url or "").path, str(output_path)):
+        mime_type = mimetypes.guess_type(candidate)[0] or ""
         if mime_type.startswith("video/"):
             return "video"
         if mime_type.startswith("audio/"):
@@ -1200,7 +1224,7 @@ def _infer_output_kind(job: Dict[str, Any], output_path: Path, remote_output_url
         return "video"
     if suffix in {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}:
         return "audio"
-    if suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
+    if suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"}:
         return "image"
     task_mode = str(job.get("task_mode") or "").lower()
     if "video" in task_mode:
@@ -1217,40 +1241,47 @@ def _infer_output_kind(job: Dict[str, Any], output_path: Path, remote_output_url
 
 def _normalized_output_source_path(job: Dict[str, Any], output_path: Path, remote_output_url: Optional[str]) -> Path:
     output_kind = _infer_output_kind(job, output_path, remote_output_url)
-    if output_kind == "video" and output_path.suffix.lower() not in {".mp4", ".mov", ".webm", ".mkv", ".avi"}:
-        normalized = output_path.with_suffix(".mp4")
-        if not normalized.exists():
-            output_path.replace(normalized)
-        return normalized
-    if output_kind == "audio" and output_path.suffix.lower() not in {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}:
-        extension = ".mp3"
-        try:
-            header = output_path.read_bytes()[:32]
-        except OSError:
-            header = b""
-        if header.startswith(b"RIFF") and b"WAVE" in header[:16]:
-            extension = ".wav"
-        normalized = output_path.with_suffix(extension)
-        if not normalized.exists():
-            output_path.replace(normalized)
-        return normalized
-    if output_kind == "image" and output_path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
-        extension = ".jpg"
-        try:
-            header = output_path.read_bytes()[:32]
-        except OSError:
-            header = b""
-        if header.startswith(b"\x89PNG\r\n\x1a\n"):
-            extension = ".png"
-        elif header.startswith(b"RIFF") and b"WEBP" in header[:16]:
-            extension = ".webp"
-        elif header.startswith((b"GIF87a", b"GIF89a")):
-            extension = ".gif"
-        normalized = output_path.with_suffix(extension)
-        if not normalized.exists():
-            output_path.replace(normalized)
-        return normalized
-    return output_path
+    suffix = output_path.suffix.lower()
+    if output_kind == "image":
+        extension = _image_output_extension(output_path, suffix)
+    elif output_kind == "video":
+        extension = suffix if suffix in {".mp4", ".mov", ".webm", ".mkv", ".avi"} else ".mp4"
+    else:
+        extension = _audio_output_extension(output_path, suffix)
+    if extension == suffix:
+        return output_path
+    normalized = output_path.with_suffix(extension)
+    if not normalized.exists():
+        output_path.replace(normalized)
+    return normalized
+
+
+def _image_output_extension(output_path: Path, suffix: str) -> str:
+    header = _output_header(output_path)
+    if header.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    if _is_svg_output(output_path, header):
+        return ".svg"
+    if suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"}:
+        return suffix
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if header.startswith(b"RIFF") and b"WEBP" in header[:16]:
+        return ".webp"
+    return ".jpg"
+
+
+def _is_svg_output(output_path: Path, header: bytes) -> bool:
+    if not header.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<") and not header.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return False
+    return kie_adapter.identify_image_mime_type(output_path) == "image/svg+xml"
+
+
+def _audio_output_extension(output_path: Path, suffix: str) -> str:
+    if suffix in {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}:
+        return suffix
+    header = _output_header(output_path)
+    return ".wav" if header.startswith(b"RIFF") and b"WAVE" in header[:16] else ".mp3"
 
 
 def _find_existing_job_asset(

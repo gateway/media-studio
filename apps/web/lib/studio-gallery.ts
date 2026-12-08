@@ -1,3 +1,4 @@
+import { parseStudioAspectRatio } from "@/lib/studio-aspect-ratio";
 import type { MediaAsset, MediaBatch, MediaJob, MediaPreset, MediaSystemPrompt } from "@/lib/types";
 import { isRecord } from "@/lib/utils";
 
@@ -86,6 +87,13 @@ export function mediaAssetPrompt(asset?: MediaAsset | null, job?: MediaJob | nul
   return job?.final_prompt_used ?? job?.enhanced_prompt ?? job?.raw_prompt ?? asset?.prompt_summary ?? null;
 }
 
+function normalizePresetInputValues(source: Record<string, unknown> | null): Record<string, string> {
+  if (!source) {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(source).map(([key, value]) => [key, String(value ?? "").trim()]));
+}
+
 export function structuredPresetInputValues(job?: MediaJob | null) {
   const metadataPrepared = isRecord(job?.prepared?.metadata) ? (job?.prepared?.metadata as Record<string, unknown>) : null;
   const metadataNormalized = isRecord(job?.normalized_request?.metadata)
@@ -106,11 +114,7 @@ export function structuredPresetInputValues(job?: MediaJob | null) {
         : isRecord(metadataNormalized?.preset_text_values)
           ? (metadataNormalized?.preset_text_values as Record<string, unknown>)
       : null;
-  const source = metadataInputs ?? preparedInputs ?? normalizedInputs;
-  if (!source) {
-    return {} as Record<string, string>;
-  }
-  return Object.fromEntries(Object.entries(source).map(([key, value]) => [key, String(value ?? "").trim()]));
+  return normalizePresetInputValues(metadataInputs ?? preparedInputs ?? normalizedInputs);
 }
 
 export function structuredPresetInputValuesFromAsset(asset?: MediaAsset | null) {
@@ -120,10 +124,7 @@ export function structuredPresetInputValuesFromAsset(asset?: MediaAsset | null) 
     : isRecord(payload?.preset_text_values)
       ? (payload?.preset_text_values as Record<string, unknown>)
       : null;
-  if (!source) {
-    return {} as Record<string, string>;
-  }
-  return Object.fromEntries(Object.entries(source).map(([key, value]) => [key, String(value ?? "").trim()]));
+  return normalizePresetInputValues(source);
 }
 
 export function structuredPresetSlotValues(job?: MediaJob | null) {
@@ -173,10 +174,7 @@ export function structuredPresetSlotValues(job?: MediaJob | null) {
 export function structuredPresetInputValuesFromBatch(batch?: MediaBatch | null) {
   const summary = isRecord(batch?.request_summary) ? (batch?.request_summary as Record<string, unknown>) : null;
   const source = isRecord(summary?.preset_text_values) ? (summary?.preset_text_values as Record<string, unknown>) : null;
-  if (!source) {
-    return {} as Record<string, string>;
-  }
-  return Object.fromEntries(Object.entries(source).map(([key, value]) => [key, String(value ?? "").trim()]));
+  return normalizePresetInputValues(source);
 }
 
 export function structuredPresetSlotValuesFromBatch(batch?: MediaBatch | null) {
@@ -214,16 +212,8 @@ function parseAspectRatioValue(value: unknown): number | null {
   if (typeof value !== "string") {
     return null;
   }
-  const match = value.trim().match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/);
-  if (!match) {
-    return null;
-  }
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return null;
-  }
-  return width / height;
+  const dimensions = parseStudioAspectRatio(value, ":");
+  return dimensions ? dimensions.width / dimensions.height : null;
 }
 
 function extractAspectRatioFromRecord(record: Record<string, unknown> | null | undefined): number | null {

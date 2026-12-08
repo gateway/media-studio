@@ -1,6 +1,8 @@
 "use client";
 import { Maximize2, Play } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { mediaVariantUrl, studioAssetFormat } from "@/lib/studio-media-urls";
 import type { MediaAsset } from "@/lib/types";
 
 type InspectorMediaProps = {
@@ -79,7 +81,38 @@ function VisualPreview({
   );
 }
 
+function SvgPreview({
+  asset,
+  preview,
+}: {
+  asset: MediaAsset;
+  preview: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="studio-media-inspector-media">
+      <div className="studio-media-inspector-canvas">
+        {preview && !failed ? (
+          <img
+            src={preview}
+            alt={asset.prompt_summary ?? "Selected SVG artifact"}
+            loading="eager"
+            decoding="async"
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <p>SVG preview unavailable</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function StudioInspectorMedia(props: InspectorMediaProps) {
+  if (studioAssetFormat(props.asset) === "SVG") {
+    const preview = mediaVariantUrl(props.asset, "original");
+    return <SvgPreview key={preview} asset={props.asset} preview={preview} />;
+  }
   const canPreview = [props.displayVisual, props.playbackVisual].some(Boolean);
   return (
     <div className="studio-media-inspector-media">

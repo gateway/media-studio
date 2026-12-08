@@ -50,7 +50,8 @@ def asset_api(rows):
                  "_bad_request": lambda message: HTTPException(status_code=400, detail=message)}
     # Compile the real store/schema/route functions without side-effectful imports.
     for filename, names in (
-        ("store.py", {"list_assets", "_visible_in_global_gallery_clause", "_like_search_pattern"}),
+        ("store_support.py", {"like_search_pattern"}),
+        ("store.py", {"list_assets", "_visible_in_global_gallery_clause"}),
         ("schemas.py", {"AssetRecord", "AssetListResponse"}),
     ):
         tree = ast.parse((ROOT / filename).read_text())

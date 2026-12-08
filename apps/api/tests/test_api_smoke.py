@@ -268,26 +268,31 @@ def test_kie_adapter_prefers_configured_repo(app_modules) -> None:
     assert module_file.startswith(configured_root)
 
 
-def test_pricing_endpoint_returns_normalized_snapshot(client) -> None:
+def test_pricing_endpoint_returns_normalized_snapshot(client, app_modules) -> None:
+    kie_api = app_modules["main"].kie_adapter.get_kie_module()
+    snapshot = kie_api.registry.loader.load_latest_pricing_snapshot()
     response = client.get("/media/pricing")
     assert response.status_code == 200
     payload = response.json()
     assert payload["source"] == "site_pricing_page_and_market_page"
-    assert payload["source_url"] == "https://kie.ai/gpt-image-2-5"
-    assert payload["rules"]
-    assert any(rule["model_key"] == "nano-banana-2" for rule in payload["rules"])
-    assert any(rule["model_key"] == "gpt-image-2-text-to-image" for rule in payload["rules"])
-    gpt_rule = next(rule for rule in payload["rules"] if rule["model_key"] == "gpt-image-2-text-to-image")
-    assert gpt_rule["pricing_status"] == "observed_site_pricing"
-    assert gpt_rule["base_credits"] == pytest.approx(6.0)
-    assert payload["priced_model_keys"]
-    assert "gpt-image-2-text-to-image" in payload["priced_model_keys"]
+    assert snapshot.source_url
+    assert payload["source_url"] == snapshot.source_url
+    _assert_snapshot_model_prices(payload)
     assert payload["missing_model_keys"] == []
     assert isinstance(payload["unmapped_source_rows"], list)
     # Snapshot freshness depends on the checked-in KIE pricing resource date.
     # Startup/manual refresh behavior is covered by the stale-refresh tests below.
     assert isinstance(payload["is_stale"], bool)
     assert payload["is_authoritative"] is False
+
+
+def _assert_snapshot_model_prices(payload) -> None:
+    rules = {rule["model_key"]: rule for rule in payload["rules"]}
+    assert "nano-banana-2" in rules
+    assert "gpt-image-2-text-to-image" in payload["priced_model_keys"]
+    gpt_rule = rules["gpt-image-2-text-to-image"]
+    assert gpt_rule["pricing_status"] == "observed_site_pricing"
+    assert gpt_rule["base_credits"] == pytest.approx(6.0)
 
 
 def test_pricing_estimate_applies_output_count_and_option_multipliers(client) -> None:
@@ -501,7 +506,7 @@ def test_submit_preflight_preserves_reference_video_metadata_for_kling_motion(cl
         captured["raw_request"] = raw_request
         return {"state": "ready", "normalized_request": raw_request}
 
-    def fake_run_preflight(_validation):
+    def fake_run_preflight(_validation, *, snapshot=None):
         return {
             "decision": "accept",
             "can_submit": True,
@@ -517,7 +522,7 @@ def test_submit_preflight_preserves_reference_video_metadata_for_kling_motion(cl
             },
         }
 
-    def fake_estimate_request_cost(raw_request):
+    def fake_estimate_request_cost(raw_request, *, snapshot=None):
         derived_request = service.kie_adapter._request_with_derived_pricing_options(raw_request)
         captured["estimate_request"] = derived_request
         assert derived_request["videos"][0]["duration_seconds"] == 5.0
@@ -720,29 +725,36 @@ def test_submit_requires_admin_access_mode(app_modules) -> None:
     assert "Admin access" in response.text
 
 
-def test_poll_job_route_uses_public_runner_method(client, app_modules, monkeypatch) -> None:
-    submit_response = client.post(
-        "/media/jobs",
-        json={
-            "model_key": "nano-banana-2",
-            "task_mode": "text_to_image",
-            "prompt": "Poll me.",
-            "output_count": 1,
-        },
-    )
-    assert submit_response.status_code == 200, submit_response.text
-    job_id = submit_response.json()["jobs"][0]["job_id"]
+@pytest.mark.parametrize(("status", "task_id"), [("queued", None), ("submitted", None), ("running", "test-task")])
+def test_poll_job_route_only_polls_provider_tasks(monkeypatch, status, task_id) -> None:
+    from unittest.mock import Mock
 
-    captured = {"job_id": None}
+    from fastapi.testclient import TestClient
 
-    def fake_poll_job_once(job):
-      captured["job_id"] = job["job_id"]
+    from app import main
 
-    monkeypatch.setattr(app_modules["main"].runner, "poll_job_once", fake_poll_job_once)
+    job = {
+        "job_id": "test-job", "batch_id": "test-batch", "batch_index": 0,
+        "model_key": "nano-banana-2", "status": status, "provider_task_id": task_id,
+    }
+    expected_status = "completed" if task_id else status
+    read_job = Mock(side_effect=[job, {**job, "status": expected_status}])
+    poll = Mock()
+    monkeypatch.setattr(main.store, "get_job", read_job)
+    monkeypatch.setattr(main.runner, "poll_job_once", poll)
+    monkeypatch.setattr(main.settings, "control_api_token", "test-control-token")
+    client = TestClient(main.app, headers={
+        "x-media-studio-control-token": "test-control-token",
+        "x-media-studio-access-mode": "admin",
+    })
 
-    response = client.post(f"/media/jobs/{job_id}/poll")
+    response = client.post("/media/jobs/test-job/poll")
     assert response.status_code == 200, response.text
-    assert captured["job_id"] == job_id
+    assert response.json()["status"] == expected_status
+    if task_id:
+        poll.assert_called_once_with(job)
+    else:
+        poll.assert_not_called()
 
 
 def test_enhancement_config_responses_redact_provider_credentials(client) -> None:
@@ -2081,6 +2093,7 @@ def test_second_billing_fallback_uses_derived_pricing_variant(app_modules, monke
             "model_key": "seedance-2.0-mini",
             "options": {"duration": 10, "resolution": "720p"},
         },
+        kie_adapter.pricing_snapshot(),
     )
 
     assert resolved["estimated_credits"] == pytest.approx(205.0, rel=1e-6)

@@ -1,7 +1,9 @@
 "use client";
 
-import { X } from "lucide-react";
+import { AudioLines, Download, X } from "lucide-react";
+import { useId } from "react";
 import { useDialogFocus } from "@/components/ui/use-dialog-focus";
+import { IconButton, iconButtonClassName } from "@/components/ui/icon-button";
 
 type StudioImageLightboxProps = {
   src: string;
@@ -9,6 +11,9 @@ type StudioImageLightboxProps = {
   kind?: "images" | "videos" | "audios";
   posterSrc?: string | null;
   onClose: () => void;
+  closeLabel?: string;
+  fallbackSrc?: string;
+  guidance?: "mask" | "markup";
 };
 
 export function StudioImageLightbox({
@@ -17,8 +22,17 @@ export function StudioImageLightbox({
   kind = "images",
   posterSrc,
   onClose,
+  closeLabel,
+  fallbackSrc,
+  guidance,
 }: StudioImageLightboxProps) {
   const panelRef = useDialogFocus(onClose);
+  const audioTitleId = useId();
+  const dismissLabel =
+    closeLabel ??
+    (kind === "audios"
+      ? "Close audio preview"
+      : "Close reference image lightbox");
 
   return (
     <div
@@ -28,19 +42,22 @@ export function StudioImageLightbox({
       aria-label={`Preview ${alt}`}
       tabIndex={-1}
       data-testid="studio-image-lightbox"
-      className="studio-lightbox-root studio-reference-lightbox-root"
+      className="admin-theme-root studio-browser-theme studio-lightbox-root studio-reference-lightbox-root"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <button
-        type="button"
+      {guidance && <GuidanceDownload src={src} label={alt} guidance={guidance} />}
+      <IconButton
+        appearance="admin"
+        icon={X}
+        quiet
+        size="touch"
         onClick={onClose}
         className="studio-reference-lightbox-close"
-        aria-label="Close reference image lightbox"
-      >
-        <X className="size-5" />
-      </button>
+        title={dismissLabel}
+        aria-label={dismissLabel}
+      />
       <div
         className="studio-lightbox-swipe-surface"
         onClick={(event) => event.stopPropagation()}
@@ -57,11 +74,20 @@ export function StudioImageLightbox({
           />
         ) : kind === "audios" ? (
           <div className="studio-reference-lightbox-audio-panel">
-            <div className="studio-reference-lightbox-audio-kicker">
-              Audio Reference
+            <div className="studio-reference-lightbox-audio-heading">
+              <AudioLines
+                aria-hidden="true"
+                className="studio-reference-lightbox-audio-icon"
+              />
+              <h2
+                id={audioTitleId}
+                className="studio-reference-lightbox-audio-title"
+              >
+                {alt}
+              </h2>
             </div>
-            <div className="studio-reference-lightbox-audio-title">{alt}</div>
             <audio
+              aria-labelledby={audioTitleId}
               src={src}
               controls
               autoPlay
@@ -72,14 +98,44 @@ export function StudioImageLightbox({
         ) : (
           <img
             src={src}
+            onError={(event) => {
+              if (
+                fallbackSrc &&
+                event.currentTarget.getAttribute("src") !== fallbackSrc
+              )
+                event.currentTarget.src = fallbackSrc;
+            }}
             alt={alt}
             loading="eager"
             fetchPriority="high"
             decoding="async"
             className="studio-lightbox-media"
+            data-guidance-alpha={guidance}
           />
         )}
       </div>
     </div>
+  );
+}
+
+function GuidanceDownload({ src, label, guidance }: {
+  src: string;
+  label: string;
+  guidance: NonNullable<StudioImageLightboxProps["guidance"]>;
+}) {
+  return (
+    <a
+      className={iconButtonClassName({
+        appearance: "admin",
+        quiet: true,
+        size: "touch",
+        className: "!absolute left-4 top-4 z-10 md:left-6 md:top-6",
+      })}
+      href={src}
+      download={guidance === "mask" ? "mask.png" : "annotations.png"}
+      aria-label={`Download ${label.toLowerCase()}`}
+    >
+      <Download aria-hidden="true" className="size-5" />
+    </a>
   );
 }

@@ -106,7 +106,7 @@ beforeEach(() => {
   window.localStorage.clear();
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 900 });
-  vi.stubGlobal("ResizeObserver", vi.fn(() => ({ observe: vi.fn(), disconnect: vi.fn() })));
+  vi.stubGlobal("ResizeObserver", vi.fn(function () { return { observe: vi.fn(), disconnect: vi.fn() }; }));
   vi.stubGlobal("fetch", fetcher);
   vi.stubGlobal("crypto", webcrypto);
   fetcher.mockClear();

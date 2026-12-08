@@ -6,9 +6,9 @@ from hashlib import sha256
 import logging
 from pathlib import Path
 import tempfile
-from typing import List, Literal, Optional
+from typing import Annotated, List, Literal, Optional
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import codex_local_provider, kie_adapter, service, store
@@ -19,6 +19,7 @@ from .schemas import ProviderConnectionUpsertRequest
 from .graph.cancellation import cancel_batch_jobs
 from .graph.registry import registry
 from .graph.routes import router as graph_router
+from .image_guidance_routes import router as image_guidance_router
 from .runner import runner
 from .schemas import (
     AssetListResponse,
@@ -78,6 +79,7 @@ from .schemas import (
     ValidateResponse,
 )
 from .settings import settings
+from .store_image_guidance import DRAFT_DIRECTORY, JOB_INPUT_DIRECTORY
 
 logger = logging.getLogger(__name__)
 
@@ -105,14 +107,15 @@ async def lifespan(_: FastAPI):
     settings.downloads_dir.mkdir(parents=True, exist_ok=True)
     settings.outputs_dir.mkdir(parents=True, exist_ok=True)
     store.bootstrap_schema()
-    from .graph.runtime import runtime as graph_runtime
+    if settings.media_startup_recovery_enabled:
+        from .graph.runtime import runtime as graph_runtime
 
-    recovered_graph_runs = graph_runtime.recover_interrupted_runs()
-    if recovered_graph_runs:
-        logger.warning("Recovered %s interrupted Graph Studio run(s) after startup.", recovered_graph_runs)
-    interrupted_graph_runs = store.mark_interrupted_graph_runs()
-    if interrupted_graph_runs:
-        logger.warning("Marked %s interrupted Graph Studio run(s) as failed after startup.", interrupted_graph_runs)
+        recovered_graph_runs = graph_runtime.recover_interrupted_runs()
+        if recovered_graph_runs:
+            logger.warning("Recovered %s interrupted Graph Studio run(s) after startup.", recovered_graph_runs)
+        interrupted_graph_runs = store.mark_interrupted_graph_runs()
+        if interrupted_graph_runs:
+            logger.warning("Marked %s interrupted Graph Studio run(s) as failed after startup.", interrupted_graph_runs)
     if settings.media_pricing_refresh_on_startup:
         kie_adapter.refresh_pricing_snapshot_if_stale()
     try:
@@ -142,13 +145,15 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 if settings.media_assistant_enabled:
     app.include_router(assistant_router)
 app.include_router(graph_router)
+app.include_router(image_guidance_router)
 settings.data_root.mkdir(parents=True, exist_ok=True)
 
 
 def _resolve_media_file_path(file_path: str) -> Optional[Path]:
     raw_path = str(file_path or "").replace("\\", "/")
     relative_path = raw_path.lstrip("/")
-    known_prefixes = ("outputs/", "reference-media/", "downloads/", "uploads/", "preset-thumbnails/")
+    known_prefixes = ("outputs/", "reference-media/", "downloads/", "uploads/", "preset-thumbnails/",
+                      f"{DRAFT_DIRECTORY}/", f"{JOB_INPUT_DIRECTORY}/")
     data_root = settings.data_root.resolve()
     candidates: List[Path] = []
 
@@ -186,6 +191,13 @@ def get_media_file(file_path: str):
     resolved = _resolve_media_file_path(file_path)
     if not resolved or not resolved.exists() or not resolved.is_file():
         raise _not_found("file")
+    if resolved.suffix.lower() in {".svg", ".svgz"}:
+        return FileResponse(
+            resolved,
+            media_type="image/svg+xml",
+            filename=resolved.name,
+            headers={"Content-Security-Policy": "sandbox; default-src 'none'", "X-Content-Type-Options": "nosniff"},
+        )
     return FileResponse(resolved)
 
 
@@ -307,19 +319,23 @@ def refresh_pricing():
     return PricingResponse(**kie_adapter.refresh_pricing_snapshot())
 
 
+def _validation_response_fields(payload: ValidateRequest) -> dict:
+    bundle = service.build_validation_bundle(payload)
+    return {
+        "prompt_context": bundle["prompt_context"],
+        "validation": bundle["validation"],
+        "preflight": bundle["preflight"],
+        "pricing_summary": bundle["pricing_summary"],
+        "final_prompt": bundle["final_prompt"],
+        "resolved_options": bundle["resolved_options"],
+        "warnings": bundle["preflight"].get("warnings") or [],
+    }
+
+
 @app.post("/media/pricing/estimate", response_model=PricingEstimateResponse)
 def estimate_pricing(payload: ValidateRequest):
     try:
-        bundle = service.build_validation_bundle(payload)
-        return PricingEstimateResponse(
-            prompt_context=bundle["prompt_context"],
-            validation=bundle["validation"],
-            preflight=bundle["preflight"],
-            pricing_summary=bundle["pricing_summary"],
-            final_prompt=bundle["final_prompt"],
-            resolved_options=bundle["resolved_options"],
-            warnings=bundle["preflight"].get("warnings") or [],
-        )
+        return PricingEstimateResponse(**_validation_response_fields(payload))
     except service.ServiceError as exc:
         raise _bad_request(str(exc))
 
@@ -395,15 +411,19 @@ def list_presets():
     return [PresetRecord(**item) for item in store.list_presets()]
 
 
-@app.get("/media/presets/search", response_model=PresetListResponse)
-def search_presets(
+def _preset_search_query(
     limit: int = Query(default=60, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     q: Optional[str] = Query(default=None),
     category: Optional[str] = Query(default=None),
     status: str = Query(default="active"),
-):
-    page = store.list_presets_page(limit=limit, offset=offset, q=q, category=category, status=status)
+) -> dict:
+    return {"limit": limit, "offset": offset, "q": q, "category": category, "status": status}
+
+
+@app.get("/media/presets/search", response_model=PresetListResponse)
+def search_presets(query: Annotated[dict, Depends(_preset_search_query)]):
+    page = store.list_presets_page(**query)
     return PresetListResponse(
         items=[PresetRecord(**item) for item in page["items"]],
         total=int(page["total"]),
@@ -419,14 +439,8 @@ def list_preset_summaries():
 
 
 @app.get("/media/presets/search/summary", response_model=PresetSummaryListResponse)
-def search_preset_summaries(
-    limit: int = Query(default=60, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    q: Optional[str] = Query(default=None),
-    category: Optional[str] = Query(default=None),
-    status: str = Query(default="active"),
-):
-    page = store.list_presets_page(limit=limit, offset=offset, q=q, category=category, status=status, summary=True)
+def search_preset_summaries(query: Annotated[dict, Depends(_preset_search_query)]):
+    page = store.list_presets_page(**query, summary=True)
     return PresetSummaryListResponse(**{**page, "items": [PresetSummaryRecord(**item) for item in page["items"]]})
 
 
@@ -579,13 +593,14 @@ def delete_project(project_id: str, permanent: bool = Query(default=False)):
 
 @app.get("/media/reference-media", response_model=ReferenceMediaListResponse)
 def list_reference_media(
+    source: Optional[str] = Query(default=None, pattern="^(generated|uploaded)?$"),
     kind: Optional[str] = Query(default=None),
     project_id: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     q: Optional[str] = Query(default=None),
 ):
-    items = service.list_available_reference_media(kind=kind, limit=limit, offset=offset, project_id=project_id, q=q)
+    items = service.list_available_reference_media(kind=kind, limit=limit, offset=offset, project_id=project_id, q=q, source=source)
     return ReferenceMediaListResponse(
         items=[ReferenceMediaRecord(**item) for item in items],
         limit=limit,
@@ -694,16 +709,21 @@ def list_project_references(
     )
 
 
+def _project_reference_error(exc: service.ServiceError) -> HTTPException:
+    detail = str(exc)
+    if "project not found" in detail.lower():
+        return _not_found("project")
+    if "reference media not found" in detail.lower():
+        return _not_found("reference media")
+    return _bad_request(detail)
+
+
 @app.post("/media/projects/{project_id}/references/{reference_id}", response_model=ReferenceMediaRecord)
 def attach_project_reference(project_id: str, reference_id: str):
     try:
         return ReferenceMediaRecord(**service.attach_reference_to_project(project_id, reference_id))
     except service.ServiceError as exc:
-        if "project not found" in str(exc).lower():
-            raise _not_found("project")
-        if "reference media not found" in str(exc).lower():
-            raise _not_found("reference media")
-        raise _bad_request(str(exc))
+        raise _project_reference_error(exc) from exc
 
 
 @app.delete("/media/projects/{project_id}/references/{reference_id}", response_model=ReferenceMediaRecord)
@@ -711,11 +731,7 @@ def detach_project_reference(project_id: str, reference_id: str):
     try:
         return ReferenceMediaRecord(**service.detach_reference_from_project(project_id, reference_id))
     except service.ServiceError as exc:
-        if "project not found" in str(exc).lower():
-            raise _not_found("project")
-        if "reference media not found" in str(exc).lower():
-            raise _not_found("reference media")
-        raise _bad_request(str(exc))
+        raise _project_reference_error(exc) from exc
 
 
 @app.get("/media/system-prompts", response_model=List[SystemPromptRecord])  # type: ignore[name-defined]
@@ -807,19 +823,23 @@ def delete_enhancement_config(model_key: str):
     return {"ok": True}
 
 
+def _provider_probe_response(bundle: dict) -> EnhancementProviderProbeResponse:
+    selected_model = bundle.get("selected_model")
+    available_models = bundle.get("available_models") or []
+    return EnhancementProviderProbeResponse(
+        ok=True,
+        provider=str(bundle.get("provider")),
+        credential_source=(str(bundle.get("credential_source")) if bundle.get("credential_source") else None),
+        selected_model=EnhancementProviderModel(**selected_model) if selected_model else None,
+        available_models=[EnhancementProviderModel(**item) for item in available_models],
+    )
+
+
 @app.post("/media/enhancement/providers/probe", response_model=EnhancementProviderProbeResponse)
 def probe_enhancement_provider(payload: EnhancementProviderProbeRequest):
     try:
         bundle = service.probe_enhancement_provider(payload.model_dump())
-        selected_model = bundle.get("selected_model")
-        available_models = bundle.get("available_models") or []
-        return EnhancementProviderProbeResponse(
-            ok=True,
-            provider=str(bundle.get("provider")),
-            credential_source=(str(bundle.get("credential_source")) if bundle.get("credential_source") else None),
-            selected_model=EnhancementProviderModel(**selected_model) if selected_model else None,
-            available_models=[EnhancementProviderModel(**item) for item in available_models],
-        )
+        return _provider_probe_response(bundle)
     except service.ServiceError as exc:
         raise _bad_request(str(exc))
 
@@ -836,15 +856,7 @@ def probe_shared_provider_catalog(payload: EnhancementProviderProbeRequest):
                 "probe_mode": payload.probe_mode,
             }
         )
-        selected_model = bundle.get("selected_model")
-        available_models = bundle.get("available_models") or []
-        return EnhancementProviderProbeResponse(
-            ok=True,
-            provider=str(bundle.get("provider")),
-            credential_source=(str(bundle.get("credential_source")) if bundle.get("credential_source") else None),
-            selected_model=EnhancementProviderModel(**selected_model) if selected_model else None,
-            available_models=[EnhancementProviderModel(**item) for item in available_models],
-        )
+        return _provider_probe_response(bundle)
     except service.ServiceError as exc:
         raise _bad_request(str(exc))
 
@@ -865,27 +877,21 @@ def update_media_assistant_config(payload: MediaAssistantConfigUpsertRequest):
         raise _bad_request(str(exc))
 
 
+def _drafting_probe_fields(payload: EnhancementProviderProbeRequest) -> dict:
+    return {
+        "provider_kind": payload.provider_kind,
+        "provider_model_id": payload.selected_model_id,
+        "provider_base_url": payload.base_url,
+        "require_images": payload.require_images,
+        "probe_mode": payload.probe_mode,
+    }
+
+
 @app.post("/media/assistant-config/probe", response_model=EnhancementProviderProbeResponse)
 def probe_media_assistant_config(payload: EnhancementProviderProbeRequest):
     try:
-        bundle = service.probe_media_assistant_provider(
-            {
-                "provider_kind": payload.provider_kind,
-                "provider_model_id": payload.selected_model_id,
-                "provider_base_url": payload.base_url,
-                "require_images": payload.require_images,
-                "probe_mode": payload.probe_mode,
-            }
-        )
-        selected_model = bundle.get("selected_model")
-        available_models = bundle.get("available_models") or []
-        return EnhancementProviderProbeResponse(
-            ok=True,
-            provider=str(bundle.get("provider")),
-            credential_source=(str(bundle.get("credential_source")) if bundle.get("credential_source") else None),
-            selected_model=EnhancementProviderModel(**selected_model) if selected_model else None,
-            available_models=[EnhancementProviderModel(**item) for item in available_models],
-        )
+        bundle = service.probe_media_assistant_provider(_drafting_probe_fields(payload))
+        return _provider_probe_response(bundle)
     except service.ServiceError as exc:
         raise _bad_request(str(exc))
 
@@ -907,24 +913,8 @@ def update_prompt_recipe_drafting_config(payload: PromptRecipeDraftingConfigUpse
 @app.post("/media/prompt-recipe-drafting-config/probe", response_model=EnhancementProviderProbeResponse)
 def probe_prompt_recipe_drafting_config(payload: EnhancementProviderProbeRequest):
     try:
-        bundle = service.probe_prompt_recipe_drafting_provider(
-            {
-                "provider_kind": payload.provider_kind,
-                "provider_model_id": payload.selected_model_id,
-                "provider_base_url": payload.base_url,
-                "require_images": payload.require_images,
-                "probe_mode": payload.probe_mode,
-            }
-        )
-        selected_model = bundle.get("selected_model")
-        available_models = bundle.get("available_models") or []
-        return EnhancementProviderProbeResponse(
-            ok=True,
-            provider=str(bundle.get("provider")),
-            credential_source=(str(bundle.get("credential_source")) if bundle.get("credential_source") else None),
-            selected_model=EnhancementProviderModel(**selected_model) if selected_model else None,
-            available_models=[EnhancementProviderModel(**item) for item in available_models],
-        )
+        bundle = service.probe_prompt_recipe_drafting_provider(_drafting_probe_fields(payload))
+        return _provider_probe_response(bundle)
     except service.ServiceError as exc:
         raise _bad_request(str(exc))
 
@@ -941,16 +931,7 @@ def get_prompt_context(payload: PromptContextRequest):
 @app.post("/media/validate", response_model=ValidateResponse)
 def validate_request(payload: ValidateRequest):
     try:
-        bundle = service.build_validation_bundle(payload)
-        return ValidateResponse(
-            prompt_context=bundle["prompt_context"],
-            validation=bundle["validation"],
-            preflight=bundle["preflight"],
-            pricing_summary=bundle["pricing_summary"],
-            final_prompt=bundle["final_prompt"],
-            resolved_options=bundle["resolved_options"],
-            warnings=bundle["preflight"].get("warnings") or [],
-        )
+        return ValidateResponse(**_validation_response_fields(payload))
     except service.ServiceError as exc:
         raise _bad_request(str(exc))
 
@@ -1002,7 +983,9 @@ def poll_job(job_id: str):
     job = store.get_job(job_id)
     if not job:
         raise _not_found("job")
-    runner.poll_job_once(job)
+    # Let the scheduler own jobs until provider submission records a task ID.
+    if job.get("provider_task_id"):
+        runner.poll_job_once(job)
     return JobRecord(**store.get_job(job_id))
 
 

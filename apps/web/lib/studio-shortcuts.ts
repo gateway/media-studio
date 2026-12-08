@@ -1,4 +1,20 @@
-export type StudioShortcutAction = "open-graph" | "open-projects" | "open-presets" | "open-settings" | "open-library" | null;
+export type StudioShortcutAction =
+  | "open-graph"
+  | "open-projects"
+  | "open-presets"
+  | "open-settings"
+  | "open-library"
+  | "toggle-composer"
+  | null;
+
+const studioShortcutActions = new Map<string, NonNullable<StudioShortcutAction>>([
+  ["g", "open-projects"],
+  ["n", "open-graph"],
+  ["p", "open-presets"],
+  ["s", "open-settings"],
+  ["i", "open-library"],
+  ["c", "toggle-composer"],
+]);
 
 export function resolveStudioShortcutAction({
   key,
@@ -14,18 +30,5 @@ export function resolveStudioShortcutAction({
   if (hasModifier || typing || overlayOpen) {
     return null;
   }
-  switch (key.toLowerCase()) {
-    case "g":
-      return "open-projects";
-    case "n":
-      return "open-graph";
-    case "p":
-      return "open-presets";
-    case "s":
-      return "open-settings";
-    case "i":
-      return "open-library";
-    default:
-      return null;
-  }
+  return studioShortcutActions.get(key.toLowerCase()) ?? null;
 }

@@ -1,9 +1,8 @@
 import "server-only";
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import sharp from "sharp";
+import { readFirstThumbnail, resolveThumbnailRelativePath, storeThumbnailWebp } from "@/lib/thumbnail-storage";
 
 const PROMPT_RECIPE_THUMBNAILS_DIR = path.resolve(process.cwd(), "..", "..", "data", "prompt-recipe-thumbnails");
 
@@ -24,19 +23,8 @@ export async function storePromptRecipeThumbnailBuffer({
   recipeLabel: string;
   sourceName?: string | null;
 }) {
-  await mkdir(PROMPT_RECIPE_THUMBNAILS_DIR, { recursive: true });
-
   const baseName = safePromptRecipeThumbnailSlug(recipeLabel) || "prompt-recipe-thumbnail";
-  const fileName = `${baseName}-${Date.now()}.webp`;
-  const outputPath = path.join(PROMPT_RECIPE_THUMBNAILS_DIR, fileName);
-
-  const optimizedBuffer = await sharp(sourceBuffer)
-    .rotate()
-    .resize(512, 512, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 80, effort: 4 })
-    .toBuffer();
-
-  await writeFile(outputPath, optimizedBuffer);
+  const { fileName, outputPath } = await storeThumbnailWebp(PROMPT_RECIPE_THUMBNAILS_DIR, baseName, sourceBuffer);
 
   return {
     fileName,
@@ -47,24 +35,11 @@ export async function storePromptRecipeThumbnailBuffer({
 }
 
 export function resolvePromptRecipeThumbnailCandidatePaths(thumbnailPath: string | null | undefined) {
-  const normalized = String(thumbnailPath ?? "").trim().replace(/^\/+/, "");
-  if (!normalized) {
-    return [];
-  }
-  const safePath = path.normalize(normalized).replace(/^(\.\.(\/|\\|$))+/, "").replace(/^prompt-recipe-thumbnails[\\/]/, "");
-  if (!safePath || safePath.startsWith("..")) {
-    return [];
-  }
+  const safePath = resolveThumbnailRelativePath(thumbnailPath, /^prompt-recipe-thumbnails[\\/]/);
+  if (!safePath) return [];
   return [path.join(PROMPT_RECIPE_THUMBNAILS_DIR, safePath)];
 }
 
 export async function readPromptRecipeThumbnailBuffer(thumbnailPath: string | null | undefined) {
-  for (const absolutePath of resolvePromptRecipeThumbnailCandidatePaths(thumbnailPath)) {
-    try {
-      return await readFile(absolutePath);
-    } catch {
-      continue;
-    }
-  }
-  return null;
+  return readFirstThumbnail(resolvePromptRecipeThumbnailCandidatePaths(thumbnailPath));
 }

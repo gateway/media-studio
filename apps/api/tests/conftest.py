@@ -40,6 +40,9 @@ def app_modules(tmp_path: Path):
     )
     os.environ["KIE_API_KEY"] = ""
     os.environ["OPENROUTER_API_KEY"] = ""
+    os.environ["MEDIA_STUDIO_INSTALL_ID"] = "install-test"
+    os.environ["MEDIA_STUDIO_SUPERVISOR"] = ""
+    os.environ["MEDIA_LOCAL_OPENAI_BASE_URL"] = "http://127.0.0.1:8080/v1"
     os.environ["MEDIA_ENABLE_LIVE_SUBMIT"] = "0"
     os.environ["MEDIA_BACKGROUND_POLL_ENABLED"] = "0"
     os.environ["MEDIA_PRICING_REFRESH_ON_STARTUP"] = "0"

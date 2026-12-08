@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ComponentType } from "react";
+import type { ButtonHTMLAttributes, ComponentType, Ref } from "react";
 
 import { buttonClassName } from "./button";
 import { ControlTooltip } from "./control-tooltip";
@@ -66,6 +66,7 @@ export function iconButtonClassName({
     return cn(adminIconClasses(tone, quiet, size), className);
   return cn(
     "inline-flex items-center justify-center border transition disabled:cursor-not-allowed disabled:opacity-60",
+    `studio-icon-control studio-icon-control-${tone}`,
     shape === "circle"
       ? "rounded-full"
       : "rounded-[calc(var(--radius-control)-2px)]",
@@ -89,6 +90,7 @@ export function IconButton({
   title,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  ref?: Ref<HTMLButtonElement>;
   icon: ComponentType<{ className?: string }>;
   appearance?: IconButtonAppearance;
   tone?: IconButtonTone;

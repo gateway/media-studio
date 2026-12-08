@@ -80,17 +80,23 @@ function deriveKling30PricingOptions(options: Record<string, unknown>) {
   return { pricing_variant: `${resolution}_${sound}` };
 }
 
+function modelPricingRule(snapshot: Record<string, unknown> | null | undefined, modelKey: string | null | undefined) {
+  if (!modelKey || !Array.isArray(snapshot?.rules)) return null;
+  return snapshot.rules.find((rule) => isRecord(rule) && rule.model_key === modelKey);
+}
+
+export function studioUsageBasedPricing(snapshot: Record<string, unknown> | null | undefined, modelKey: string) {
+  const rule: unknown = modelPricingRule(snapshot, modelKey);
+  return isRecord(rule) && rule.billing_unit === "million_tokens";
+}
+
 export function estimateFromPricingSnapshot(
   pricingSnapshot: Record<string, unknown> | null | undefined,
   modelKey: string | null | undefined,
   options: Record<string, unknown>,
   outputCount: number,
 ) {
-  if (!modelKey || !isRecord(pricingSnapshot) || !Array.isArray(pricingSnapshot.rules)) {
-    return { estimatedCredits: null, estimatedCostUsd: null };
-  }
-
-  const rule = pricingSnapshot.rules.find((entry) => isRecord(entry) && entry.model_key === modelKey);
+  const rule: unknown = modelPricingRule(pricingSnapshot, modelKey);
   if (!isRecord(rule)) {
     return { estimatedCredits: null, estimatedCostUsd: null };
   }
@@ -217,6 +223,11 @@ export function resolveStudioPricingDisplay(
   return {
     estimatedCredits,
     estimatedCostUsd,
-    generatePriceLabel: estimatedCostUsd ?? (estimatedCredits ? `${estimatedCredits} credits` : null),
+    generatePriceLabel: formatGeneratePrice(estimatedCostUsd, estimatedCredits, validationPricingSummary?.billing_unit),
   };
+}
+
+function formatGeneratePrice(usd: string | null, credits: string | null, billingUnit: unknown) {
+  const price = usd ?? (credits ? `${credits} credits` : null);
+  return price && billingUnit === "million_tokens" ? `~${price}` : price;
 }

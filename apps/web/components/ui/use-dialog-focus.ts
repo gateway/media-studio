@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 function isVisibleControl(element: HTMLElement, panel: HTMLElement) {
   for (
@@ -16,10 +16,11 @@ function isVisibleControl(element: HTMLElement, panel: HTMLElement) {
 function dialogControls(panel: HTMLElement) {
   return Array.from(
     panel.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"], video[controls], audio[controls]',
+      ':is(button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex="0"], video[controls], audio[controls])',
     ),
   ).filter(
     (element) =>
+      !(element.hasAttribute("tabindex") && element.tabIndex < 0) &&
       !element.closest("[hidden], [inert]") &&
       element.getAttribute("aria-hidden") !== "true" &&
       isVisibleControl(element, panel),
@@ -46,8 +47,21 @@ function containTabFocus(event: KeyboardEvent, panel: HTMLElement) {
   }
 }
 
+const noReturnFocusFallback = { current: null };
+
+function currentFocusTrigger() {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active !== document.body
+    ? active
+    : null;
+}
+
 /** Own keyboard focus only while this is the topmost dialog. */
-export function useDialogFocus(onClose: () => void, suspended = false) {
+export function useDialogFocus(
+  onClose: () => void,
+  suspended = false,
+  returnFocusFallback: RefObject<HTMLElement | null> = noReturnFocusFallback,
+) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -58,10 +72,8 @@ export function useDialogFocus(onClose: () => void, suspended = false) {
   useEffect(() => {
     if (suspended) return;
     const panel = panelRef.current;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    const fallback = returnFocusFallback.current;
+    const previousFocus = currentFocusTrigger();
     returnFocus.current ??= previousFocus;
     const target = resumeFocus.current;
     if (target && panel?.contains(target)) target.focus();
@@ -94,8 +106,10 @@ export function useDialogFocus(onClose: () => void, suspended = false) {
       const active = document.activeElement;
       if (active instanceof HTMLElement && panel?.contains(active))
         resumeFocus.current = active;
-      returnFocus.current?.focus();
+      const previous = returnFocus.current;
+      if (previous?.isConnected) previous.focus();
+      if (document.activeElement !== previous) fallback?.focus();
     };
-  }, [suspended]);
+  }, [suspended, returnFocusFallback]);
   return panelRef;
 }
