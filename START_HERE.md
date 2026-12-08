@@ -21,7 +21,7 @@ See the [product overview](README.md) and [documentation map](docs/README.md) fo
 ## What you need
 
 - `git`
-- Node.js 22.23.5 with `node` and `npm` (the verified release runtime)
+- Node.js with `node` and `npm`. Version 22.23.5 is the verified release runtime. Keep an existing Node 24 installation while its compatibility is checked rather than automatically downgrading.
 - a `KIE_API_KEY` for live generation through Kie AI
 
 Video thumbnail and playback derivative support is installed through the shared `kie-api` Python environment. You do not need a separate FFmpeg install for normal setup.
@@ -111,6 +111,8 @@ Stop it later with:
 ```bash
 npm run stop:studio
 ```
+
+Normal Mac, Windows and Linux startup builds the production app when needed without running developer static-analysis checks. Those checks remain part of development and release verification.
 
 Those commands use the same shared launcher as the platform scripts. On startup it checks whether the selected `kie-api` checkout is behind its tracked branch, offers to fast-forward it when safe, checks database migration status, creates a database backup before pending migrations, refreshes shared Python dependencies and the production web build if needed, starts the API and web app together, waits for readiness, and opens Studio.
 

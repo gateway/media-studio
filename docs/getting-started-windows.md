@@ -1,116 +1,85 @@
-# Media Studio Setup for Windows
+# Install Media Studio on Windows
 
-Updating an existing installation? Follow [safe update and rollback](updating-and-rollback.md) first; keep your database, environment and media backups together. The verified release runtime is Node.js 22.23.5.
+Media Studio runs on your PC and opens in your web browser. You do not need a separate Linux installation.
 
-Use this path if you want a native Windows setup without WSL2.
+Already using Studio? Follow the [update and backup guide](updating-and-rollback.md) first. Keep your existing settings and media.
 
-## 1. Install prerequisites
+## 1. Check what you already have
 
-Make sure these are available in PowerShell:
-
-- `git`
-- Node.js 22.23.5 with `node` and `npm`
-
-Video thumbnails, posters, and browser-friendly playback derivatives are handled by the shared `kie-api` Python environment. If you already have a system FFmpeg install, KIE API can use it, but Windows setup does not require a separate FFmpeg install.
-
-## 2. Clone Media Studio
+Open **PowerShell** from the Start menu and run:
 
 ```powershell
-git clone https://github.com/gateway/media-studio.git
-cd media-studio
+git --version
+node --version
+npm --version
 ```
 
-## 3. Run the Windows onboarding helper
+If these show version numbers, do not reinstall them just for setup. Node 22.23.5 is the version verified for this release. If you already use Node 24, keep it; its Windows compatibility is still being verified. Do not downgrade your computer's Node installation without diagnosing an actual problem.
+
+If a command is missing, install [Git for Windows](https://git-scm.com/downloads/win) or [Node.js](https://nodejs.org/en/download), as needed, then reopen PowerShell. For a new Node installation, use the verified [22.23.5 version](https://nodejs.org/dist/v22.23.5/).
+
+You do not need to install Python or FFmpeg separately. Setup handles its required tools without replacing your system Python.
+
+## 2. Choose a folder and download Studio
+
+Choose where you want to keep Studio and its media. This example uses `E:\MediaStudio`; change that path if you prefer another drive or folder.
+
+```powershell
+New-Item -ItemType Directory -Force E:\MediaStudio
+Set-Location E:\MediaStudio
+git clone https://github.com/gateway/media-studio.git
+Set-Location media-studio
+```
+
+If the `media-studio` folder already exists, do not delete it or clone over it. Use the [update guide](updating-and-rollback.md).
+
+## 3. Run setup
+
+From the `media-studio` folder, run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\onboard_windows.ps1
 ```
 
-The script will:
+This permission applies to this command only; you do not need to change your computer's permanent PowerShell settings.
 
-- reuse an existing sibling `../kie-api` or `../kie-ai/kie_codex_bootstrap` checkout when present
-- clone `gateway/kie-api` beside this repo if no supported sibling checkout exists
-- download private Python 3.11 and create or reuse its shared virtualenv
-- install Python and web dependencies
-- create `.env` if it does not exist
-- create a clean local SQLite database with schema and default presets
-- prompt for your KIE API key and optional prompt-enhancement providers
+Setup downloads the required software, prepares your local library, and asks for your KIE API key. It also creates or reuses the supporting KIE library beside Studio. Keep both folders.
 
-If cloning, dependency installation, schema setup, or AI-provider configuration fails, onboarding stops with the failed step and its exit code. Correct that error and rerun the same command. The script reuses existing configuration; it does not report readiness or launch the app after a failed step.
+Get your key from [Kie AI](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42). Enter it directly into the setup prompt, not into an AI chat or a screenshot. Kie AI charges for generated media.
 
-Python does not need to be installed beforehand. Both Python packages use
-`kie-api\.venv`, backed by `kie-api\.media-studio-runtime`, without changing
-system Python or PATH. Setup verifies imports and the model list.
-See [Python setup and existing environments](prerequisites.md#python-is-managed-by-onboarding).
+You can skip the key. Without it, you can open Studio but cannot generate media. To add it later, stop Studio, rerun the setup command above, and enter your key when asked. Setup saves the key and enables generation; reopen Studio afterward. **Settings → Connections** shows the connection status. Other AI-provider choices during setup are optional; skip them if you only want to create images and videos.
 
-Before a public release, validate this flow on a real Windows machine with a clean clone, a fresh `.env`, and a new local database.
+If setup reports an error, keep the error message and fix that step before continuing. You can rerun the same setup command without deleting your settings or library.
 
-## 4. Add the required KIE API key
+## 4. Open Studio
 
-Live generation requires `KIE_API_KEY`.
-
-Get a key here:
-
-- [kie.ai referral](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42)
-
-If you skip this during onboarding, Media Studio stays in offline-safe mode until you add the key later.
-
-## 5. Optional LLM providers
-
-The Windows onboarding script checks whether Codex Local is ready. If it is ready, the script can set Codex Local as the default local provider for prompt enhancement and Prompt Recipe drafting.
-
-You can also configure these optional advanced providers later:
-
-- local `codex` login for Codex Local
-- `OPENROUTER_API_KEY` for hosted prompt enhancement and Prompt Recipe drafting
-- `MEDIA_LOCAL_OPENAI_BASE_URL` for a local OpenAI-compatible endpoint
-- `MEDIA_LOCAL_OPENAI_API_KEY` if your local endpoint requires one
-
-These are optional. Users can still generate media without them.
-
-After onboarding, save optional provider keys/endpoints in **Settings → Connections** (`/settings/connections`), then select task providers/models in **Settings → AI Models** (`/settings/llms`). Use the actual URL printed by the launcher.
-
-## 6. Start the app
-
-Manual start commands:
+If setup has not already opened Studio, run this from its folder:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_studio.ps1
+npm run start:studio
 ```
 
-Then open the URL printed by the launcher. On a default free-port launch, those routes are:
+The first launch prepares the app for use. This can take a few minutes. You may see build progress in PowerShell; wait until it says **Media Studio is ready**. Your browser should open automatically. Otherwise, open the Studio address printed in the window.
 
-- `http://127.0.0.1:3000/setup`
-- `http://127.0.0.1:3000/studio`
+Normal startup builds the app when needed; it does not run developer static-analysis checks. Later launches reuse the prepared app unless it needs rebuilding after an update. Startup also checks for required database updates and backs up the database before applying them. Keep your own media and settings backups too.
 
-If port `3000` is busy, the launcher picks another web port and prints the actual temporary Studio URL.
+The usual address is `http://127.0.0.1:3000/studio`. If another app uses that port, Studio chooses another and prints the correct address. Leave the PowerShell window open while using Studio.
 
-The Windows start script starts the API and web app together in one PowerShell window, checks the selected `kie-api` checkout against its tracked branch, offers a fast-forward update when safe, checks migration safety, creates a database backup before pending migrations, refreshes shared Python dependencies and the production web build if needed, writes runtime logs under `data\runtime\`, waits for readiness, and opens Studio. Stop it with:
+## 5. Stop and reopen Studio
+
+Press **Ctrl+C** in the window that started Studio. Alternatively, open PowerShell in the Studio folder and run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\stop_studio.ps1
+npm run stop:studio
 ```
 
-If `8000` or `3000` is already in use by another app, startup automatically chooses the next open local ports, wires the web app to the selected API port, and prints the actual Studio URL for that launch. To force a specific pair, run with explicit ports:
+To reopen it later, return to the same folder and run `npm run start:studio` again. Your saved settings and media stay in place.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_studio.ps1 --api-port 8010 --web-port 3010
-```
+## If something goes wrong
 
-Passing explicit ports keeps startup strict: if one of those ports is busy, startup stops and asks you to choose another pair.
+- **The browser does not open:** use the address printed after “Media Studio is ready”.
+- **Generation is unavailable:** check your KIE connection in **Settings → Connections**. If you skipped the key, stop Studio and rerun setup to add it as described above.
+- **Startup fails:** keep the error message. Do not delete your database, media or settings to retry. Diagnostic logs are in `data\runtime` inside Studio; remove any secrets before sharing logs.
+- **An older copy reports “Required analyzer failed”:** update to the startup-build fix using the [update guide](updating-and-rollback.md), then retry normal startup. Do not alter analysis rules or baselines.
 
-## 7. Back up or rebuild local state
-
-Back up the current local database:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\backup_db.ps1
-```
-
-Generate a clean schema-only database:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\create_clean_db.ps1 --output .\data\backups\media-studio-clean.sqlite --overwrite
-```
-
-The repo should not commit local runtime databases, uploads, downloads, or outputs. Those stay local and ignored.
+For backups and updates, see [Keeping your data safe](updating-and-rollback.md). For optional AI features, start with **Settings → Connections**, then **Settings → AI Models**.
