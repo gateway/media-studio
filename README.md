@@ -12,7 +12,7 @@ Choose from GPT Image, Nano Banana, Seedance, Kling, and Suno through [Kie AI](h
 
 ## Install and start
 
-Install **Git and Node.js 22.23.5 with npm** first. Setup installs the Python tools Media Studio needs. To generate media, you'll also need a [Kie AI account](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42), an API key, and credits. You can complete setup without a key and add it later.
+You need **Git and Node.js with npm**. Check what is already installed before adding anything. Node 22.23.5 is the verified release version; existing Node 24 installations do not need an automatic downgrade, but their Windows compatibility is still being verified. Setup installs the Python tools Media Studio needs. To generate media, you'll also need a [Kie AI account](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42), an API key, and credits. You can complete setup without a key and add it later.
 
 The setup helper prepares Media Studio and its starter presets. It asks for your KIE API key and checks whether Codex is available for optional AI prompt tools.
 

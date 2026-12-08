@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "scripts": {
     "dev": "node --require ../../scripts/dev-stdio.cjs ../../node_modules/next/dist/bin/next dev",
-    "build": "npm run lint && next build",
+    "build": "next build",
     "start": "next start",
     "lint": "node ../../scripts/static-analysis/gate.mjs",
     "typecheck": "tsc --noEmit",

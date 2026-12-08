@@ -51,7 +51,7 @@ time "$VENV_PIP" install -q -e "$ROOT/apps/api[dev]"
 
 cd "$ROOT"
 time npm --workspace apps/web run test
-# Full lint above and the normal build below both enforce web lint/types.
+# Developer analysis stays in this release gate; normal user builds only compile the app.
 time npm --workspace apps/web run typecheck
 time npm --workspace apps/web run build
 time MEDIA_STUDIO_KIE_API_REPO_PATH="$KIE_ROOT" npm run smoke:studio
