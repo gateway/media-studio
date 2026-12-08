@@ -7,14 +7,22 @@ import {
   Image as ImageIcon,
   Layers,
   Monitor,
-  Ellipsis,
   Play,
   Settings2,
   Workflow,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+
+import { StudioMobileMenu } from "@/components/studio/studio-mobile-menu";
+import { Button } from "@/components/ui/button";
 
 import { StatusPill } from "@/components/status-pill";
 import { IconButton } from "@/components/ui/icon-button";
@@ -115,10 +123,22 @@ export function StudioHeaderChrome({
   libraryTriggerRef,
 }: StudioHeaderChromeProps) {
   const [openMenu, setOpenMenu] = useState<"media" | "library" | null>(null);
-  const [overflowOpen, setOverflowOpen] = useState(false);
-  const overflowRef = useRef<HTMLButtonElement>(null);
-  const overflowId = useId();
+  const desktopLibraryRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!libraryTriggerRef) return;
+    const mobile = window.matchMedia?.("(width < 768px)");
+    const syncLibraryTrigger = () => {
+      libraryTriggerRef.current = mobile?.matches
+        ? mobileMenuRef.current
+        : desktopLibraryRef.current;
+    };
+    syncLibraryTrigger();
+    mobile?.addEventListener("change", syncLibraryTrigger);
+    return () => mobile?.removeEventListener("change", syncLibraryTrigger);
+  }, [libraryTriggerRef]);
   const apiStatus = apiHealthy ? readyStatus() : connectingStatus();
+  const openLibrary = showLibraryButton ? onOpenLibrary : undefined;
   if (!immersive) {
     return (
       <div className="absolute left-4 right-4 top-4 z-10 flex items-center justify-end gap-3 md:left-6 md:right-6 md:top-6">
@@ -146,14 +166,6 @@ export function StudioHeaderChrome({
   }
   return (
     <header
-      data-overflow-open={overflowOpen}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !overflowOpen || openMenu) return;
-        if (!overflowRef.current?.getClientRects().length) return;
-        event.preventDefault();
-        setOverflowOpen(false);
-        overflowRef.current.focus();
-      }}
       className={`studio-header-chrome-root${placement === "browser" ? " studio-header-chrome-browser" : ""}`}
     >
       <nav className="studio-header-filter-row" aria-label="Studio navigation">
@@ -174,7 +186,6 @@ export function StudioHeaderChrome({
           onClick={onOpenProjects}
         />
         <StudioGalleryFilterMenu
-          id={`${overflowId}-filter`}
           selected={favoritesOnly ? "favorites" : galleryKindFilter}
           open={openMenu === "media"}
           onToggle={() => toggleMenu("media")}
@@ -189,28 +200,14 @@ export function StudioHeaderChrome({
           onOpenProject={onOpenProjectWorkspace}
         />
       </div>
-      <IconButton
-        ref={overflowRef}
-        icon={Ellipsis}
-        aria-label="Studio actions"
-        aria-expanded={overflowOpen}
-        aria-controls={`${overflowId}-filter ${overflowId}-actions`}
-        tone="subtle"
-        shape="soft"
-        className="studio-header-overflow"
-        onClick={() => {
-          setOpenMenu(null);
-          setOverflowOpen(!overflowOpen);
-        }}
-      />
-      <div id={`${overflowId}-actions`} className="studio-header-metrics-row">
+      <div className="studio-header-metrics-row">
         <StudioLibraryMenu
-          triggerRef={libraryTriggerRef}
+          triggerRef={desktopLibraryRef}
           open={openMenu === "library"}
           onToggle={() => toggleMenu("library")}
           onClose={() => setOpenMenu(null)}
           onOpenPresets={onOpenPresets}
-          onOpenLibrary={showLibraryButton ? onOpenLibrary : undefined}
+          onOpenLibrary={openLibrary}
         />
         <HeaderIcon
           icon={Settings2}
@@ -224,12 +221,52 @@ export function StudioHeaderChrome({
         />
         {actions}
       </div>
+      <StudioMobileMenu
+        remainingCredits={remainingCredits}
+        triggerRef={mobileMenuRef}
+        desktopTriggerRef={desktopLibraryRef}
+        onOpenStudio={onOpenStudio}
+        onOpenGraph={onOpenGraph}
+        onOpenProjects={onOpenProjects}
+        onOpenLibrary={openLibrary}
+        onOpenPresets={onOpenPresets}
+        onOpenSettings={onOpenSettings}
+        projectContext={
+          project ? (
+            <StudioHeaderProject
+              project={project}
+              onOpenProject={onOpenProjectWorkspace}
+              exitLabel="Exit project"
+            />
+          ) : null
+        }
+      />
+      <nav
+        className="studio-mobile-gallery-filters"
+        aria-label="Gallery filters"
+      >
+        {galleryFilters.map(({ value, label }) => (
+          <Button
+            key={value}
+            variant="subtle"
+            aria-pressed={
+              (favoritesOnly ? "favorites" : galleryKindFilter) === value
+            }
+            onClick={() =>
+              value === "favorites"
+                ? onToggleFavoritesFilter()
+                : onActivateGalleryKindFilter(value)
+            }
+          >
+            {value === "all" ? "All" : label}
+          </Button>
+        ))}
+      </nav>
     </header>
   );
 }
 
 function StudioGalleryFilterMenu({
-  id,
   selected,
   open,
   onToggle,
@@ -237,7 +274,6 @@ function StudioGalleryFilterMenu({
   onActivate,
   onToggleFavorites,
 }: {
-  id: string;
   selected: GalleryKindFilter | "favorites";
   open: boolean;
   onToggle: () => void;
@@ -246,7 +282,7 @@ function StudioGalleryFilterMenu({
   onToggleFavorites: () => void;
 }) {
   return (
-    <div id={id} className="studio-header-menu-group">
+    <div className="studio-header-menu-group">
       <PillSelect
         pickerId="gallery-media"
         className="studio-header-menu"
@@ -316,9 +352,11 @@ function StudioLibraryMenu({
 function StudioHeaderProject({
   project,
   onOpenProject,
+  exitLabel,
 }: {
   project: StudioHeaderChromeProps["project"];
   onOpenProject: StudioHeaderChromeProps["onOpenProjectWorkspace"];
+  exitLabel?: string;
 }) {
   if (!project) return null;
   return (
@@ -340,6 +378,7 @@ function StudioHeaderProject({
         title="Exit project workspace"
       >
         <X aria-hidden="true" className="size-3.5" />
+        {exitLabel}
       </button>
     </div>
   );

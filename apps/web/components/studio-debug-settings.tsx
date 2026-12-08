@@ -32,7 +32,7 @@ export function StudioDebugSettings() {
         <AdminToggleRow
           title="Browser Debug Logging"
           description={
-            <>
+            <span className="[overflow-wrap:anywhere]">
               Uses local browser storage only. You can still control it manually with{" "}
               <code className="admin-inline-code">
                 window.__mediaStudioDebug.enable()
@@ -41,7 +41,7 @@ export function StudioDebugSettings() {
               <code className="admin-inline-code">
                 window.__mediaStudioDebug.disable()
               </code>.
-            </>
+            </span>
           }
           checked={enabled}
           onToggle={toggleDebug}

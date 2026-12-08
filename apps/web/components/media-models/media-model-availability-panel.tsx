@@ -55,7 +55,7 @@ export function MediaModelAvailabilityPanel({
                 density="compact"
                 className="surface-info-row"
               >
-                <div className="min-w-0 grid gap-1">
+                <div className="min-w-0 grid grid-cols-1 gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="truncate text-sm font-medium text-[var(--foreground)]">{model.label}</div>
                     <StatusPill label={enabled ? "Enabled" : "Disabled"} tone={enabled ? "healthy" : "warning"} />
