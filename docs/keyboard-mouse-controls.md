@@ -4,6 +4,16 @@ Media Studio shortcuts are ignored while you are typing in a field or when a blo
 
 ## Studio
 
+### Mobile navigation
+
+On screens narrower than 768 px, **Menu** opens one bottom sheet. Workspace contains **Studio**, **Graph** and **Projects**; Library contains **Reference library** and **Media presets**. **Graph** is gray, disabled and labeled **Desktop only** in this sheet; desktop Graph navigation remains available. **Settings** is available directly below them, and the sheet shows the current credit balance. Each enabled destination closes the sheet and uses the existing Studio action and project context.
+
+**All**, **Images**, **Videos** and **Favorites** stay visible above the gallery. **Create**, the current model and an expand arrow stay available in the compact composer below it. Expanding the composer keeps the current prompt and staged references.
+
+When a project is selected, Menu also shows **Current project**, its name and **Exit project**. The name opens the current project workspace; Exit project returns to the global gallery using the existing project action.
+
+Use **Close menu**, Escape or the shaded backdrop to dismiss the sheet. Keyboard focus stays inside while it is open and returns to Menu when dismissed. The sheet scrolls on short screens; the handle is a visual cue, with no swipe gesture.
+
 ### Keyboard
 
 | Input | Action |

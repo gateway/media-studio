@@ -8,6 +8,7 @@ import "./studio-reference-library.css";
 import "./studio-inspector.css";
 import "./studio-image-editor.css";
 import "./studio-enhancement.css";
+import "./studio-mobile-navigation.css";
 
 const sora = Sora({
   subsets: ["latin"],

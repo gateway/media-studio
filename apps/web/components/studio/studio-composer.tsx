@@ -1,6 +1,6 @@
 "use client";
 
-import { Image as ImageIcon, ChevronDown } from "lucide-react";
+import { Sparkles, ChevronDown } from "lucide-react";
 
 import type { FloatingComposerStatus } from "@/lib/media-studio-contract";
 import { StudioComposerCollapsedBar } from "@/components/studio/studio-composer-collapsed-bar";
@@ -296,8 +296,9 @@ function StudioComposerMobileToggle({
     >
       {immersive && collapsed && (
         <>
-          <ImageIcon aria-hidden="true" />
-          <span>{modelLabel}</span>
+          <Sparkles aria-hidden="true" />
+          <span className="studio-composer-mobile-create">Create</span>
+          <span className="studio-composer-mobile-model">{modelLabel}</span>
         </>
       )}
       <ChevronDown

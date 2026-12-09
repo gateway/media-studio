@@ -1,0 +1,270 @@
+@media (width < 768px) {
+  .studio-create-stage-immersive {
+    --studio-header-size: calc(
+      clamp(56px, 14vw, 74px) + clamp(56px, 15.2vw, 80px)
+    );
+  }
+
+  .studio-header-chrome-root {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: env(safe-area-inset-top) 0 0;
+  }
+
+  .studio-header-chrome-root
+    > :is(
+      .studio-header-filter-row,
+      .studio-header-project,
+      .studio-header-metrics-row
+    ) {
+    display: none;
+  }
+
+  .studio-mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: clamp(56px, 14vw, 74px);
+    padding-inline: max(18px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .studio-mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    font-size: clamp(18px, 4.6vw, 24px);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .studio-mobile-brand svg {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .studio-mobile-menu-trigger {
+    min-height: 44px;
+    gap: 10px;
+    padding: 8px 12px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .studio-mobile-menu-trigger svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .studio-mobile-gallery-filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: clamp(56px, 15.2vw, 80px);
+    padding: 6px max(16px, env(safe-area-inset-right)) 6px
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .studio-mobile-gallery-filters > button {
+    min-height: 44px;
+    padding: 8px clamp(10px, 3vw, 20px);
+    background: transparent;
+    color: var(--text-primary);
+    font-size: clamp(14px, 3.5vw, 18px);
+    font-weight: 500;
+  }
+
+  .studio-mobile-gallery-filters > button[aria-pressed="true"] {
+    border-color: var(--accent-strong);
+    background: var(--accent-strong);
+    color: var(--ms-surface-primary);
+  }
+
+  html:has(.studio-mobile-menu-backdrop) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .studio-mobile-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: flex-end;
+    background: var(--surface-overlay-backdrop);
+    overscroll-behavior: contain;
+  }
+
+  .studio-mobile-menu-sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 86dvh;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+    padding: 18px max(18px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(18px, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border: 1px solid var(--ms-border-strong);
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    background: var(--ms-surface-secondary);
+    color: var(--text-primary);
+  }
+
+  .studio-mobile-menu-sheet::before {
+    display: block;
+    width: 54px;
+    height: 6px;
+    flex-shrink: 0;
+    margin: 0 auto 12px;
+    border-radius: var(--ms-radius-pill);
+    background: var(--ms-border-strong);
+    content: "";
+  }
+
+  .studio-mobile-menu-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .studio-mobile-menu-heading h2 {
+    font-size: clamp(24px, 5.8vw, 30px);
+    font-weight: 600;
+  }
+
+  .studio-mobile-menu-heading > button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+  }
+
+  .studio-mobile-menu-heading svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .studio-mobile-menu-balance {
+    min-height: 32px;
+    flex-shrink: 0;
+    gap: 14px;
+    margin-block: 8px 22px;
+    padding-inline: 6px;
+    font-size: clamp(18px, 4.6vw, 24px);
+  }
+
+  .studio-mobile-menu-balance svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .studio-mobile-menu-links {
+    display: grid;
+    gap: 20px;
+  }
+
+  .studio-mobile-project-context {
+    margin-bottom: 22px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--ms-border-strong);
+  }
+
+  .studio-mobile-project-context h3 {
+    margin-bottom: 6px;
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+
+  .studio-mobile-project-context .studio-project-metric-name {
+    min-width: 0;
+    max-width: none;
+    flex: 1;
+    text-align: start;
+  }
+
+  .studio-mobile-project-context .studio-project-metric-close {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    min-height: 44px;
+    padding-inline: 8px;
+    color: var(--text-primary);
+    font-size: 14px;
+  }
+
+  .studio-mobile-menu-group {
+    display: grid;
+    gap: 6px;
+  }
+
+  .studio-mobile-menu-group + .studio-mobile-menu-group {
+    padding-top: 20px;
+    border-top: 1px solid var(--ms-border-strong);
+  }
+
+  .studio-mobile-menu-group h3 {
+    margin: 0 4px 4px;
+    color: var(--text-dim);
+    font-size: clamp(16px, 4vw, 20px);
+    font-weight: 500;
+  }
+
+  .studio-mobile-menu-action {
+    justify-content: flex-start;
+    min-height: clamp(44px, 11.2vw, 58px);
+    gap: 26px;
+    padding: 10px 20px;
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: clamp(18px, 4.2vw, 22px);
+    font-weight: 500;
+  }
+
+  .studio-mobile-menu-action svg {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .studio-mobile-menu-action[aria-current="page"] {
+    border-color: var(--ms-border-strong);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+
+  .studio-mobile-menu-action:disabled {
+    color: var(--text-dim);
+    opacity: 1;
+  }
+
+  .studio-mobile-menu-availability {
+    margin-inline-start: auto;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  .studio-mobile-menu-footer {
+    margin-top: auto;
+    padding: 36px 4px 8px;
+    color: var(--text-dim);
+    font-size: 16px;
+  }
+}

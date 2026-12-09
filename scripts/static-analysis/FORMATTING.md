@@ -26,6 +26,8 @@ npm run lint
 - `apps/web/app/studio-reference-library.css`
 - `apps/web/hooks/studio/use-studio-library-feed.ts`
 - `apps/web/lib/studio-library-items.ts`
+- `apps/web/components/studio/studio-mobile-menu.tsx`
+- `apps/web/app/studio-mobile-navigation.css`
 
 Root `lint` starts with `format:check`, so `lint:full` and the existing required
 static-analysis CI check enforce this scope on every PR and main push. Web-only
