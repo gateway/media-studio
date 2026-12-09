@@ -358,13 +358,12 @@ async function run() {
       .waitFor({ timeout: 15_000 });
     await page.getByRole("button", { name: "Close reference library" }).click();
     await page.getByTestId("studio-picker-model").click();
-    await page
+    const modelPicker = page.locator('[data-picker-id="model"]');
+    await modelPicker
       .getByText("Images", { exact: true })
-      .first()
       .waitFor({ timeout: 10_000 });
-    await page
+    await modelPicker
       .getByText("Video", { exact: true })
-      .first()
       .waitFor({ timeout: 10_000 });
 
     const generateButton = page.getByTestId("studio-generate-button");
