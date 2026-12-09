@@ -10,7 +10,7 @@ These docs are intended to be safe for public release after final review:
 - `START_HERE.md`
 - `CONTRIBUTING.md`
 - `SECURITY.md`
-- `docs/releases/v1.1.0.md` (unreleased candidate)
+- `docs/releases/v1.1.0.md` (available on main)
 - `docs/updating-and-rollback.md`
 - `docs/keyboard-mouse-controls.md`
 - `docs/prerequisites.md`
@@ -57,9 +57,11 @@ Before publishing a public repository or source archive:
 - Confirm onboarding scripts and `/setup` use the same status language: Ready, Connecting, Running, Failed, and Not set up.
 - Confirm curated content under `content/` contains only portable exports and no local database state, generated output folders, credentials, or private reference media.
 
-## 1.1.0 preparation checkpoint
+## 1.1.0 status — December 9, 2026
 
-Root, web and lockfile package labels target 1.1.0. This does not create a tag or establish publication; keep historical notes unchanged. KIE library default-branch delivery, its hosted CI and public-default fresh/update proof are complete at the retained November 30 checkpoint. The five supplied development-tool advisories were repaired in the reviewed tooling slice. December 3 bounded populated-browser checks cover the current Studio gallery, reference and preset flows, with separate local lint/types/web-suite evidence. They do not establish exhaustive persistence, native Desktop/platform or production-distribution acceptance. Studio exact-candidate hosted CI remains not run and held with publication. Broader recovery/off-machine coverage, user/platform limitation decisions, distribution review and owner release approval remain open. Reuse valid checks only for unchanged owners; documentation reconciliation itself supplies no runtime or browser proof.
+The 1.1.0 application changes, startup fix and mobile menu are merged into main. All 12 hosted checks passed after PR #89 merged at `49b147166b12164e8a5a124a87d4a5a2c1eeff52`; see the [release verification history](releases/v1.1.0.md#before-release). Root, web and lockfile package labels are 1.1.0, but no `v1.1.0` tag was present when checked on December 9. Source availability on main does not establish a separately tested packaged download.
+
+KIE library delivery and public-default fresh/update checks are complete. Earlier local checks and their limits remain in the release notes. Native Windows user testing and physical-device checks remain separate; hosted checks do not establish broader recovery or distribution guarantees. This documentation update adds no runtime test evidence.
 
 `package.json` points to `LICENSE`; the web package points to the root license. The README describes non-commercial source availability and links both `LICENSE` and `ADDITIONAL_TERMS.md`. Review the actual terms, required notices and third-party obligations before distribution. This consistency check does not settle the legal interpretation or approve distribution.
 

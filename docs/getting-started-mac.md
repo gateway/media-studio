@@ -61,9 +61,9 @@ System Python and shell profiles are unchanged. Both packages run from
 Onboarding checks imports and the Studio model list before reporting success.
 For existing environment migration, see [Python setup](prerequisites.md#python-is-managed-by-onboarding).
 
-Test-only packages are installed later only when you run the quality or release verification scripts.
+Python test-only packages are installed later only when you run the quality or release verification scripts.
 
-Committed verification tooling such as Vitest stays out of the normal user path until you run the quality or release verification workflow.
+Setup installs the packages needed to build Studio, including developer tools. Normal startup does not run Vitest or developer static-analysis checks; those run only when a developer explicitly starts the checks.
 
 ## 3. Add the required KIE API key
 
