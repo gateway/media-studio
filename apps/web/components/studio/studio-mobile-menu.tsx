@@ -29,7 +29,6 @@ type StudioMobileMenuProps = {
   desktopTriggerRef: RefObject<HTMLButtonElement | null>;
   projectContext?: ReactNode;
   onOpenStudio: () => void;
-  onOpenGraph: () => void;
   onOpenProjects: () => void;
   onOpenLibrary?: () => void;
   onOpenPresets: () => void;
@@ -92,7 +91,6 @@ function StudioMobileMenuSheet({
   remainingCredits,
   projectContext,
   onOpenStudio,
-  onOpenGraph,
   onOpenProjects,
   onOpenLibrary,
   onOpenPresets,
@@ -104,7 +102,7 @@ function StudioMobileMenuSheet({
       label: "Workspace",
       actions: [
         { label: "Studio", icon: ImageIcon, onClick: onOpenStudio },
-        { label: "Graph", icon: Workflow, onClick: onOpenGraph },
+        { label: "Graph", icon: Workflow, onClick: undefined },
         { label: "Projects", icon: Folder, onClick: onOpenProjects },
       ],
     },
@@ -187,15 +185,24 @@ function StudioMobileMenuSheet({
                   key={label}
                   variant="subtle"
                   className="studio-mobile-menu-action"
+                  disabled={!onClick}
                   aria-current={label === "Studio" ? "page" : undefined}
-                  onClick={() => {
-                    // Return focus before opening the destination's own dialog.
-                    onClose();
-                    onClick();
-                  }}
+                  onClick={
+                    onClick &&
+                    (() => {
+                      // Return focus before opening the destination's own dialog.
+                      onClose();
+                      onClick();
+                    })
+                  }
                 >
                   <Icon aria-hidden="true" />
-                  {label}
+                  {label}{" "}
+                  {!onClick && (
+                    <span className="studio-mobile-menu-availability">
+                      Desktop only
+                    </span>
+                  )}
                 </Button>
               ))}
             </div>

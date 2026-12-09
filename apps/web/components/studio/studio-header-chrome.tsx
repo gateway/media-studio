@@ -226,7 +226,6 @@ export function StudioHeaderChrome({
         triggerRef={mobileMenuRef}
         desktopTriggerRef={desktopLibraryRef}
         onOpenStudio={onOpenStudio}
-        onOpenGraph={onOpenGraph}
         onOpenProjects={onOpenProjects}
         onOpenLibrary={openLibrary}
         onOpenPresets={onOpenPresets}

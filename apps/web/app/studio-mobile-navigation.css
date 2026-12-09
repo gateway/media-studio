@@ -250,6 +250,17 @@
     color: var(--accent-strong);
   }
 
+  .studio-mobile-menu-action:disabled {
+    color: var(--text-dim);
+    opacity: 1;
+  }
+
+  .studio-mobile-menu-availability {
+    margin-inline-start: auto;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
   .studio-mobile-menu-footer {
     margin-top: auto;
     padding: 36px 4px 8px;

@@ -85,7 +85,9 @@ describe("StudioHeaderChrome", () => {
     fireEvent.click(library);
     fireEvent.click(screen.getByRole("button", { name: "Reference library" }));
     fireEvent.click(screen.getByRole("button", { name: "Projects" }));
-    fireEvent.click(screen.getByRole("button", { name: "Graph" }));
+    const desktopGraph = screen.getByRole("button", { name: "Graph" });
+    expect(desktopGraph.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(desktopGraph);
     expect(callbacks.onOpenPresets).toHaveBeenCalledTimes(1);
     expect(callbacks.onOpenLibrary).toHaveBeenCalledTimes(1);
     expect(callbacks.onOpenProjects).toHaveBeenCalledTimes(1);
@@ -144,7 +146,6 @@ describe("mobile Studio navigation", () => {
 
   it.each([
     ["Studio", "onOpenStudio"],
-    ["Graph", "onOpenGraph"],
     ["Projects", "onOpenProjects"],
     ["Reference library", "onOpenLibrary"],
     ["Media presets", "onOpenPresets"],
@@ -169,6 +170,23 @@ describe("mobile Studio navigation", () => {
     expect(callbacks[action]).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("shows Graph as Desktop only without navigating or closing the mobile sheet", () => {
+    const callbacks = renderHeader();
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const sheet = screen.getByRole("dialog", { name: "Menu" });
+    const graph = within(sheet).getByRole("button", {
+      name: "Graph Desktop only",
+    });
+    expect(graph.hasAttribute("disabled")).toBe(true);
+    expect(within(graph).getByText("Desktop only")).toBeTruthy();
+    fireEvent.click(graph);
+    expect(callbacks.onOpenGraph).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Menu" })).toBe(sheet);
+    expect(
+      screen.getByRole("button", { name: "Menu", expanded: true }),
+    ).toBeTruthy();
   });
 
   it("contains keyboard focus and restores it after Escape, close and backdrop dismissal", () => {
