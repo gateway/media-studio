@@ -1,61 +1,113 @@
-# Safe update and rollback
+# Update Media Studio and keep your work safe
 
-Use this guide for an existing installation. The 1.1.0 candidate is not published yet: replace the revision placeholders below only with approved, available commits. Do not treat these instructions as approval to migrate or restore a populated installation.
+Use this guide if Media Studio is already installed. The 1.1.0 changes, startup fix and mobile menu are available on GitHub's `main` branch. You do not need to install a second copy or replace your library.
 
-## Before changing source or dependencies
+## 1. Stop Studio and make a backup
 
-1. Record the Studio and selected SDK commits (`git rev-parse HEAD` in each checkout), branch names and `git status --short`. Preserve local source changes separately. Stop if either checkout has unreviewed changes; do not reset, clean or overwrite them. Record the Node version and the selected SDK path privately.
-2. Check resolved `MEDIA_STUDIO_DB_PATH`, `MEDIA_STUDIO_DATA_ROOT`, output/download/upload paths and any media outside the data root. Keep `.env` and provider credentials private. Relative paths depend on the installation; never infer a new empty database from a missing path.
-3. Let active jobs finish or explicitly decide their disposition. Stop Studio with its owning launcher and stop any configured supervisor from restarting it. Confirm no API or worker still uses this database. Do not start a second API against it.
-4. Make a complete, dated recovery copy outside the checkout: `.env` and other private configuration, the entire data root, all externally configured original/generated media directories, portable workflow/recipe/preset exports where needed, and a consistent SQLite backup. Preserve browser drafts separately by retaining original files and applying/exporting work through normal controls; browser storage is not part of a filesystem backup.
-5. Keep an off-machine copy and verify it is readable. A backup on the same disk alone does not cover disk loss. Record checksums/file counts and test restoration into an explicitly disposable location before approving the update. Never test a restore over the working library.
+Let any running jobs finish, then press **Ctrl+C** in the window that started Studio, or run `npm run stop:studio` from its folder. If you configured automatic background startup, stop that too. Do not continue while another copy is using the same library.
 
-The database helper uses SQLite’s backup API and writes a new backup file; its source connection is not opened with an enforced SQLite read-only URI. Run read-only integrity/content checks against the returned copy. A strictly read-only source extraction uses the same SQLite backup API with `mode=ro`, without starting the app or changing its configuration. From the original checkout on macOS/Linux, with its existing shared environment, pass the actual paths explicitly:
+Before updating, save a dated backup outside the Studio folder of:
 
-```bash
-npm run db:backup -- --source "/absolute/path/to/current.db" --backup-dir "/absolute/path/to/new-backup-directory"
-npm run db:migration-status -- --db "/absolute/path/to/current.db"
-```
+- Your `.env` file and any other private settings files. These may be hidden and can contain API keys; do not share them.
+- Your entire `data` folder, including the database, media, saved image edits and inputs kept for submitted jobs.
+- Any database or media folders you configured elsewhere. Keep those locations unchanged during the update.
 
-On native Windows PowerShell, use the PowerShell wrappers with the same explicit paths:
+Keep a second copy on another drive or backup service and check that you can read it. Copy the database only after Studio has stopped. Browser-only drafts are not included in a folder backup: keep their original files and save or export work you need through Studio before stopping it.
+
+Studio also makes a database backup before applying required database updates. That backup does **not** include your media or settings and does not replace your own backup.
+
+## 2. Download the update
+
+Open PowerShell on Windows, or Terminal on macOS/Linux, in your existing `media-studio` folder. For example, on Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\backup_db.ps1 --source "C:\absolute\path\to\current.db" --backup-dir "D:\new-backup-directory"
-powershell -ExecutionPolicy Bypass -File .\scripts\with_shared_python.ps1 .\scripts\migration_status.py --db "C:\absolute\path\to\current.db"
+Set-Location E:\MediaStudio\media-studio
 ```
 
-Use a new backup directory for each checkpoint: names have one-second timestamp precision. Confirm the source exists before either helper; migration status opens SQLite and must not be pointed at a missing path. Check the returned backup read-only with SQLite `PRAGMA integrity_check` and representative record counts; a nonempty file alone is insufficient. The helper backs up only SQLite, not `.env`, media or applied image-guidance files. Copy the stopped installation’s data/media/configuration as well, including `studio-image-drafts` and `studio-image-job-inputs` under the data root.
+Check your copy before changing it:
 
-Automatic pre-migration backups cover the database only. Verification startup disables paid submission, worker polling, pricing refresh and startup recovery, but does not replace backup prerequisites. It rejects pending migrations on an established installation. Do not use clean-database or bootstrap/reset commands as an update shortcut.
-
-## Select and verify the candidate
-
-After the backups and release approval, fetch the approved refs and fast-forward only clean source branches. In each checkout, use the actual approved commit in place of the placeholder:
-
-```bash
-git fetch origin
-git merge --ff-only APPROVED_COMMIT
+```sh
+git status --short
+git branch --show-current
 git rev-parse HEAD
 ```
 
-If a fast-forward is impossible, stop and resolve source ownership separately. Do not force it. The [SDK pricing dependency](pricing-integration.md#sdk-delivery-for-110) was delivered as `284136515bc98e9e0ed1ce45283e7580dac18654`, and actual public-default fresh setup and fast-forward update verification passed. This does not update a dirty, opted-out or already running installation; verify its selected checkout and loaded revision before acceptance. The launcher updates the selected SDK’s branch, not a Studio release’s matching SDK version; hold `MEDIA_STUDIO_UPDATE_KIE_API=never` in the process environment while verifying pinned revisions.
+Save the last command's result with your backup; it identifies the version you are updating from. Also record the supporting KIE library folder, its branch, changes and version by running the same three commands in that folder. Use the library selected in your `.env` (`MEDIA_STUDIO_KIE_API_REPO_PATH`); if you configured `KIE_ROOT` in your terminal, that takes precedence. A standard installation keeps `kie-api` beside `media-studio`. If you are unsure which library is selected, check before updating it. Return to the Studio folder afterward.
 
-Keep existing `.env`, database and media paths. With Node.js 22.23.5, install locked web dependencies using `npm ci`. Refresh the shared Python packages using `npm run setup:shared-env` on macOS/Linux, or `node scripts/setup_python.mjs . "C:\absolute\path\to\selected-kie-api"` on Windows. The latter path must match the selected SDK in `.env`/the process environment. These steps change dependency environments; they do not back up the library. If the existing Python environment is rejected, preserve it as described in [prerequisites](prerequisites.md#python-is-managed-by-onboarding) rather than deleting it.
+If either copy lists changes, or uses a branch other than `main`, stop and get help preserving that work. Do not use reset, clean or delete commands to make the update proceed.
 
-Inspect migration status again. An upgrade from v1.0.4 includes migrations 56 (provider connections/task overrides) and 57 (the matching built-in Storyboard v2 recipe update); the theme adds no further migration relative to current main. Older installations may have additional pending migrations. Review and approve the actual pending list against the verified backup. Build with `npm run build:web`, then start the owned installation in verification mode:
+For an unchanged copy on `main`, run:
 
-```bash
+```sh
+git pull --ff-only origin main
+npm ci
+```
+
+Run the commands one at a time. If either fails, keep the error and resolve it before starting Studio. The Git command refuses to overwrite a branch that cannot be updated safely; do not force it.
+
+Keep your existing Node installation. Node 22.23.5 is the verified release version; existing Node 24 installations should not be downgraded without a diagnosed problem. Native Windows testing with Node 24 remains pending. See [prerequisites](prerequisites.md) if a required tool is missing.
+
+## 3. Refresh the supporting Python packages
+
+Run this from the Studio folder after `npm ci`. Startup alone does not always refresh an existing Python environment.
+
+On macOS/Linux:
+
+```sh
+npm run setup:shared-env
+```
+
+On Windows, supply the existing KIE library folder recorded above. This example uses the standard folder beside Studio; change it if your installation uses another location:
+
+```powershell
+node scripts/setup_python.mjs . "E:\MediaStudio\kie-api"
+```
+
+If setup rejects an existing Python environment, stop and follow its preservation instructions and the [Python setup guidance](prerequisites.md#python-is-managed-by-onboarding). Do not delete the environment, settings or media to get past the error.
+
+## 4. Start Studio normally
+
+Normal startup uses your saved processing settings. Review unfinished jobs before restarting: live processing can resume work and incur provider charges. For a non-generating inspection, see the optional check below.
+
+```sh
+npm run start:studio
+```
+
+The launcher prepares the updated app, refreshes required packages when needed and opens your browser. This may take a few minutes. Normal startup builds the production app; it does **not** run developer static-analysis checks. Later launches reuse the prepared build when it is still current.
+
+If an update to the supporting KIE library is available, startup can offer to install it. Accept the update for the latest model and pricing support. Studio keeps the selected library checkout and will not automatically overwrite its tracked local changes. If you previously disabled library updates or use a different branch, check that separately; updating Studio alone does not guarantee the library was updated. See [KIE library update details](pricing-integration.md#sdk-delivery-for-110).
+
+For an existing library that needs database changes, normal startup checks for them, creates a database backup and then lets the app apply the updates. You do not need to run database update commands yourself. If backup or startup fails, keep the error and stop; do not delete the database or create an empty replacement.
+
+Wait for **Media Studio is ready**, then use the address printed in the window. It may choose a different port if the usual one is busy. Keep the window open while using Studio.
+
+## 5. Check your existing work
+
+Before creating anything new:
+
+- Confirm your projects, library, presets and workflows are present.
+- Open a few older images or videos and any saved image edits you rely on.
+- Check **Settings → Connections**, pricing and the Jobs page.
+- Stop and reopen Studio once to confirm it starts again with the same data.
+
+If the library looks empty, stop and check that Studio is using the original database and media locations. Do not generate new work into an unexpected empty library.
+
+## If you need to go back
+
+Stop Studio first and make another backup of the current settings and data. Keep both the before-update and after-update copies; restoring an older backup can lose work created since it was made.
+
+Use the saved Studio version and the matching KIE library version when planning a rollback. Changing the app code alone may not be safe if the database changed. Get help checking compatibility and test any restoration in a separate disposable folder before replacing a working installation. Never overwrite your only copy of the library.
+
+A rollback cannot undo provider charges, restore browser-only drafts or recover files absent from your backup. Keep database, settings, media and saved image-edit files together.
+
+## Optional: inspect without running queued media jobs
+
+For an established installation, this command opens Studio with media submission, queue processing and startup recovery disabled:
+
+```sh
 npm run start:studio -- --startup-mode verification
 ```
 
-Check the printed URL, original projects/library counts and representative original media, workflows, presets, recipes, saved guidance and queue details. Confirm the API reports live submission and runner inactive. Do not submit generation or clear pending jobs during this check. Verification mode does not disable all optional external text providers; do not invoke prompt/Assistant tasks as part of an unpaid acceptance. Stop after checking. Enabling live processing/recovery is a separate deliberate action after acceptance.
+This mode refuses to start if the existing database needs updates; it does not apply them. Use normal startup for automatic database updates after backing up and reviewing unfinished jobs. Verification mode is not a guarantee that every external service is disabled: do not invoke optional prompt or Assistant providers during an unpaid check.
 
-## Roll back without overwriting current work
-
-Stop the owned services and supervisor again. Preserve a second checkpoint of any post-update database, `.env` and media before rollback; restoring an older backup can lose new records and files.
-
-For a source-only rollback with no intervening schema/data incompatibility, switch each clean checkout to its recorded previous commit (`git switch --detach PREVIOUS_COMMIT`), select the recorded SDK, reinstall dependencies for those revisions and rebuild the web app. Preserve rather than discard generated or local changes if Git refuses the switch. Keep the same data/configuration paths and first launch in verification mode only if that previous revision supports it.
-
-If a migration ran or compatibility is uncertain, source rollback alone is insufficient. Rehearse a matched restoration of the recorded Studio/SDK revisions, environment, SQLite backup and corresponding data/media snapshot into an approved disposable location. Validate integrity, representative records and media paths there before an explicit restore decision. Do not restore just a database into newer or mismatched files. Never overwrite the only copy of the current library.
-
-Rollback cannot undo completed provider charges or already dispatched work. A source switch does not restore deleted/changed media, browser storage or saved-state changes. Native Windows/Linux interaction and the actual installation’s off-machine restore remain acceptance gates; a synthetic local rehearsal does not prove them.
+Stop this inspection session before starting Studio normally. See [advanced runtime options](advanced-runtime.md) for installation and processing settings, or the [Windows](getting-started-windows.md), [macOS](getting-started-mac.md) and [Linux](getting-started-linux.md) guides for setup help.
