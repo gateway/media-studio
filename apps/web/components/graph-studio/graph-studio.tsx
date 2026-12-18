@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 "use client";
 
 import { GraphStorageRestore } from "./graph-storage-restore";

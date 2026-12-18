@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 import { MediaModelsConsole } from "@/components/media-models-console";
 import { SettingsSectionTabs } from "@/components/settings/settings-section-tabs";
 import { StudioAdminShell } from "@/components/studio-admin-shell";

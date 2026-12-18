@@ -1,10 +1,16 @@
 # Media Studio
 
+**Noncommercial source-available software.** Copyright (c) 2026 Gateway. Use is governed by [LICENSE](LICENSE) and [ADDITIONAL_TERMS.md](ADDITIONAL_TERMS.md). Commercial use requires prior written permission. Contact [Gateway on X](https://x.com/gateway).
+
+The additional terms restrict AI training and substantial code extraction or reproduction without prior written permission. AI-assisted work on your licensed copy and contributions are permitted within those terms.
+
 **Create images, direct video, and build soundtracks in one local workspace.**
 
 Media Studio brings AI generation, a searchable media library, reusable presets, and visual workflows together. Make a product shot, develop a character, plan a storyboard, animate a scene, or turn a creative process into something you can run again.
 
 Choose from GPT Image, Nano Banana, Seedance, Kling, and Suno through [Kie AI](https://kie.ai?ref=e7565cf24a7fad4586341a87eaf21e42). Your projects, saved prompts, presets, references, and generated files live on your machine, with generation requests sent to the selected providers.
+
+**New in [1.2.0](docs/releases/v1.2.0.md) — December 18, 2026:** Generate and edit with Nano Banana 3, split images into layers, cut out objects, and upscale stills. Arrange layers in the image editor, save a copy, or use the composition as a new reference.
 
 ![Media Studio gallery and prompt workspace](docs/images/media-studio.jpg)
 
@@ -119,6 +125,7 @@ Choose image and video models in Studio, music in Graph Studio, and optional AI 
 | **GPT Image 2.6 Sunburst and Flare** | Create and edit images, including PNG, JPEG, WebP, GIF and SVG files |
 | **Nano Banana 2** | Create and edit images |
 | **Nano Banana Pro** | Create and edit images |
+| **Nano Banana 3** | Generate and edit images, split scenes into layers, cut out objects, and upscale stills |
 
 ### Video models
 
@@ -219,7 +226,7 @@ Use these services for prompt work. KIE creates your images, videos, and music. 
 - [Media Assistant setup](docs/media-assistant-setup.md) · [Media Assistant details](docs/media-assistant.md)
 - [Graph node library](docs/graph-studio-node-library.md)
 - [More setup options](docs/advanced-runtime.md) · [How pricing works](docs/pricing-integration.md)
-- [What's new](docs/releases/v1.1.0.md) · [Update safely](docs/updating-and-rollback.md)
+- [What's new](docs/releases/v1.2.0.md) · [Update safely](docs/updating-and-rollback.md)
 
 ## License
 

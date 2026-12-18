@@ -20,6 +20,7 @@ import type {
 import { isRecord } from "@/lib/utils";
 import {
   modelInputLimit,
+  supportsStillVideoReferences,
   supportedModelInputPatterns,
 } from "@/lib/studio-model-support";
 import {
@@ -678,7 +679,7 @@ export function inferInputPattern(
   if (patterns.has("first_last_frames") && imageCount >= 2) {
     return "first_last_frames";
   }
-  if (patterns.has("image_edit") && imageCount >= 1) {
+  if (patterns.has("image_edit") && (imageCount >= 1 || (videoCount >= 1 && supportsStillVideoReferences(model)))) {
     return "image_edit";
   }
   if (patterns.has("single_image") && imageCount >= 1) {
@@ -1239,6 +1240,7 @@ export function buildStudioReferencePreviews({
       kind,
       normalizedDisplayMediaAssetUrl(sourceAsset, kind),
       normalizedVideoPoster(sourceAsset, kind),
+      kind === "images" ? mediaInlineUrl(sourceAsset) : null,
     );
   }
 

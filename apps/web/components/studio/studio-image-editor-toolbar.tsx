@@ -224,7 +224,9 @@ export function EditorViewActions({
   onZoom,
   onFit,
   onPan,
+  compact = false,
 }: {
+  compact?: boolean;
   zoom: number;
   pan: boolean;
   onZoom: (factor: number) => void;
@@ -236,6 +238,7 @@ export function EditorViewActions({
       className="studio-image-editor-view"
       role="group"
       aria-label="Canvas view"
+      data-compact={compact || undefined}
     >
       <IconButton
         appearance="admin"
@@ -256,15 +259,15 @@ export function EditorViewActions({
         disabled={zoom >= 8}
         onClick={() => onZoom(1.25)}
       />
-      <IconButton
+      {!compact && <IconButton
         appearance="admin"
         icon={Hand}
         aria-label="Pan"
         title="Pan"
         aria-pressed={pan}
         onClick={onPan}
-      />
-      <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
+      />}
+      <output className={compact ? "sr-only" : undefined} aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
     </div>
   );
 }

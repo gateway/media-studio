@@ -6,6 +6,7 @@ import threading
 import time
 from typing import Dict, List, Mapping, Optional
 
+from .execution_policy import node_execution_mode as _node_execution_mode
 from .. import store
 from ..store_graph import skip_graph_run_node_if_pending, update_graph_run_if_status
 from .artifacts import output_payload_to_refs, register_output_artifacts
@@ -122,11 +123,6 @@ def _aggregate_usage_metrics(node_metrics_by_id: Dict[str, Dict]) -> Dict[str, o
         **provider_spend_metrics(node_metrics_by_id),
     }
 
-
-def _node_execution_mode(node) -> str:
-    execution = node.metadata.get("execution") if isinstance(node.metadata.get("execution"), dict) else {}
-    mode = str(execution.get("mode") or "enabled")
-    return mode if mode in {"enabled", "frozen", "bypassed", "muted"} else "enabled"
 
 
 def _output_asset_ids(outputs: Dict[str, List]) -> List[str]:

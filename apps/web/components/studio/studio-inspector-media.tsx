@@ -3,6 +3,7 @@ import { Maximize2, Play } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { mediaVariantUrl, studioAssetFormat } from "@/lib/studio-media-urls";
+import { studioAssetLabel } from "@/lib/studio-asset-label";
 import type { MediaAsset } from "@/lib/types";
 
 type InspectorMediaProps = {
@@ -18,7 +19,7 @@ function AudioPreview({
   playbackVisual,
 }: InspectorMediaProps) {
   if (!playbackVisual) return <p>Audio preview unavailable</p>;
-  const alt = asset.prompt_summary ?? "Selected audio artifact";
+  const alt = studioAssetLabel(asset);
   return (
     <div className="studio-media-inspector-audio">
       {displayVisual ? (
@@ -41,7 +42,7 @@ function VisualPreview({
   playbackVisual,
   onOpenLightbox,
 }: InspectorMediaProps) {
-  const alt = asset.prompt_summary ?? "Selected media artifact";
+  const alt = studioAssetLabel(asset);
   const video = asset.generation_kind === "video";
   if (video && !playbackVisual) return <p>Video preview unavailable</p>;
   if (!displayVisual)
@@ -95,7 +96,7 @@ function SvgPreview({
         {preview && !failed ? (
           <img
             src={preview}
-            alt={asset.prompt_summary ?? "Selected SVG artifact"}
+            alt={studioAssetLabel(asset)}
             loading="eager"
             decoding="async"
             onError={() => setFailed(true)}

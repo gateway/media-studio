@@ -48,20 +48,26 @@ async function parseJsonArray(value: FormDataEntryValue | null): Promise<Array<R
   }
 }
 
+function manifestDuration(value: unknown) {
+  if (value == null) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function manifestText(value: unknown) {
+  return String(value ?? "").trim();
+}
+
 async function parseAttachmentManifest(value: FormDataEntryValue | null) {
   return (await parseJsonArray(value))
     .map((item) => ({
-      id: String(item.id ?? "").trim(),
-      kind: String(item.kind ?? "").trim(),
-      role: String(item.role ?? "").trim() || null,
-      reference_id: String(item.reference_id ?? "").trim() || null,
+      id: manifestText(item.id),
+      kind: manifestText(item.kind),
+      role: manifestText(item.role) || null,
+      reference_id: manifestText(item.reference_id) || null,
       has_file: Boolean(item.has_file),
-      duration_seconds:
-        typeof item.duration_seconds === "number"
-          ? item.duration_seconds
-          : Number.isFinite(Number(item.duration_seconds))
-            ? Number(item.duration_seconds)
-            : null,
+      url: manifestText(item.url) || null,
+      duration_seconds: manifestDuration(item.duration_seconds),
     }))
     .filter((item) => item.id && item.kind);
 }
@@ -138,6 +144,43 @@ function classifyAttachment(file: File) {
   return "images" as const;
 }
 
+type AttachmentManifestEntry = Awaited<ReturnType<typeof parseAttachmentManifest>>[number];
+type PreparedMediaRef = { path?: string; url?: string; role?: string; duration_seconds?: number; reference_id?: string };
+type StoredReference = { stored_path: string; reference_id: string; duration_seconds?: number | null };
+
+function isAttachmentFile(entry: FormDataEntryValue): entry is File {
+  return entry instanceof File && Boolean(entry.size);
+}
+
+function storedReference(reference: StoredReference, entry?: AttachmentManifestEntry): PreparedMediaRef {
+  const duration = reference.duration_seconds ?? entry?.duration_seconds;
+  return { reference_id: reference.reference_id, path: reference.stored_path,
+    ...(entry?.role ? { role: entry.role } : {}),
+    ...(duration != null ? { duration_seconds: Number(duration) } : {}) };
+}
+
+async function resolveManifestReference(entry: AttachmentManifestEntry, file: File | undefined, modelKey: string): Promise<PreparedMediaRef | null> {
+  if (entry.url) return videoLinkReference(entry, modelKey);
+  if (entry.reference_id) {
+    const reference = await resolveReferenceMedia(entry.reference_id);
+    if (!reference?.stored_path) throw new Error("Unable to resolve the selected reference media item.");
+    return storedReference(reference, entry);
+  }
+  if (entry.has_file && file) return storedReference(await registerReferenceMediaFile(file), entry);
+  return null;
+}
+
+async function videoLinkReference(entry: AttachmentManifestEntry, modelKey: string) {
+  if (modelKey !== "nano-banana-3" || entry.kind !== "videos") throw new Error("This tool does not accept a video link.");
+  const { requireYouTubeUrl } = await import("@/lib/studio-still-references");
+  return { url: requireYouTubeUrl(entry.url ?? "") };
+}
+
+function appendMediaReference(media: Record<"images" | "videos" | "audios", PreparedMediaRef[]>, kind: string, ref: PreparedMediaRef) {
+  const key = kind === "videos" || kind === "audios" ? kind : "images";
+  media[key].push(ref);
+}
+
 async function applyImageGuidancePayload(form: FormData, payload: Record<string, unknown>) {
   if (form.has("image_guidance")) payload.image_guidance = await parseJsonRecord(form.get("image_guidance"));
 }
@@ -199,63 +242,21 @@ export async function buildMediaPayloadFromFormData(formData: FormData) {
     payload.preset_text_values = presetInputs;
   }
 
-  const images: Array<{ path: string; role?: string; duration_seconds?: number }> = [];
-  const videos: Array<{ path: string; role?: string; duration_seconds?: number }> = [];
-  const audios: Array<{ path: string; role?: string; duration_seconds?: number }> = [];
-  const attachmentFiles = formData
-    .getAll("attachments")
-    .filter((entry): entry is File => entry instanceof File && Boolean(entry.size));
+  const images: PreparedMediaRef[] = [];
+  const videos: PreparedMediaRef[] = [];
+  const audios: PreparedMediaRef[] = [];
+  const media = { images, videos, audios };
+  const attachmentFiles = formData.getAll("attachments").filter(isAttachmentFile);
   let fileIndex = 0;
-
-  for (const manifestEntry of attachmentManifest) {
-    let ref:
-      | {
-          path: string;
-          role?: string;
-          duration_seconds?: number;
-          reference_id?: string;
-        }
-      | null = null;
-    if (manifestEntry.reference_id) {
-      const reference = await resolveReferenceMedia(manifestEntry.reference_id);
-      if (!reference?.stored_path) {
-        throw new Error("Unable to resolve the selected reference media item.");
-      }
-      ref = {
-        reference_id: reference.reference_id,
-        path: reference.stored_path,
-        ...(manifestEntry.role ? { role: manifestEntry.role } : {}),
-        ...(typeof manifestEntry.duration_seconds === "number" ? { duration_seconds: manifestEntry.duration_seconds } : {}),
-      };
-    } else if (manifestEntry.has_file) {
-      const file = attachmentFiles[fileIndex] ?? null;
-      fileIndex += 1;
-      if (!file) {
-        continue;
-      }
-      const registered = await registerReferenceMediaFile(file);
-      ref = {
-        reference_id: registered.reference_id,
-        path: registered.stored_path,
-        ...(manifestEntry.role ? { role: manifestEntry.role } : {}),
-        ...(typeof manifestEntry.duration_seconds === "number" ? { duration_seconds: manifestEntry.duration_seconds } : {}),
-      };
-    }
-    if (!ref) continue;
-    const target = manifestEntry.kind || "images";
-    if (target === "videos") videos.push(ref);
-    else if (target === "audios") audios.push(ref);
-    else images.push(ref);
+  for (const entry of attachmentManifest) {
+    const ref = await resolveManifestReference(entry, attachmentFiles[fileIndex], modelKey);
+    fileIndex += Number(!entry.url && !entry.reference_id && entry.has_file);
+    if (ref) appendMediaReference(media, entry.kind, ref);
   }
-
   for (; fileIndex < attachmentFiles.length; fileIndex += 1) {
     const file = attachmentFiles[fileIndex];
     const registered = await registerReferenceMediaFile(file);
-    const ref = { reference_id: registered.reference_id, path: registered.stored_path };
-    const target = classifyAttachment(file);
-    if (target === "videos") videos.push(ref);
-    else if (target === "audios") audios.push(ref);
-    else images.push(ref);
+    appendMediaReference(media, classifyAttachment(file), storedReference(registered));
   }
 
   for (const [fieldName, entry] of formData.entries()) {

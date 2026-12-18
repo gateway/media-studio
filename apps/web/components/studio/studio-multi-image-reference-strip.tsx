@@ -1,10 +1,18 @@
 "use client";
 
 import type { DragEvent, ReactNode } from "react";
+import type { StudioComposerController } from "@/hooks/studio/use-studio-composer";
+import type { StudioAttachmentReplacement } from "@/hooks/studio/use-studio-attachments";
+import { StudioGuidanceTileControls } from "@/components/studio/studio-image-guidance-composer";
+import { composerStillVideoReferenceGroup, type ComposerStillVideoActions } from "@/components/studio/studio-still-video-references";
+import { supportsStillVideoReferences } from "@/lib/studio-model-support";
+import { orderedImageInputPreview } from "@/lib/studio-reference-previews";
+
 
 import {
   StudioReferenceManager,
   type StudioReferenceManagerProps,
+  type StudioReferenceGroup,
 } from "@/components/studio/studio-reference-manager";
 import {
   orderedImageInputKey,
@@ -15,6 +23,7 @@ import {
 
 type StudioMultiImageReferenceStripProps = StudioReferenceManagerProps & {
   imageLimit: number;
+  videoGroup?: StudioReferenceGroup;
   firstImageControls?: ReactNode;
   onOpenLibrary: (
     returnFocusTo: HTMLElement | null,
@@ -42,6 +51,7 @@ type StudioMultiImageReferenceStripProps = StudioReferenceManagerProps & {
 
 export function StudioMultiImageReferenceStrip({
   imageLimit,
+  videoGroup,
   firstImageControls,
   onOpenLibrary,
   orderedImageInputs,
@@ -90,7 +100,56 @@ export function StudioMultiImageReferenceStrip({
           onDrop: (event) => onDropIntoSlot(event, orderedImageInputs.length),
           onOpenLibrary,
         },
+        ...(videoGroup ? [videoGroup] : []),
       ]}
     />
   );
+}
+
+type StudioComposerImageReferenceStripProps = {
+  composer: StudioComposerController;
+  managerProps: StudioReferenceManagerProps;
+  videoActions: ComposerStillVideoActions;
+  orderedImageReplacement: (input: OrderedImageInput) => StudioAttachmentReplacement;
+  onRequestRemoval: (input: OrderedImageInput, index: number, confirm: boolean) => void;
+  onDropIntoSlot: StudioMultiImageReferenceStripProps["onDropIntoSlot"];
+  onAddImageFilesToOrderedSlot: StudioMultiImageReferenceStripProps["onAddImageFilesToOrderedSlot"];
+  onReplaceImageFile: StudioMultiImageReferenceStripProps["onReplaceImageFile"];
+};
+
+export function StudioComposerImageReferenceStrip({ composer, managerProps, videoActions,
+  orderedImageReplacement, onRequestRemoval, ...imageActions }: StudioComposerImageReferenceStripProps) {
+  const { imageGuidance, currentModel, maxImageInputs, orderedImageInputs } = composer.derived;
+  return <StudioMultiImageReferenceStrip
+    {...managerProps}
+    {...imageActions}
+    firstImageControls={<StudioGuidanceTileControls editor={imageGuidance} onOpenEditor={(source) => {
+      managerProps.onExpandedChange(false);
+      imageGuidance.open(source);
+    }} />}
+    videoGroup={supportsStillVideoReferences(currentModel) ? composerStillVideoReferenceGroup(composer, videoActions) : undefined}
+    imageLimit={maxImageInputs}
+    orderedImageInputs={orderedImageInputs}
+    buildOrderedImageInputPreview={orderedImageInputPreview}
+    onOpenLibrary={(trigger, replacement) => videoActions.onOpenLibrary(
+      "images", "reference", trigger, replacement && orderedImageReplacement(replacement),
+    )}
+    onClearOrderedImageInput={(slot, index) => onRequestRemoval(
+      slot, index, imageGuidance.supportsEditor && Boolean(composer.state.prompt.trim() || imageGuidance.guidance),
+    )}
+  />;
+}
+
+export function composerImageEditorUpload(composer: StudioComposerController, actions: ComposerStillVideoActions) {
+  const { imageGuidance, orderedImageInputs, maxImageInputs } = composer.derived;
+  return {
+    available: imageGuidance.editorCanAdd(orderedImageInputs.length < maxImageInputs),
+    onOpenLibrary: (trigger: HTMLButtonElement) => actions.onOpenLibrary("images", "reference", trigger),
+    onPickFiles: (files: FileList | null, input: HTMLInputElement) => {
+      imageGuidance.stageFiles((stageAllowed) => composer.actions.addFiles(files, {
+        allowedKinds: ["images"], stageAllowed,
+      })).catch(actions.onReportError);
+      actions.onResetFileInput(input);
+    },
+  };
 }

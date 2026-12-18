@@ -44,6 +44,7 @@ export type AttachmentRecord = {
   kind: "images" | "videos" | "audios";
   role?: "first_frame" | "last_frame" | "reference" | null;
   previewUrl: string | null;
+  remoteUrl?: string | null;
   durationSeconds?: number | null;
   width?: number | null;
   height?: number | null;

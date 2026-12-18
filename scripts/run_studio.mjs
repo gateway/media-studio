@@ -31,6 +31,7 @@ import {
   windowsMediaStudioProcessQuery,
 } from "./studio_process_identification.mjs";
 import { startupModeEnv, startupModeIssue } from "./studio_startup_mode.mjs";
+import { refreshStaleStartupPricing } from "./studio_startup_pricing.mjs";
 
 const children = new Set();
 let shuttingDown = false;
@@ -302,6 +303,8 @@ async function reuseStudio(runtime, options, apiPort, webPort) {
     const webIssue = startupModeIssue(options.startupMode, webHealth);
     if (webIssue) throw new Error(`The running web app does not reach ${options.startupMode} mode: ${webIssue}`);
   }
+
+  await refreshStaleStartupPricing(options.startupMode, controlApiBaseUrl(runtime.apiHost, apiPort), runtime.env, health);
 
   const url = `${webUrl}/studio`;
   console.log(`Media Studio is already running: ${url}`);

@@ -1,3 +1,5 @@
+import { SEGMENT_MODEL, segmentImageCount } from "@/lib/studio-segment";
+import { isLayerDecomposition, layerImageCount } from "@/lib/studio-layers";
 import type { MediaAsset, MediaValidationResponse } from "@/lib/types";
 import { formatCreditsAmount, formatUsdAmount, isRecord } from "@/lib/utils";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
@@ -158,11 +160,15 @@ export function estimateFromPricingSnapshot(
     }
   }
 
-  const resolvedOutputCount = Math.max(1, outputCount || 1);
+  const resolvedOutputCount = pricingImageMultiplier(modelKey, options, outputCount);
   return {
     estimatedCredits: estimatedCredits != null ? estimatedCredits * resolvedOutputCount : null,
     estimatedCostUsd: estimatedCostUsd != null ? estimatedCostUsd * resolvedOutputCount : null,
   };
+}
+
+function pricingImageMultiplier(modelKey: string | null | undefined, options: Record<string, unknown>, outputCount: number) {
+  return modelKey === SEGMENT_MODEL ? segmentImageCount(options) : isLayerDecomposition(modelKey) ? layerImageCount(options) : Math.max(1, outputCount || 1);
 }
 
 function secondBillingDurationMultiplier(

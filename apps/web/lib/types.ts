@@ -1120,6 +1120,7 @@ export type MediaModelQueuePolicy = {
 };
 
 type MediaAssetPreviewFields = {
+  display_label?: string | null;
   hero_original_path?: string | null;
   hero_web_path?: string | null;
   hero_thumb_path?: string | null;
@@ -1492,6 +1493,8 @@ export type StudioDynamicOption = {
   ui_choice_visible_when?: Record<string, Record<string, unknown>>;
   ui_choice_labels?: Record<string, string>;
   ui_step?: number;
+  max_chars?: number | null;
+  ui_item_labels?: string[];
   value_aliases?: Record<string, string>;
 };
 

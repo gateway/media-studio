@@ -17,6 +17,8 @@ export type ImageEditorSource = {
   label: string;
   thumbnail: string | null;
   original: string | File;
+  byteSize?: number;
+  mimeType?: string | null;
 };
 
 export const guidanceLabels = {
@@ -63,6 +65,8 @@ function attachmentSource(attachment: AttachmentRecord) {
   if (attachment.file) {
     return {
       original: attachment.file,
+      byteSize: attachment.file.size,
+      mimeType: attachment.file.type,
       label: attachment.file.name,
       thumbnail: attachment.previewUrl,
     };
@@ -71,6 +75,8 @@ function attachmentSource(attachment: AttachmentRecord) {
   if (!url) return null;
   return {
     original: toControlApiProxyPath(url) ?? url,
+    byteSize: reference.file_size_bytes,
+    mimeType: reference.mime_type,
     label: reference.original_filename || "Reference image",
     thumbnail: attachment.previewUrl ?? reference.thumb_url ?? url,
   };
@@ -96,4 +102,44 @@ export function referenceEditorSource(
           : null,
       }
     : null;
+}
+
+export function brushInputError(imageCount: number, hasVideo: boolean, options: Record<string, unknown>, capacity = 14) {
+  if (imageCount !== 1) return "Brush guidance needs exactly one still image. Remove extra references first.";
+  if (capacity < 2) return "This model has no room for the marked copy. Choose a model with two image slots.";
+  if (hasVideo || options.reference_video_url) return "Remove the video to use Brush guidance.";
+  if (options.mask_url) return "Use Brush or Mask separately. Clear the mask option to use Brush guidance.";
+  return null;
+}
+
+export function brushSourceError(source: ImageEditorSource | null, output: unknown, options: Record<string, unknown>) {
+  if (!source) return "Reopen image 1 before applying Brush guidance.";
+  if (brushSourceBytes(source) > 50 * 1024 ** 2) return "Brush images must be 50 MB or smaller.";
+  const format = brushSourceFormat(source);
+  if (!format) return "Brush needs one still PNG, JPEG or WebP image.";
+  return brushFormatError(format, output, options);
+}
+function brushSourceBytes(source: ImageEditorSource) {
+  return source.byteSize ?? (source.original instanceof File ? source.original.size : 0);
+}
+function brushSourceFormat(source: ImageEditorSource) {
+  const mime = source.mimeType || (source.original instanceof File ? source.original.type : "");
+  const formats: Record<string, string> = { "image/png": "png", "image/jpeg": "jpeg", "image/webp": "webp" };
+  if (mime) return formats[mime] ?? null;
+  return source.label.match(/\.(png|jpe?g|webp)$/i)?.[1].toLowerCase() ?? null;
+}
+function brushFormatError(format: string, output: unknown, options: Record<string, unknown>) {
+  if (format === "webp" && ![undefined, "", "auto"].includes(options.background as string | undefined)) return "WebP references need Background set to Auto.";
+  if (options.background === "transparent" && ["jpeg", "jpg"].includes(String(output))) return "Choose PNG or WebP for a transparent output.";
+  return null;
+}
+
+export const brushGuidanceExplanation = "Brush marks point to the change; they are not the final color or shape. Image 1 stays clean. Image 2 is its aligned marked copy. Only Generate sends the request.";
+
+export function maskInputError(imageCount: number, hasVideo: boolean, options: Record<string, unknown>) {
+  if (imageCount < 1 || imageCount > 13) return "Use 1–13 images with a selection on image 1.";
+  if (hasVideo) return "Remove the video to use the selected area.";
+  if ((options.aspect_ratio ?? "auto") !== "auto") return "Set Aspect ratio to Auto to use the selected area.";
+  if ((options.background ?? "auto") !== "auto") return "Set Background to Auto to use the selected area.";
+  return null;
 }

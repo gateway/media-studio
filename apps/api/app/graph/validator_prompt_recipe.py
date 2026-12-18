@@ -7,9 +7,11 @@ from typing import Any, Callable, Dict, List, Mapping, Set
 
 from .. import store
 from .prompt_recipe_refs import (
+    enabled_prompt_recipe_variables,
     prompt_recipe_field_image_port_ids,
     prompt_recipe_image_port_ids,
 )
+from .prompt_image_policy import prompt_provider_supports_images
 from .prompt_provider_defaults import studio_default_prompt_provider_config
 from .schemas import GraphError, GraphNodeDefinition, GraphWorkflowNode
 
@@ -34,25 +36,8 @@ def prompt_recipe_id_for_node(node: GraphWorkflowNode, definition: GraphNodeDefi
 
 
 def _prompt_recipe_provider_supports_images(node: GraphWorkflowNode) -> bool | None:
-    requested_provider = str(node.fields.get("provider") or "studio_default").strip()
-    if requested_provider == "studio_default":
-        config = studio_default_prompt_provider_config()
-        provider_kind = str(config.get("provider_kind") or "builtin").strip()
-        if provider_kind == "builtin":
-            return None
-        if config.get("provider_supports_images") is None:
-            return None
-        return bool(config.get("provider_supports_images"))
     capabilities = node.fields.get("provider_capabilities_json")
-    if isinstance(capabilities, dict):
-        for key in ("supports_image_input", "supports_images"):
-            value = capabilities.get(key)
-            if isinstance(value, bool):
-                return value
-    explicit = node.fields.get("provider_supports_images")
-    if isinstance(explicit, bool):
-        return explicit
-    return None
+    return prompt_provider_supports_images(node.fields, capabilities, default_config=studio_default_prompt_provider_config)
 
 
 def _external_variables(
@@ -253,10 +238,7 @@ def validate_prompt_recipe_runtime(
             )
 
     resolved_variables: Set[str] = set()
-    for variable in recipe.get("input_variables_json") or []:
-        key = str(variable.get("key") or "").strip()
-        if not key or not bool(variable.get("enabled", True)):
-            continue
+    for key, variable in enabled_prompt_recipe_variables(recipe):
         if available_incoming_by_target_port[(node.id, key)] > 0:
             resolved_variables.add(key)
             continue

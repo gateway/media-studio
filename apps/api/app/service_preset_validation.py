@@ -81,7 +81,13 @@ def _preset_image_policy(image_slots: List[Dict[str, Any]]) -> str:
     return "none"
 
 
+def _require_single_layer_set(request: ValidateRequest) -> None:
+    if request.model_key in {"nano-banana-3-layer-decomposition", "nano-banana-3-segment"} and request.output_count != 1:
+        raise ServiceError("Generate one set of cutouts at a time." if request.model_key == "nano-banana-3-segment" else "Generate one layer set at a time.")
+
+
 def _enforce_output_count_policy(request: ValidateRequest) -> None:
+    _require_single_layer_set(request)
     try:
         policy = store.get_model_queue_policy(request.model_key)
     except Exception:

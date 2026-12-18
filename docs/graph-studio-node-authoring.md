@@ -132,6 +132,7 @@ Supported visible field types:
 
 - `text`
 - `textarea`
+- `string_list` — ordered text rows; model options opt in with `ui_control: ordered_list`
 - `select`
 - `enum`
 - `boolean` / `bool`
@@ -149,7 +150,9 @@ Field options:
 - `default`: used for new nodes and field visibility fallback.
 - `placeholder`: compact input hint.
 - `options`: select/enum options. Prefer objects with `label` and `value` for user-facing labels.
-- `min` / `max`: numeric bounds.
+- `min` / `max`: numeric bounds or the row count for an ordered list.
+- `max_chars`: optional text limit; for ordered lists it applies to each row.
+- `item_labels`: optional positional list labels, such as Background for the first layer.
 - `help_text`: short control help. Required for non-obvious fields.
 - `advanced`: keep out of normal surfaces unless needed.
 - `hidden`: present in workflow/runtime but not rendered.

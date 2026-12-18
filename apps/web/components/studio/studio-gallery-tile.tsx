@@ -28,6 +28,7 @@ import {
 } from "@/lib/studio-media-urls";
 import type { MediaAsset } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { studioAssetLabel } from "@/lib/studio-asset-label";
 
 type StudioGalleryTileProps = {
   tile: GalleryTile;
@@ -120,7 +121,7 @@ export function StudioGalleryTile({
           aria-label={
             failedBatchTile
               ? `View details for failed ${modelLabel} job`
-              : `Inspect ${format ?? tile.asset?.generation_kind ?? "media"}: ${tile.asset?.prompt_summary ?? tile.label}`
+              : `Inspect ${format ?? tile.asset?.generation_kind ?? "media"}: ${studioAssetLabel(tile.asset, tile.label)}`
           }
           aria-pressed={selected}
           onClick={selectTile}
@@ -280,7 +281,7 @@ function StudioGalleryImage({
   return (
     <img
       src={src}
-      alt={tile.asset?.prompt_summary ?? tile.label}
+      alt={studioAssetLabel(tile.asset, tile.label)}
       loading={eager ? "eager" : "lazy"}
       fetchPriority={eager ? "high" : "auto"}
       decoding="async"

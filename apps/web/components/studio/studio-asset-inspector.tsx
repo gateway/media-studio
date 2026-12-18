@@ -8,6 +8,9 @@ import {
   StudioImageTargetDialog,
   StudioInspectorActions,
 } from "@/components/studio/studio-inspector-actions";
+import { StudioLayerResultDetails } from "@/components/studio/studio-layer-result";
+import type { StudioLayerComposerAction } from "@/hooks/studio/use-studio-layer-composer";
+import { useStudioLayerEditor } from "@/hooks/studio/use-studio-layer-editor";
 import { StudioInspectorInfo } from "@/components/studio/studio-inspector-info";
 import { StudioInspectorUtilities } from "@/components/studio/studio-inspector-utilities";
 import { StudioInspectorMedia } from "@/components/studio/studio-inspector-media";
@@ -54,6 +57,7 @@ type StudioAssetInspectorProps = {
   onMobileInspectorPromptOpenChange: (open: boolean) => void;
   onDownload: () => void;
   onDismiss: () => void;
+  layerComposerAction?: StudioLayerComposerAction;
   imageEditorAction?: { replacesTarget: boolean; onOpen: () => void };
   onAnimate: () => void;
   onUseImage: (requestConfirmation: RequestGalleryImageTargetChange) => void;
@@ -93,18 +97,21 @@ export function StudioAssetInspector({
   onDownload,
   onDismiss,
   imageEditorAction,
+  layerComposerAction,
   onAnimate,
   onUseImage,
   onRevise,
 }: StudioAssetInspectorProps) {
+  const layerEditor = useStudioLayerEditor(selectedAsset, selectedAssetReferencePreviews, imageEditorAction, layerComposerAction);
   const { suspended, editImage, stageSelectedImage, confirmationDialog } =
     useImageConfirmation(
-      imageEditorAction,
+      layerEditor.composerAction,
       onUseImage,
       selectedAsset.asset_id,
       overlayOpen,
     );
-  const panelRef = useDialogFocus(onClose, suspended);
+  const inspectorSuspended = suspended || Boolean(layerEditor.dialog);
+  const panelRef = useDialogFocus(onClose, inspectorSuspended);
   const titleId = useId();
   const promptId = useId();
   const format = studioAssetFormat(selectedAsset);
@@ -118,10 +125,10 @@ export function StudioAssetInspector({
       <div
         ref={panelRef}
         role="dialog"
-        aria-modal={!suspended || undefined}
+        aria-modal={!inspectorSuspended || undefined}
         aria-labelledby={titleId}
         tabIndex={-1}
-        inert={suspended || undefined}
+        inert={inspectorSuspended || undefined}
         data-testid="studio-inspector"
         className="studio-media-inspector"
       >
@@ -159,7 +166,7 @@ export function StudioAssetInspector({
               <StudioInspectorActions
                 showImageActions={selectedAsset.generation_kind === "image" && !svg}
                 showReviseAction={showReviseAction && !svg}
-                imageEditorAction={editImage}
+                imageEditorAction={layerEditor.open ?? editImage}
                 onAnimate={onAnimate}
                 onUseImage={stageSelectedImage}
                 onRevise={onRevise}
@@ -177,6 +184,7 @@ export function StudioAssetInspector({
           </div>
         </div>
         <div className="studio-media-inspector-details">
+          <StudioLayerResultDetails asset={selectedAsset} onOpenEditor={layerEditor.open} />
           <StudioInspectorInfo
             selectedAsset={selectedAsset}
             modelLabel={selectedAssetModelLabel}
@@ -272,6 +280,7 @@ export function StudioAssetInspector({
           </StudioInspectorInfo>
         </div>
       </div>
+      {layerEditor.dialog}
       {confirmationDialog}
     </div>
   );

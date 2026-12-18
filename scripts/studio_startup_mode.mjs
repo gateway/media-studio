@@ -9,7 +9,7 @@ export function startupModeEnv(mode) {
     MEDIA_ENABLE_LIVE_SUBMIT: live,
     MEDIA_BACKGROUND_POLL_ENABLED: live,
     MEDIA_STARTUP_RECOVERY_ENABLED: "0",
-    MEDIA_PRICING_REFRESH_ON_STARTUP: "0",
+    MEDIA_PRICING_REFRESH_ON_STARTUP: live,
   };
 }
 

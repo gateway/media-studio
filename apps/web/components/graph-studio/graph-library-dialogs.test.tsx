@@ -119,3 +119,16 @@ describe("GraphLibraryDialog", () => {
     expect(props.onDeleteWorkflow).toHaveBeenCalledWith(workflow);
   });
 });
+
+
+describe("Still-image models with video guidance", () => {
+  afterEach(cleanup);
+  it("shows Nano Banana 3 as Image in the actual node library", () => {
+    const nb3 = makeDefinition({ type: "model.kie.nano_banana_3", title: "Nano Banana 3", category: "Models/Image",
+      source: { kind: "kie_model", model_key: "nano-banana-3", output_media_type: "image" },
+      ports: { inputs: [{ id: "video_refs", label: "Video reference", type: "video" }], outputs: [{ id: "image", label: "Image", type: "image" }] } });
+    renderLibraryDialog({ definitions: [nb3], definitionsByCategory: { "Models/Image": [nb3] } });
+    expect(screen.getByRole("button", { name: /Nano Banana 3\s*Image/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Nano Banana 3\s*Video/ })).toBeNull();
+  });
+});

@@ -13,6 +13,8 @@ import type {
   MediaPreset,
 } from "@/lib/types";
 
+import { hasStillImageTaskModes } from "@/lib/studio-model-support";
+
 export function studioComposerModelLabel(label: string | null | undefined) {
   if (!label) return "Model";
   if (label === "Seedance 2.0 Standard") return "Seedance 2.0";
@@ -24,6 +26,7 @@ export function studioComposerModelIcon(model: MediaModelSummary | null | undefi
     return Clapperboard;
   }
   const taskModes = model.task_modes ?? [];
+  if (hasStillImageTaskModes(taskModes)) return ImageIcon;
   const capabilities = model.capability_summary ?? [];
   const isVideoModel =
     model.generation_kind === "video" ||

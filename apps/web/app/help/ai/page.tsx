@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 import Link from "next/link";
 import { StudioAdminShell } from "@/components/studio-admin-shell";
 import { Panel, PanelHeader } from "@/components/panel";

@@ -76,3 +76,11 @@ it("cancels the mark when a second touch turns a stroke into a pinch and pan", (
   expect(onCommit).not.toHaveBeenCalled();
   expect(result.current.draft).toBeNull();
 });
+
+it("cancels an unfinished stroke so a later pointer release cannot commit it", () => {
+  const { result, onCommit } = renderPointer();
+  act(() => result.current.onPointerDown(touchPointer(1, 50, 60)));
+  act(() => { result.current.cancel(); });
+  act(() => result.current.onPointerUp(touchPointer(1, 90, 100)));
+  expect(result.current.draft).toBeNull(); expect(onCommit).not.toHaveBeenCalled();
+});

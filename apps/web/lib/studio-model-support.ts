@@ -58,6 +58,23 @@ export function supportedModelInputPatterns(model: MediaModelSummary | null) {
   return Array.from(new Set([...(model?.input_patterns ?? []), ...specInputPatterns(model)]));
 }
 
+export function hasStillImageTaskModes(modes: string[]) {
+  return modes.length > 0 && modes.every((mode) => ["text_to_image", "image_edit", "image_generation", "text_to_picture"].includes(mode));
+}
+
+function hasStillVideoInputLimits(model: MediaModelSummary | null) {
+  return modelInputLimit(model, "image_inputs") > 1 && modelInputLimit(model, "video_inputs") === 1 && modelInputLimit(model, "audio_inputs") === 0;
+}
+
+export function supportsStillVideoReferences(model: MediaModelSummary | null) {
+  const modes = model?.task_modes ?? [];
+  const patterns = supportedModelInputPatterns(model);
+  return modes.includes("image_edit") && modes.every((mode) => ["text_to_image", "image_edit"].includes(mode)) &&
+    patterns.includes("multimodal_reference") &&
+    patterns.every((pattern) => ["prompt_only", "single_image", "image_edit", "multimodal_reference"].includes(pattern)) &&
+    hasStillVideoInputLimits(model);
+}
+
 export type StudioComposerInputRail = "none" | "multi-image" | "seedance" | "standard";
 
 export function resolveStudioComposerInputRail(input: {
@@ -67,10 +84,12 @@ export function resolveStudioComposerInputRail(input: {
   maxImageInputs: number;
   maxVideoInputs: number;
   maxAudioInputs: number;
+  stillVideoReferences?: boolean;
 }): StudioComposerInputRail {
   if (input.structuredPresetActive) return "none";
   if (input.seedanceComposer) return "seedance";
   if (input.standardComposerUsesExplicitSlots) return "standard";
+  if (input.stillVideoReferences) return "multi-image";
   if (input.maxImageInputs > 1 && input.maxVideoInputs === 0 && input.maxAudioInputs === 0) return "multi-image";
   return "none";
 }
@@ -130,6 +149,7 @@ function supportsStudioOptionControl(schema: Record<string, unknown>) {
   if (schema.type === "int_range" && (typeof schema.min === "number" || typeof schema.max === "number")) {
     return true;
   }
+  if (schema.type === "string_list") return schema.ui_control === "ordered_list";
   if (schema.type === "string") {
     return schema.ui_control === "text";
   }
@@ -137,8 +157,9 @@ function supportsStudioOptionControl(schema: Record<string, unknown>) {
 }
 
 function deriveUnsupportedOptionKeys(model: MediaModelSummary | null) {
+  const controls = new Map(model?.studio_dynamic_options?.map((option) => [option.key, option]) ?? []);
   return legacyStudioOptionEntries(model)
-    .filter(([, schema]) => !supportsStudioOptionControl(schema))
+    .filter(([key, schema]) => !supportsStudioOptionControl(controls.get(key) ?? schema))
     .map(([optionKey]) => optionKey)
     .sort((left, right) => left.localeCompare(right));
 }
@@ -148,6 +169,13 @@ function buildUnsupportedSummary(hiddenReason: string, unsupportedOptionKeys: st
     return hiddenReason;
   }
   return `${hiddenReason} Unsupported option controls: ${unsupportedOptionKeys.join(", ")}.`;
+}
+
+function genericImageOnlyContract(patterns: Set<string>, images: number, videos: number, audios: number) {
+  const imagePatterns = new Set(["prompt_only", "single_image", "image_edit"]);
+  return images > 1 && videos === 0 && audios === 0 &&
+    Array.from(patterns).every((pattern) => imagePatterns.has(pattern)) &&
+    ["single_image", "image_edit"].some((pattern) => patterns.has(pattern));
 }
 
 export function deriveStudioModelSupport(model: MediaModelSummary | null): StudioModelSupport {
@@ -197,7 +225,7 @@ export function deriveStudioModelSupport(model: MediaModelSummary | null): Studi
     };
   }
 
-  if (patternSet.has("multimodal_reference") && !isSeedanceModel(model.key)) {
+  if (patternSet.has("multimodal_reference") && !(isSeedanceModel(model.key) || supportsStillVideoReferences(model))) {
     const hiddenReason = "Studio only exposes multimodal reference contracts through the dedicated Seedance flow right now.";
     return {
       status: "unsupported",
@@ -222,15 +250,7 @@ export function deriveStudioModelSupport(model: MediaModelSummary | null): Studi
     maxVideoInputs === 0 &&
     maxAudioInputs === 0 &&
     (patternSet.has("single_image") || patternSet.has("image_edit"));
-  const genericImageOnly =
-    !patternSet.has("first_last_frames") &&
-    !patternSet.has("motion_control") &&
-    !patternSet.has("multimodal_reference") &&
-    maxImageInputs > 1 &&
-    maxVideoInputs === 0 &&
-    maxAudioInputs === 0 &&
-    Array.from(patternSet).every((pattern) => pattern === "prompt_only" || pattern === "single_image" || pattern === "image_edit") &&
-    (patternSet.has("single_image") || patternSet.has("image_edit"));
+  const genericImageOnly = genericImageOnlyContract(patternSet, maxImageInputs, maxVideoInputs, maxAudioInputs);
   const supportedSeedance =
     isSeedanceModel(model.key) &&
     Array.from(patternSet).every((pattern) =>
@@ -242,7 +262,7 @@ export function deriveStudioModelSupport(model: MediaModelSummary | null): Studi
 
   let status: StudioModelSupportStatus;
   let hiddenReason: string | null = null;
-  let supportSummary: string | null = null;
+  let supportSummary: string | null;
 
   if (supportedSeedance) {
     status = "fully_supported";
@@ -259,6 +279,9 @@ export function deriveStudioModelSupport(model: MediaModelSummary | null): Studi
   } else if (promptOnly) {
     status = "fully_supported";
     supportSummary = "Studio can use the standard prompt-only composer for this model.";
+  } else if (supportsStillVideoReferences(model)) {
+    status = "generic_supported";
+    supportSummary = `Studio accepts up to ${maxImageInputs} ordered images and one video to guide a still image.`;
   } else if (genericImageOnly) {
     status = "generic_supported";
     supportSummary = `Studio will use the generic attachment composer for up to ${maxImageInputs} image inputs.`;

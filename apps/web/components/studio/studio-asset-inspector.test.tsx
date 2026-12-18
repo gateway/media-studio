@@ -344,8 +344,40 @@ it("keeps unavailable media readable without offering an empty full-size action"
   });
   expect(screen.getByText("Media preview unavailable")).toBeTruthy();
   expect(
-    screen.getByText("No prompt text was stored for this asset."),
+    screen.getByText("No prompt was provided."),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Open full size" })).toBeNull();
   expect(screen.getByText("raw-model-key").closest("button")).toBeNull();
+});
+
+it("blocks editing an incomplete layer set while retaining its download", () => {
+  const onOpen = vi.fn();
+  const props = inspector({
+    selectedAsset: { asset_id: "saved-layer", job_id: "saved-layers-job", created_at: "2026-12-13", generation_kind: "image",
+      model_key: "nano-banana-3-layer-decomposition", hero_original_path: "outputs/saved-layer.png",
+      payload: { graph: { output_metadata: { result_group: { group_id: "saved-layers-job", complete: false, expected_count: 3,
+        slots: [{ ordinal: 0, status: "available", label: "Background", asset_id: "saved-layer", original_path: "outputs/saved-layer.png" }],
+      } } } },
+    }, imageEditorAction: { replacesTarget: false, onOpen },
+  });
+  expect(screen.queryByRole("button", { name: "Edit image" })).toBeNull();
+  expect(screen.getByText("Layer set incomplete. Editing is unavailable. Available files can still be downloaded.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Download Background" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save", exact: true }));
+  expect(props.onDownload).toHaveBeenCalledOnce();
+  expect(onOpen).not.toHaveBeenCalled();
+});
+
+it("keeps the existing image editor action available for ordinary saved images", () => {
+  const onOpen = vi.fn();
+  inspector({ imageEditorAction: { replacesTarget: false, onOpen } });
+  fireEvent.click(screen.getByRole("button", { name: "Edit image" }));
+  expect(onOpen).toHaveBeenCalledOnce();
+});
+
+
+it("explains an empty prompt and labels the promptless upscale preview", () => {
+  inspector({ selectedAsset: { asset_id: "upscaled", generation_kind: "image", model_key: "nano-banana-3-upscale", created_at: "2026-12-13", prompt_summary: "", hero_original_path: "output/upscaled.png" }, selectedAssetPrompt: "" });
+  expect(screen.getByText("No prompt was provided.")).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Upscaled image" })).toBeTruthy();
 });

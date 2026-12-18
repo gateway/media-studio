@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 import { AlertTriangle, ChevronDown, Coins, ExternalLink, RefreshCcw, Sparkles } from "lucide-react";
 
 import { PricingRuleRow } from "@/app/pricing/pricing-rule-row";

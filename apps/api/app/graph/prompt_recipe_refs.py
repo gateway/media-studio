@@ -205,3 +205,11 @@ def prompt_recipe_ordered_port_counts(
     count_for_port: Callable[[str], int],
 ) -> dict[str, int]:
     return {port_id: max(0, int(count_for_port(port_id) or 0)) for port_id in port_ids}
+
+
+def enabled_prompt_recipe_variables(recipe: Mapping[str, Any]) -> Iterable[tuple[str, Mapping[str, Any]]]:
+    """Yield named enabled variables in saved order, without resolving their values."""
+    for variable in recipe.get("input_variables_json") or []:
+        key = str(variable.get("key") or "").strip()
+        if key and bool(variable.get("enabled", True)):
+            yield key, variable

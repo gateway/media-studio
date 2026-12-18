@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from .. import kie_adapter, store
+from ..model_support import supports_still_video_references
 from .definition_validator import validate_node_definitions
 from .model_option_fields import (
     graph_field_from_model_option,
@@ -14,6 +15,17 @@ from .model_option_fields import (
 )
 from .schemas import GraphNodeDefinition, GraphNodeField, GraphNodePort
 from .system_nodes import system_node_definitions
+
+
+def _media_port_contract(ports: List[GraphNodePort]) -> Dict[str, List[Dict[str, Any]]]:
+    return {
+        plural: [
+            {"id": port.id, "label": port.label, "required": port.required,
+             "min": port.min, "max": port.max, "description": port.description}
+            for port in ports if port.type == media_type
+        ]
+        for media_type, plural in (("image", "images"), ("video", "videos"), ("audio", "audios"))
+    }
 
 
 SUPPORTED_GRAPH_MODEL_INPUTS = {"image", "video", "audio"}
@@ -42,17 +54,27 @@ def _model_task_modes(model: Dict[str, Any]) -> List[str]:
     return [str(item).lower() for item in task_modes if item is not None]
 
 
+def _declared_model_output(task_modes: set[str]) -> Optional[str]:
+    for hints, media_type in ((VIDEO_TASK_MODE_HINTS, "video"), (AUDIO_TASK_MODE_HINTS, "audio"), (IMAGE_TASK_MODE_HINTS, "image")):
+        if task_modes.intersection(hints):
+            return media_type
+    return None
+
+
 def _graph_model_output_media_type(model: Dict[str, Any]) -> str:
     task_modes = set(_model_task_modes(model))
     model_key = str(model.get("key") or "").lower()
     raw = model.get("raw") or {}
     provider_model = str(raw.get("provider_model") or "").lower()
     hint_text = " ".join([model_key, provider_model])
-    if task_modes.intersection(VIDEO_TASK_MODE_HINTS) or any(
+    declared_output = _declared_model_output(task_modes)
+    if declared_output:
+        return declared_output
+    if any(
         hint in hint_text for hint in ("image-to-video", "text-to-video", "video-to-video", "i2v", "t2v", "v2v")
     ):
         return "video"
-    if task_modes.intersection(AUDIO_TASK_MODE_HINTS) or any(hint in hint_text for hint in ("audio", "music", "suno")):
+    if any(hint in hint_text for hint in ("audio", "music", "suno")):
         return "audio"
     media_types = set(str(item).lower() for item in (model.get("media_types") or []))
     if "video" in media_types:
@@ -60,6 +82,62 @@ def _graph_model_output_media_type(model: Dict[str, Any]) -> str:
     if "audio" in media_types:
         return "audio"
     return "image"
+
+
+def _graph_option_schema(model: Dict[str, Any], key: str, option: Any) -> Optional[Dict[str, Any]]:
+    if model["key"] not in {"nano-banana-3", "nano-banana-3-upscale", "nano-banana-3-layer-decomposition", "nano-banana-3-segment"}:
+        return option if isinstance(option, dict) else {}
+    option = next((row for row in model["studio_dynamic_options"] if row["key"] == key), None)
+    if option is None:
+        return None
+    return _labeled_graph_choices(option)
+
+
+def _labeled_graph_choices(option: Dict[str, Any]) -> Dict[str, Any]:
+    labels = option.get("ui_choice_labels") or {}
+    return {**option, "allowed": [
+        {"value": choice, "label": labels.get(str(choice), str(choice))}
+        for choice in option.get("allowed") or []
+    ]}
+
+
+def _kie_model_fields(model: Dict[str, Any], prompt_label: str, placeholder: str) -> List[GraphNodeField]:
+    raw = model.get("raw") or {}
+    model_key = model["key"]
+    raw_options = raw.get("options") or {}
+    if _is_suno_model(model_key):
+        return suno_graph_fields(raw_options)
+    fields = ([] if model_key == "nano-banana-3-upscale" else [_model_prompt_field(model, prompt_label, placeholder)])
+    fields.extend(_kie_option_fields(model, raw_options))
+    if model_key == "nano-banana-3":
+        fields.append(GraphNodeField(
+            id="reference_video_url", label="YouTube link", type="text", default="",
+            help_text="Optional public YouTube link. Use a link or connect one video, up to ten minutes.",
+        ))
+    return fields
+
+
+def _model_prompt_field(model: Dict[str, Any], label: str, placeholder: str) -> GraphNodeField:
+    raw = model.get("raw") or {}
+    required = bool((raw.get("prompt") or {}).get("required")) if model["key"] == "nano-banana-3" else False
+    if model["key"] in {"nano-banana-3-layer-decomposition", "nano-banana-3-segment"}:
+        label = "Prompt (optional)"
+        placeholder = "Optional instructions for the cutouts." if model["key"] == "nano-banana-3-segment" else "Optionally describe how to separate the scene."
+    return GraphNodeField(id="prompt", label=label, type="textarea", required=required,
+                          default="", placeholder=placeholder, connectable=True, port_type="text",
+                          max_chars=(raw.get("prompt") or {}).get("max_chars") if model["key"] in {"nano-banana-3-layer-decomposition", "nano-banana-3-segment"} else None)
+
+
+def _kie_option_fields(model: Dict[str, Any], raw_options: Dict[str, Any]) -> List[GraphNodeField]:
+    fields = []
+    for key, option in raw_options.items():
+        if not is_supported_graph_model_option(model["key"], str(key)):
+            continue
+        schema = _graph_option_schema(model, str(key), option)
+        field = graph_field_from_model_option(str(key), schema) if schema is not None else None
+        if field:
+            fields.append(field)
+    return fields
 
 
 def _layout_ui(definition: GraphNodeDefinition) -> GraphNodeDefinition:
@@ -170,7 +248,7 @@ def _model_image_ports(model_key: str, raw_inputs: Dict[str, Any], output_media_
                 description="Optional final image frame sent after the start frame.",
             ),
         ]
-    label = "Reference Images"
+    label = {"nano-banana-3-upscale": "Source image", "nano-banana-3-layer-decomposition": "Source image", "nano-banana-3-segment": "Source image"}.get(model_key, "Reference Images")
     if output_media_type == "video" and required_max == 1:
         label = "Reference Image"
     return [
@@ -178,7 +256,7 @@ def _model_image_ports(model_key: str, raw_inputs: Dict[str, Any], output_media_
             id="image_refs",
             label=label,
             type="image",
-            array=True,
+            array=model_key not in {"nano-banana-3-upscale", "nano-banana-3-layer-decomposition", "nano-banana-3-segment"},
             min=required_min,
             max=required_max or None,
             required=bool(required_min),
@@ -186,6 +264,22 @@ def _model_image_ports(model_key: str, raw_inputs: Dict[str, Any], output_media_
             description=f"Accepts {required_max or 'multiple'} image reference{'s' if (required_max or 0) != 1 else ''}.",
         )
     ]
+
+
+def _model_mask_ports(model_key: str) -> List[GraphNodePort]:
+    if model_key == "nano-banana-3-segment":
+        return [GraphNodePort(id="marked_image", label="Marked copy", type="image", max=1, accepts=["image"],
+                              description="Optional same-size JPEG or PNG copy with red boxes or circles, up to 50 MB. Name objects, connect this copy, or use both.")]
+    if model_key != "nano-banana-3":
+        return []
+    return [GraphNodePort(
+        id="mask", label="Edit selection", type="image", max=1, accepts=["image"],
+        description="Optional aligned PNG for image 1. White edits; black preserves. Use 1–13 images, Auto aspect ratio and background, and no video.",
+    )]
+
+
+def _max_reference_images(ports: List[GraphNodePort], raw_inputs: dict) -> int:
+    return sum((port.max or 0) for port in ports if port.type == "image" and port.id not in {"mask", "marked_image"}) or int((raw_inputs.get("image") or {}).get("required_max") or 0)
 
 
 class GraphNodeRegistry:
@@ -254,27 +348,7 @@ class GraphNodeRegistry:
             if unknown_input_types:
                 continue
             supported.append(model)
-        nano = self._nano_banana_pro_model()
-        if nano and not any(item.get("key") == nano.get("key") for item in supported):
-            supported.insert(0, nano)
         return supported
-
-    def _nano_banana_pro_model(self) -> Optional[Dict[str, Any]]:
-        models = kie_adapter.list_models()
-        for key in ("nano-banana-pro", "nanobanana-pro", "nano_banana_pro"):
-            match = next((item for item in models if item.get("key") == key), None)
-            if match:
-                return match
-        return next(
-            (
-                item
-                for item in models
-                if "nano" in str(item.get("key") or "").lower()
-                and "pro" in str(item.get("key") or "").lower()
-                and "image" in (item.get("media_types") or ["image"])
-            ),
-            None,
-        )
 
     def _kie_model_definition(self, model: Dict[str, Any]) -> GraphNodeDefinition:
         raw = model.get("raw") or {}
@@ -283,35 +357,17 @@ class GraphNodeRegistry:
         output_media_type = _graph_model_output_media_type(model)
         node_type = "model.kie.nano_banana_pro" if model_key in {"nano-banana-pro", "nanobanana-pro", "nano_banana_pro"} else f"model.kie.{_slug(model_key)}"
         is_suno_model = _is_suno_model(model_key)
+        promptless_upscale = model_key == "nano-banana-3-upscale"
         allowed_input_media_types = {"image"} if output_media_type == "image" else {"image", "video", "audio"} if output_media_type == "video" else {"audio", "video"}
+        if supports_still_video_references(model):
+            allowed_input_media_types.add("video")
         prompt_label = "Music Prompt" if output_media_type == "audio" else "Prompt"
         prompt_placeholder = (
             "Describe the song, paste lyrics, or connect prompt text..."
             if output_media_type == "audio"
             else "Describe the image to generate or edit..."
         )
-        raw_options = raw.get("options") or {}
-        if is_suno_model:
-            fields = suno_graph_fields(raw_options)
-        else:
-            fields = [
-                GraphNodeField(
-                    id="prompt",
-                    label=prompt_label,
-                    type="textarea",
-                    required=False,
-                    default="",
-                    placeholder=prompt_placeholder,
-                    connectable=True,
-                    port_type="text",
-                )
-            ]
-            for key, option in raw_options.items():
-                if not is_supported_graph_model_option(model_key, str(key)):
-                    continue
-                field = graph_field_from_model_option(str(key), option if isinstance(option, dict) else {})
-                if field:
-                    fields.append(field)
+        fields = _kie_model_fields(model, prompt_label, prompt_placeholder)
         input_ports = (
             [
                 GraphNodePort(
@@ -334,9 +390,11 @@ class GraphNodeRegistry:
                 ),
             ]
             if is_suno_model
+            else [] if promptless_upscale
             else [GraphNodePort(id="prompt", label="Prompt", type="text", required=False, max=1, accepts=["text"])]
         )
         input_ports.extend(_model_image_ports(model_key, raw_inputs, output_media_type))
+        input_ports.extend(_model_mask_ports(model_key))
         for media_type in ("image", "video", "audio"):
             if media_type == "image":
                 continue
@@ -350,6 +408,9 @@ class GraphNodeRegistry:
             port_id = f"{media_type}_refs"
             port_label = f"{_title_from_key(media_type)} Refs" if media_type != "image" else "Reference Images"
             description = None
+            if supports_still_video_references(model) and media_type == "video":
+                port_label = "Video reference"
+                description = "Optional MP4, MOV or WebM, up to 100 MB and ten minutes. Produces one still image."
             if _is_seedance_model(model_key):
                 port_id = f"reference_{media_type}s"
                 port_label = "Reference Videos" if media_type == "video" else "Reference Audio"
@@ -367,7 +428,7 @@ class GraphNodeRegistry:
                     description=description,
                 )
             )
-        max_images = sum((port.max or 0) for port in input_ports if port.type == "image") or int((raw_inputs.get("image") or {}).get("required_max") or 0)
+        max_images = _max_reference_images(input_ports, raw_inputs)
         output_ports = (
             [
                 GraphNodePort(id="track_1", label="Music Track 1", type="music_track"),
@@ -400,6 +461,10 @@ class GraphNodeRegistry:
             help_text=(
                 "Runs Suno music generation. Each output track includes audio, cover artwork, and provider metadata. Connect each track to Save Music Track."
                 if is_suno_model
+                else "Enlarges one JPEG or PNG without a prompt and preserves its aspect ratio. Returns one image. Auto uses JPEG."
+                if promptless_upscale
+                else "Cuts out named objects, marked objects, or both as separate transparent images in order. Original keeps placement after scaling to the source; centered may crop or redraw. No background is returned."
+                if model_key == "nano-banana-3-segment"
                 else "Runs a KIE model. Credits are estimated from current fields and connected media before Run."
                 if not _is_seedance_model(model_key)
                 else f"Runs {model.get('label') or 'Seedance'}. Use either Start/End Frames or multimodal references, not both in one run."
@@ -417,44 +482,7 @@ class GraphNodeRegistry:
             execution={"executor": "kie.model", "mode": "async", "cacheable": True, "output_node": False, "retryable": True},
             limits={
                 "max_input_images": max_images or None,
-                "input_contract": {
-                    "images": [
-                        {
-                            "id": port.id,
-                            "label": port.label,
-                            "required": port.required,
-                            "min": port.min,
-                            "max": port.max,
-                            "description": port.description,
-                        }
-                        for port in input_ports
-                        if port.type == "image"
-                    ],
-                    "videos": [
-                        {
-                            "id": port.id,
-                            "label": port.label,
-                            "required": port.required,
-                            "min": port.min,
-                            "max": port.max,
-                            "description": port.description,
-                        }
-                        for port in input_ports
-                        if port.type == "video"
-                    ],
-                    "audios": [
-                        {
-                            "id": port.id,
-                            "label": port.label,
-                            "required": port.required,
-                            "min": port.min,
-                            "max": port.max,
-                            "description": port.description,
-                        }
-                        for port in input_ports
-                        if port.type == "audio"
-                    ],
-                },
+                "input_contract": _media_port_contract(input_ports),
                 "output_count": {"default": 1, "max": 1},
                 "expected_outputs": {"music_tracks": 2} if is_suno_model else None,
             },

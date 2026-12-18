@@ -4,6 +4,12 @@ import { Braces, Cpu, FileText, Image, Music, Package, Video } from "lucide-reac
 
 import type { GraphNodeDefinition } from "../types";
 
+function declaredGraphNodeType(definition: GraphNodeDefinition) {
+  const output = definition.source?.output_media_type;
+  const types: Record<string, string> = { image: "Image", video: "Video", audio: "Audio" };
+  return types[String(output)] ?? null;
+}
+
 function primaryGraphNodeType(definition: GraphNodeDefinition) {
   const portTypes = [...definition.ports.inputs, ...definition.ports.outputs].map((port) => port.type.replace(/\[\]$/, ""));
   const category = definition.category.toLowerCase();
@@ -18,7 +24,7 @@ function primaryGraphNodeType(definition: GraphNodeDefinition) {
 }
 
 export function GraphNodeTypeBadge({ definition }: { definition: GraphNodeDefinition }) {
-  const type = primaryGraphNodeType(definition);
+  const type = declaredGraphNodeType(definition) ?? primaryGraphNodeType(definition);
   const Icon = type === "Video" ? Video : type === "Audio" ? Music : type === "Image" ? Image : type === "Text" ? FileText : type === "JSON" ? Braces : type === "Model" ? Cpu : Package;
   return (
     <span className={`graph-node-type-badge graph-node-type-badge-${type.toLowerCase()}`}>

@@ -138,8 +138,8 @@ function maskCompositeOperation(
   return erasing ? "destination-out" : "source-over";
 }
 
-function exportShape(mark: Mark) {
-  const shape = markShape(mark, false, true);
+export function exportShape(mark: Mark, exporting = true) {
+  const shape = markShape(mark, false, exporting);
   switch (shape.kind) {
     case "line":
       return new Line(shape.attrs);

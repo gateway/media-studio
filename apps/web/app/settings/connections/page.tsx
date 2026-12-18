@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 import Link from "next/link";
 import { ProviderConnections, type ProviderConnection } from "@/components/settings/provider-connections";
 import { SettingsSectionTabs } from "@/components/settings/settings-section-tabs";

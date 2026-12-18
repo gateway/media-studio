@@ -1,6 +1,8 @@
 "use client";
 
-import type { MediaPreset, PromptRecipeDraftPayload } from "@/lib/types";
+import type { PromptRecipeDraftPayload } from "@/lib/types";
+
+import type { AssistantMediaPresetDraftPayload } from "@/lib/assistant-media-preset-draft";
 
 const STORAGE_PREFIX = "media-studio:assistant-review-draft:";
 
@@ -14,14 +16,7 @@ export type AssistantPromptRecipeReviewDraft = {
 
 export type AssistantMediaPresetReviewDraft = {
   kind: "media_preset";
-  draft: Partial<MediaPreset> & {
-    key: string;
-    label: string;
-    prompt_template?: string | null;
-    applies_to_models?: string[];
-    input_schema_json?: Array<Record<string, unknown>>;
-    input_slots_json?: Array<Record<string, unknown>>;
-  };
+  draft: AssistantMediaPresetDraftPayload;
   validationWarnings: string[];
   mediaSummary: Array<Record<string, unknown>>;
   createdAt: string;

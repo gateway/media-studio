@@ -36,6 +36,7 @@ SUPPORTED_GRAPH_FIELD_TYPES = {
     "select",
     "text",
     "textarea",
+    "string_list",
     "timecode",
 }
 

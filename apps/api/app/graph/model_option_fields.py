@@ -59,22 +59,23 @@ def fallback_required_graph_default(key: str, field_type: str, spec: Dict[str, A
     return None
 
 
-def graph_field_from_model_option(key: str, spec: Dict[str, Any], *, field_id: str | None = None) -> Optional[GraphNodeField]:
-    if spec.get("hidden_from_studio"):
-        return None
+def _model_option_field_type(spec: Dict[str, Any]) -> Optional[str]:
     option_type = str(spec.get("type") or "text")
-    ui_control = str(spec.get("ui_control") or "").lower()
-    field_type = "text"
-    if option_type == "enum":
-        field_type = "select"
-    elif option_type == "bool":
-        field_type = "boolean"
-    elif option_type == "int_range":
-        field_type = "integer"
-    elif option_type in {"float_range", "number_range"}:
-        field_type = "float"
-    elif option_type == "string" and ui_control == "textarea":
-        field_type = "textarea"
+    if option_type == "string_list":
+        return "string_list" if spec.get("ui_control") == "ordered_list" else None
+    field_type = {
+        "text": "text", "string": "text", "enum": "select", "bool": "boolean",
+        "int_range": "integer", "float_range": "float", "number_range": "float",
+    }.get(option_type)
+    if (option_type, spec.get("ui_control")) == ("string", "textarea"):
+        return "textarea"
+    return field_type
+
+
+def graph_field_from_model_option(key: str, spec: Dict[str, Any], *, field_id: str | None = None) -> Optional[GraphNodeField]:
+    field_type = _model_option_field_type(spec)
+    if spec.get("hidden_from_studio") or field_type is None:
+        return None
     label = spec.get("label") or title_from_key(key)
     help_text = spec.get("help_text") or spec.get("notes")
     if key == "return_last_frame":
@@ -93,6 +94,8 @@ def graph_field_from_model_option(key: str, spec: Dict[str, Any], *, field_id: s
         min=spec.get("min"),
         max=spec.get("max"),
         help_text=help_text,
+        max_chars=spec.get("max_chars") if field_type == "string_list" else None,
+        item_labels=list(spec.get("ui_item_labels") or []),
         advanced=bool(spec.get("advanced")),
         visible_if=visible_condition_from_option(spec),
     )

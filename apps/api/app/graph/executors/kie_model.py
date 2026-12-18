@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import time
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from ... import service, store
 from ...seedance import is_seedance_model
@@ -147,14 +147,28 @@ def completed_kie_job_outputs(
     outputs: Dict[str, List[GraphOutputRef]] = {"job": [GraphOutputRef(kind="job", job_id=job["job_id"], metadata={"batch_id": batch_id})]}
     if _is_suno_model(model_key):
         outputs.update(_suno_track_outputs(job=job, assets=assets, batch_id=batch_id))
-        return {key: value for key, value in outputs.items() if value}
+    elif model_key == "nano-banana-3-segment":
+        from ..segment_outputs import segment_job_outputs
+
+        outputs["image"] = segment_job_outputs(job, assets)
+    elif model_key == "nano-banana-3-layer-decomposition":
+        from ..layer_outputs import layer_job_outputs
+
+        outputs["image"] = layer_job_outputs(job, assets)
+    else:
+        outputs.update(_asset_media_outputs(job, assets, output_media_type))
+    return {key: value for key, value in outputs.items() if value}
+
+
+def _asset_media_outputs(job: Dict, assets: List[Dict], output_media_type: str) -> Dict[str, List[GraphOutputRef]]:
+    outputs: Dict[str, List[GraphOutputRef]] = {}
     for asset in assets:
         asset_media_type = str(asset.get("generation_kind") or output_media_type)
         output_port = "video" if asset_media_type == "video" else "audio" if asset_media_type == "audio" else "image"
         outputs.setdefault(output_port, []).append(
             GraphOutputRef(kind="asset", media_type=output_port, asset_id=asset["asset_id"], job_id=job["job_id"])
         )
-    return {key: value for key, value in outputs.items() if value}
+    return outputs
 
 
 def wait_for_existing_kie_job(
@@ -164,12 +178,8 @@ def wait_for_existing_kie_job(
     job_id: str,
     batch_id: str,
 ) -> Dict[str, List[GraphOutputRef]]:
-    from ...runner import runner
-
     deadline = time.time() + 3600
     polling_started = time.perf_counter()
-    poll_count = 0
-    sleep_seconds = 0.5
     current = store.get_job(job_id)
     if not current:
         raise ValueError(f"Cannot recover KIE job {job_id}: job record not found.")
@@ -177,10 +187,45 @@ def wait_for_existing_kie_job(
     context.record_node_metric(node, "batch_id", batch_id)
     context.record_node_metric(node, "job_id", job_id)
     emit(context.run_id, "kie.recovering", {"job_id": job_id, "batch_id": batch_id}, node_id=node.id)
+    return _wait_and_finalize_kie_job(
+        node=node, context=context, job_id=job_id, batch_id=batch_id, current=current,
+        deadline=deadline, polling_started=polling_started, metric_namespace="kie_recovery",
+    )
+
+
+def _wait_and_finalize_kie_job(
+    *, node: GraphWorkflowNode, context: GraphExecutionContext, job_id: str, batch_id: str,
+    current: Dict[str, Any], deadline: float, polling_started: float, metric_namespace: str,
+) -> Dict[str, List[GraphOutputRef]]:
+    current, poll_count, sleep_seconds = _poll_kie_job(
+        context, job_id, batch_id, current, deadline, polling_started,
+    )
+    context.record_node_metric(node, f"{metric_namespace}_polling_duration_seconds", round(time.perf_counter() - polling_started, 4))
+    context.record_node_metric(node, f"{metric_namespace}_poll_count", poll_count)
+    context.record_node_metric(node, f"{metric_namespace}_poll_interval_seconds", sleep_seconds)
+    return _finalize_kie_job(node, context, job_id, batch_id, current)
+
+
+def _check_kie_cancelled(context: GraphExecutionContext, batch_id: str) -> None:
+    if context.is_cancel_requested():
+        cancel_batch_jobs(batch_id)
+        raise GraphRunCancelled(GRAPH_RUN_CANCELLED_MESSAGE)
+
+
+def _sleep_for_kie_poll(context: GraphExecutionContext, batch_id: str, seconds: float) -> None:
+    sleep_deadline = time.perf_counter() + seconds
+    while time.perf_counter() < sleep_deadline:
+        _check_kie_cancelled(context, batch_id)
+        time.sleep(min(0.25, max(0.0, sleep_deadline - time.perf_counter())))
+
+
+def _poll_kie_job(context, job_id, batch_id, current, deadline, polling_started):
+    from ...runner import runner
+
+    poll_count = 0
+    sleep_seconds = 0.5
     while time.time() < deadline:
-        if context.is_cancel_requested():
-            cancel_batch_jobs(batch_id)
-            raise GraphRunCancelled(GRAPH_RUN_CANCELLED_MESSAGE)
+        _check_kie_cancelled(context, batch_id)
         current = store.get_job(job_id) or current
         if current["status"] in {"completed", "failed", "cancelled"}:
             break
@@ -188,15 +233,11 @@ def wait_for_existing_kie_job(
         poll_count += 1
         elapsed = time.perf_counter() - polling_started
         sleep_seconds = _adaptive_graph_kie_poll_interval(elapsed)
-        sleep_deadline = time.perf_counter() + sleep_seconds
-        while time.perf_counter() < sleep_deadline:
-            if context.is_cancel_requested():
-                cancel_batch_jobs(batch_id)
-                raise GraphRunCancelled(GRAPH_RUN_CANCELLED_MESSAGE)
-            time.sleep(min(0.25, max(0.0, sleep_deadline - time.perf_counter())))
-    context.record_node_metric(node, "kie_recovery_polling_duration_seconds", round(time.perf_counter() - polling_started, 4))
-    context.record_node_metric(node, "kie_recovery_poll_count", poll_count)
-    context.record_node_metric(node, "kie_recovery_poll_interval_seconds", sleep_seconds)
+        _sleep_for_kie_poll(context, batch_id, sleep_seconds)
+    return current, poll_count, sleep_seconds
+
+
+def _finalize_kie_job(node, context, job_id, batch_id, current):
     current = store.get_job(job_id) or current
     if current["status"] == "cancelled" and context.is_cancel_requested():
         raise GraphRunCancelled(GRAPH_RUN_CANCELLED_MESSAGE)
@@ -204,14 +245,18 @@ def wait_for_existing_kie_job(
     context.record_node_metric(node, "provider_submitted", submitted)
     context.record_node_metric(node, "submission_stage", "provider_result" if submitted else "provider_submission_unknown")
     if current["status"] != "completed":
-        error = str(current.get("error") or f"KIE job did not complete: {current['status']}")
-        if "balance" in error.lower() or "credit" in error.lower():
-            error += " Account readiness is unverified; displayed Studio credits do not prove this model's funding. The account/provider mismatch cause is unknown."
-        raise ValueError(error)
+        raise ValueError(_kie_job_failure_message(current))
     assets = store.get_assets_by_job_id(current["job_id"])
     if not assets:
         raise ValueError("KIE job completed without creating an asset.")
     return completed_kie_job_outputs(node=node, job=current, assets=assets, batch_id=batch_id)
+
+
+def _kie_job_failure_message(current: Dict[str, Any]) -> str:
+    error = str(current.get("error") or f"KIE job did not complete: {current['status']}")
+    if "balance" in error.lower() or "credit" in error.lower():
+        error += " Account readiness is unverified; displayed Studio credits do not prove this model's funding. The account/provider mismatch cause is unknown."
+    return error
 
 
 def _to_media_ref(value: GraphOutputRef, *, role: Optional[str] = None) -> MediaRefInput:
@@ -241,48 +286,16 @@ def submit_and_wait_for_kie_request(
     emit(context.run_id, "kie.submitted", {"model_key": model_key, "job_id": job["job_id"], "batch_id": batch["batch_id"]}, node_id=node.id)
     emit(context.run_id, "kie.polling", {"job_id": job["job_id"], "batch_id": batch["batch_id"]}, node_id=node.id)
 
-    from ...runner import runner
-
     deadline = time.time() + 3600
     polling_started = time.perf_counter()
-    current = job
-    poll_count = 0
-    sleep_seconds = 0.5
-    while time.time() < deadline:
-        if context.is_cancel_requested():
-            cancel_batch_jobs(batch["batch_id"])
-            raise GraphRunCancelled(GRAPH_RUN_CANCELLED_MESSAGE)
-        current = store.get_job(job["job_id"]) or current
-        if current["status"] in {"completed", "failed", "cancelled"}:
-            break
-        runner.tick()
-        poll_count += 1
-        elapsed = time.perf_counter() - polling_started
-        sleep_seconds = _adaptive_graph_kie_poll_interval(elapsed)
-        sleep_deadline = time.perf_counter() + sleep_seconds
-        while time.perf_counter() < sleep_deadline:
-            if context.is_cancel_requested():
-                cancel_batch_jobs(batch["batch_id"])
-                raise GraphRunCancelled(GRAPH_RUN_CANCELLED_MESSAGE)
-            time.sleep(min(0.25, max(0.0, sleep_deadline - time.perf_counter())))
-    context.record_node_metric(node, "kie_polling_duration_seconds", round(time.perf_counter() - polling_started, 4))
-    context.record_node_metric(node, "kie_poll_count", poll_count)
-    context.record_node_metric(node, "kie_poll_interval_seconds", sleep_seconds)
-    current = store.get_job(job["job_id"]) or current
-    if current["status"] == "cancelled" and context.is_cancel_requested():
-        raise GraphRunCancelled(GRAPH_RUN_CANCELLED_MESSAGE)
-    submitted = True if current.get("provider_task_id") else None
-    context.record_node_metric(node, "provider_submitted", submitted)
-    context.record_node_metric(node, "submission_stage", "provider_result" if submitted else "provider_submission_unknown")
-    if current["status"] != "completed":
-        error = str(current.get("error") or f"KIE job did not complete: {current['status']}")
-        if "balance" in error.lower() or "credit" in error.lower():
-            error += " Account readiness is unverified; displayed Studio credits do not prove this model's funding. The account/provider mismatch cause is unknown."
-        raise ValueError(error)
-    assets = store.get_assets_by_job_id(current["job_id"])
-    if not assets:
-        raise ValueError("KIE job completed without creating an asset.")
-    return completed_kie_job_outputs(node=node, job=current, assets=assets, batch_id=batch["batch_id"])
+    return _wait_and_finalize_kie_job(
+        node=node, context=context, job_id=job["job_id"], batch_id=batch["batch_id"], current=job,
+        deadline=deadline, polling_started=polling_started, metric_namespace="kie",
+    )
+
+
+def _model_prompt_required(model_key: str, custom_mode: bool, instrumental: bool) -> bool:
+    return model_key not in {"nano-banana-3-upscale", "nano-banana-3-layer-decomposition", "nano-banana-3-segment"} and not (_is_suno_model(model_key) and custom_mode and instrumental)
 
 
 class KieModelExecutor(GraphExecutor):
@@ -326,6 +339,9 @@ class KieModelExecutor(GraphExecutor):
             has_images = bool(image_refs)
             has_videos = bool(video_refs)
             has_audios = bool(audio_refs)
+        image_inputs = _with_mask_reference(model_key, node, context, image_inputs)
+        video_inputs = _with_youtube_reference(model_key, node.fields, video_inputs)
+        has_videos = bool(video_inputs)
         suno_model = _is_suno_model(model_key)
         custom_mode = bool(node.fields.get("custom_mode"))
         instrumental = bool(node.fields.get("instrumental"))
@@ -336,9 +352,9 @@ class KieModelExecutor(GraphExecutor):
         else:
             prompt_inputs = context.inputs_for(node, "prompt")
             prompt = str(prompt_inputs[0].value if prompt_inputs else node.fields.get("prompt") or "").strip()
-        if not prompt and not (suno_model and custom_mode and instrumental):
+        if not prompt and _model_prompt_required(model_key, custom_mode, instrumental):
             raise ValueError("Model node prompt is required.")
-        option_keys = {field.id for field in definition.fields if field.id not in {"prompt", "song_description", "lyrics"}}
+        option_keys = {field.id for field in definition.fields if field.id not in {"prompt", "song_description", "lyrics", "reference_video_url"}}
         options = {key: value for key, value in node.fields.items() if key in option_keys and value is not None and value != ""}
         output_media_type = str(definition.source.get("output_media_type") or "image")
         storyboard_aspect_ratio = (
@@ -419,6 +435,30 @@ class KieModelExecutor(GraphExecutor):
         )
 
 
+def _with_mask_reference(model_key, node, context, images: List[MediaRefInput]) -> List[MediaRefInput]:
+    if model_key == "nano-banana-3-segment":
+        marks = context.inputs_for(node, "marked_image")
+        if len(marks) > 1:
+            raise ValueError("Use one marked copy of the source image.")
+        return [*images, *(_to_media_ref(item, role="markup") for item in marks)]
+    if model_key != "nano-banana-3":
+        return images
+    masks = context.inputs_for(node, "mask")
+    if len(masks) > 1:
+        raise ValueError("Use one selection for image 1.")
+    return [*images, *(_to_media_ref(item, role="mask") for item in masks)]
+
+
+def _with_youtube_reference(model_key: str, fields: dict, videos: List[MediaRefInput]) -> List[MediaRefInput]:
+    if model_key != "nano-banana-3" or not fields.get("reference_video_url"):
+        return videos
+    from ...still_image_references import require_youtube_url
+    url = require_youtube_url(str(fields["reference_video_url"]))
+    if videos:
+        raise ValueError("Use a YouTube link or one video reference.")
+    return [MediaRefInput(url=url)]
+
+
 def _select_task_mode(
     task_modes: List[str],
     *,
@@ -444,7 +484,7 @@ def _select_task_mode(
             ordered_candidates.append("video_to_audio")
         ordered_candidates.extend(["text_to_audio", "text_to_music", "music_generation"])
     else:
-        if has_images:
+        if any((has_images, has_videos)):
             ordered_candidates.extend(["image_edit", "image_to_image", "i2i"])
         ordered_candidates.extend(["text_to_image", "t2i"])
     for candidate in ordered_candidates:

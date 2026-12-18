@@ -610,6 +610,8 @@ def list_assets(
         "status, task_mode, prompt_summary, hero_original_path, hero_web_path, "
         "hero_thumb_path, hero_poster_path, width, height, "
         "json_extract(payload_json, '$.outputs[0].duration_seconds') AS duration_seconds, "
+        "json_extract(payload_json, '$.graph.output_metadata.result_group.slots[' || "
+        "(json_extract(payload_json, '$.graph.output_index') - 1) || '].label') AS display_label, "
         "remote_output_url, preset_key, preset_source, tags_json"
         if compact
         else "*"
