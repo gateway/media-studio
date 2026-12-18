@@ -1,6 +1,10 @@
 "use client";
+import { useGraphTextareaSelection } from "./hooks/use-graph-textarea-selection";
+import { OrderedTextList } from "@/components/studio/ordered-text-list";
+import { layerCountError } from "@/lib/studio-layers";
+import { orderedTextRules } from "@/lib/studio-ordered-text";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { GraphMarkdownNoteField } from "./graph-markdown-note";
 import { GraphNodeProviderModelField } from "./graph-node-provider-model-field";
@@ -19,6 +23,17 @@ import { graphPromptRecipeFieldOverride, graphPromptRecipeFilteredOptions, graph
 const READY_PROVIDER_KINDS = new Set<GraphProviderKind>(["openrouter", "codex_local", "local_openai"]);
 const LARGE_GRAPH_PICKER_OPTION_THRESHOLD = 30;
 const LARGE_GRAPH_PICKER_RESULT_LIMIT = 40;
+
+type GraphFieldControlProps = {
+  nodeId: string;
+  definition: GraphNodeData["definition"];
+  nodeFields: Record<string, unknown>;
+  field: GraphNodeData["definition"]["fields"][number];
+  value: unknown;
+  disabled?: boolean;
+  onFieldChange: GraphNodeData["onFieldChange"];
+  onSetFields?: GraphNodeData["onSetFields"];
+};
 
 type GraphPickerOption = {
   label: string;
@@ -54,6 +69,31 @@ function graphPickerResultSummary(total: number, shown: number, query: string) {
   return query.trim() ? `Showing ${shown} of ${total} matches.` : `Showing first ${shown} of ${total}. Search to narrow.`;
 }
 
+function GraphPickerTrigger({ selectedLabel, secondary, disabled, open, onToggle }: {
+  selectedLabel: string;
+  secondary: React.ReactNode;
+  disabled?: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="graph-node-large-picker-trigger"
+      disabled={disabled}
+      aria-expanded={open}
+      aria-haspopup="listbox"
+      onClick={(event) => {
+        event.preventDefault();
+        onToggle();
+      }}
+    >
+      <span>{selectedLabel}</span>
+      <small>{secondary}</small>
+    </button>
+  );
+}
+
 function GraphLargeOptionPicker({
   field,
   value,
@@ -83,20 +123,13 @@ function GraphLargeOptionPicker({
 
   return (
     <div className="graph-node-large-picker nodrag">
-      <button
-        type="button"
-        className="graph-node-large-picker-trigger"
+      <GraphPickerTrigger
+        selectedLabel={selectedLabel}
+        secondary={<>{options.length} option{options.length === 1 ? "" : "s"}</>}
         disabled={disabled}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        onClick={(event) => {
-          event.preventDefault();
-          setOpen((current) => !current);
-        }}
-      >
-        <span>{selectedLabel}</span>
-        <small>{options.length} option{options.length === 1 ? "" : "s"}</small>
-      </button>
+        open={open}
+        onToggle={() => setOpen((current) => !current)}
+      />
       {open ? (
         <div className="graph-node-large-picker-panel">
           <input
@@ -164,16 +197,7 @@ function GraphPresetLazyPicker({
   disabled,
   onFieldChange,
   onSetFields,
-}: {
-  nodeId: string;
-  definition: GraphNodeData["definition"];
-  nodeFields: Record<string, unknown>;
-  field: GraphNodeData["definition"]["fields"][number];
-  value: unknown;
-  disabled?: boolean;
-  onFieldChange: GraphNodeData["onFieldChange"];
-  onSetFields?: GraphNodeData["onSetFields"];
-}) {
+}: GraphFieldControlProps) {
   const selectedValue = String(value ?? field.default ?? "");
   const selectedPreset = graphMediaPresetById(definition, selectedValue, nodeFields);
   const [open, setOpen] = useState(false);
@@ -256,20 +280,13 @@ function GraphPresetLazyPicker({
 
   return (
     <div className="graph-node-large-picker nodrag">
-      <button
-        type="button"
-        className="graph-node-large-picker-trigger"
+      <GraphPickerTrigger
+        selectedLabel={selectedLabel}
+        secondary={selectedPreset ? "Selected preset" : "Search presets"}
         disabled={disabled}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        onClick={(event) => {
-          event.preventDefault();
-          setOpen((current) => !current);
-        }}
-      >
-        <span>{selectedLabel}</span>
-        <small>{selectedPreset ? "Selected preset" : "Search presets"}</small>
-      </button>
+        open={open}
+        onToggle={() => setOpen((current) => !current)}
+      />
       <div role="alert" hidden={!hydrationFailed}>
         <span className="graph-node-field-note">
           Unable to load selected preset details.
@@ -331,17 +348,7 @@ function GraphPromptProviderSelect({
   onFieldChange,
   onSetFields,
   className,
-}: {
-  nodeId: string;
-  definition: GraphNodeData["definition"];
-  nodeFields: Record<string, unknown>;
-  field: GraphNodeData["definition"]["fields"][number];
-  value: unknown;
-  disabled?: boolean;
-  onFieldChange: GraphNodeData["onFieldChange"];
-  onSetFields?: GraphNodeData["onSetFields"];
-  className: string;
-}) {
+}: GraphFieldControlProps & { className: string }) {
   const { readiness } = useGraphProviderModelCatalogContext();
   const selectedValue = String(value ?? field.default ?? "");
   const selectedProviderKind = isGraphProviderKind(selectedValue) ? selectedValue : null;
@@ -411,16 +418,7 @@ function GraphNodeTextareaField({
   disabled,
   onFieldChange,
   className,
-}: {
-  nodeId: string;
-  field: GraphNodeData["definition"]["fields"][number];
-  definition: GraphNodeData["definition"];
-  nodeFields: Record<string, unknown>;
-  value: unknown;
-  disabled?: boolean;
-  onFieldChange: GraphNodeData["onFieldChange"];
-  className: string;
-}) {
+}: Omit<GraphFieldControlProps, "onSetFields"> & { className: string }) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const selectionRef = useRef<{ start: number; end: number } | null>(null);
   const textValue = String(value ?? "");
@@ -429,14 +427,7 @@ function GraphNodeTextareaField({
   const placeholder = override?.placeholder ?? runtimeOverride?.placeholder ?? field.placeholder ?? "";
   const markdownPreviewField = typeof definition.ui?.markdown_preview_field === "string" ? definition.ui.markdown_preview_field : null;
 
-  useLayoutEffect(() => {
-    const selection = selectionRef.current;
-    const textarea = textareaRef.current;
-    if (!selection || !textarea || document.activeElement !== textarea) return;
-    const start = Math.min(selection.start, textarea.value.length);
-    const end = Math.min(selection.end, textarea.value.length);
-    textarea.setSelectionRange(start, end);
-  }, [textValue]);
+  useGraphTextareaSelection(textValue, textareaRef, selectionRef);
 
   if (markdownPreviewField === field.id) {
     return (
@@ -453,6 +444,7 @@ function GraphNodeTextareaField({
   return (
     <textarea
       ref={textareaRef}
+      maxLength={textareaCharacterLimit(field)}
       className={className}
       value={textValue}
       placeholder={placeholder}
@@ -468,6 +460,14 @@ function GraphNodeTextareaField({
   );
 }
 
+function GraphTextFieldControl(props: React.ComponentProps<typeof GraphNodeTextareaField>) {
+  if (props.field.type === "string_list") return <OrderedTextList value={props.value} disabled={props.disabled}
+    rules={orderedTextRules({ ...props.field, ui_item_labels: props.field.item_labels })} inputClassName={props.className}
+    externalError={layerCountError(props.nodeFields)}
+    onChange={(next) => props.onFieldChange(props.nodeId, props.field.id, next)} />;
+  return <GraphNodeTextareaField {...props} />;
+}
+
 export function GraphNodeFieldControl({
   nodeId,
   definition,
@@ -477,22 +477,13 @@ export function GraphNodeFieldControl({
   disabled,
   onFieldChange,
   onSetFields,
-}: {
-  nodeId: string;
-  definition: GraphNodeData["definition"];
-  nodeFields: Record<string, unknown>;
-  field: GraphNodeData["definition"]["fields"][number];
-  value: unknown;
-  disabled?: boolean;
-  onFieldChange: GraphNodeData["onFieldChange"];
-  onSetFields?: GraphNodeData["onSetFields"];
-}) {
+}: GraphFieldControlProps) {
   if (field.hidden) return null;
   const commonClass = "graph-node-field-control nodrag";
   const fieldOverride = graphMediaPresetFieldOverride(definition, nodeFields, field) ?? graphPromptRecipeFieldOverride(definition, nodeFields, field);
   const runtimeOverride = graphPromptRuntimeFieldOverride(definition.type, nodeFields, field);
-  if (field.type === "textarea") {
-    return <GraphNodeTextareaField nodeId={nodeId} definition={definition} nodeFields={nodeFields} field={field} value={value} disabled={disabled} onFieldChange={onFieldChange} className={commonClass} />;
+  if (["textarea", "string_list"].includes(field.type)) {
+    return <GraphTextFieldControl nodeId={nodeId} definition={definition} nodeFields={nodeFields} field={field} value={value} disabled={disabled} onFieldChange={onFieldChange} className={commonClass} />;
   }
   if (field.type === "provider_model_picker") {
     return (
@@ -669,4 +660,8 @@ export function GraphNodeFieldControl({
       }}
     />
   );
+}
+
+function textareaCharacterLimit(field: GraphNodeData["definition"]["fields"][number]) {
+  return field.max_chars ?? undefined;
 }

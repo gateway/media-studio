@@ -1,5 +1,10 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 "use client";
 
+import { StudioNb3ModePicker } from "@/components/studio/studio-nb3-mode-picker";
+import { nb3ComposerPromptHint, nb3ComposerPromptMaxChars } from "@/lib/studio-nb3-composer";
+
+import { isPromptlessUpscale } from "@/lib/studio-upscale";
 import {
   useCallback,
   useEffect,
@@ -25,12 +30,11 @@ import {
   galleryImageEditorAction,
   galleryImageTargetChange,
   StudioComposerImageEditor,
-  StudioGuidanceTileControls,
   StudioGuidanceSubmitNote,
   useStudioGuidanceReferenceRemoval,
 } from "@/components/studio/studio-image-guidance-composer";
 import type { ImageEditorSource } from "@/lib/studio-image-guidance";
-import { StudioMultiImageReferenceStrip } from "@/components/studio/studio-multi-image-reference-strip";
+import { StudioComposerImageReferenceStrip, composerImageEditorUpload } from "@/components/studio/studio-multi-image-reference-strip";
 import { StudioCreateStage } from "@/components/studio/studio-create-stage";
 import { StudioGallery } from "@/components/studio/studio-gallery";
 import { StudioFailedJobInspector } from "@/components/studio/studio-failed-job-inspector";
@@ -972,55 +976,20 @@ export function MediaStudio({
     feedback: formMessage,
     draftReferenceStatus,
   };
-  const editorUpload = {
-    available: imageGuidance.editorCanAdd(
-      orderedImageInputs.length < maxImageInputs,
-    ),
-    onOpenLibrary: (trigger: HTMLButtonElement) =>
-      openComposerReferenceLibrary("images", "reference", trigger),
-    onPickFiles: (files: FileList | null, input: HTMLInputElement) => {
-      imageGuidance
-        .stageFiles((stageAllowed) =>
-          addFiles(files, { allowedKinds: ["images"], stageAllowed }),
-        )
-        .catch(reportActionError);
-      resetFileInputValue(input);
-    },
+  const referenceActions = {
+    onOpenLibrary: openComposerReferenceLibrary,
+    prepareSourceReplacement,
+    onReportError: reportActionError,
+    onResetFileInput: resetFileInputValue,
   };
   const multiImageReferenceStrip = dedicatedImageReferenceRailActive ? (
-    <StudioMultiImageReferenceStrip
-      {...referenceManagerProps}
-      firstImageControls={
-        <StudioGuidanceTileControls
-          editor={imageGuidance}
-          onOpenEditor={(source) => {
-            setReferencesExpanded(false);
-            imageGuidance.open(source);
-          }}
-        />
-      }
-      imageLimit={maxImageInputs}
-      onOpenLibrary={(returnFocusTo, replacement) =>
-        openComposerReferenceLibrary(
-          "images",
-          "reference",
-          returnFocusTo,
-          replacement && orderedImageReplacement(replacement),
-        )
-      }
-      orderedImageInputs={orderedImageInputs}
-      buildOrderedImageInputPreview={orderedImageInputPreview}
-      onClearOrderedImageInput={(slot, index) =>
-        requestReferenceRemoval(
-          slot,
-          index,
-          imageGuidance.supportsEditor &&
-            Boolean(prompt.trim() || imageGuidance.guidance),
-        )
-      }
-      onDropIntoSlot={(event, slotIndex) =>
-        void handleSourceTileDrop(event, slotIndex)
-      }
+    <StudioComposerImageReferenceStrip
+      composer={composer}
+      managerProps={referenceManagerProps}
+      videoActions={referenceActions}
+      orderedImageReplacement={orderedImageReplacement}
+      onRequestRemoval={requestReferenceRemoval}
+      onDropIntoSlot={handleSourceTileDrop}
       onAddImageFilesToOrderedSlot={addImageFilesToOrderedSlot}
       onReplaceImageFile={replaceOrderedImageFile}
     />
@@ -2090,7 +2059,8 @@ export function MediaStudio({
       }}
     />
   );
-  const modelAndOutput = <>{modelPicker}{outputPicker}</>;
+  const modelAndOutput = <>{modelPicker}<StudioNb3ModePicker hidden={structuredPresetActive} modelKey={modelKey} models={enabledStudioModels}
+    onSelect={(value) => { expandStudioComposer(); composer.actions.selectNb3Mode(value); }} />{outputPicker}</>;
   const [leadingModelPicker, inlineModelPicker] = modelPickerLeadsComposer
     ? [modelAndOutput, null]
     : [null, modelAndOutput];
@@ -2245,6 +2215,10 @@ export function MediaStudio({
                 ) : (
                   <StudioPromptComposerBody
                     promptInputRef={promptInputRef}
+                    promptless={isPromptlessUpscale(modelKey)}
+                    optionalPrompt={["nano-banana-3-layer-decomposition", "nano-banana-3-segment"].includes(modelKey)}
+                    promptMaxChars={nb3ComposerPromptMaxChars(currentModel)}
+                    promptHint={nb3ComposerPromptHint(modelKey)}
                     prompt={prompt}
                     multiShotsEnabled={multiShotsEnabled}
                     multiShot={
@@ -2460,6 +2434,11 @@ export function MediaStudio({
 
       {selectedAsset ? (
         <StudioAssetInspector
+          layerComposerAction={{ ...composer.actions.layerComposerAction, onStage(reference, guidance, prompt, modelKey) {
+            composer.actions.layerComposerAction.onStage(reference, guidance, prompt, modelKey);
+            closeAssetInspector();
+            revealComposer();
+          } }}
           imageEditorAction={galleryImageEditorAction(
             imageGuidance,
             selectedAsset,
@@ -2539,7 +2518,7 @@ export function MediaStudio({
         editor={imageGuidance}
         orderedInputs={orderedImageInputs}
         attachments={attachments}
-        upload={editorUpload}
+        upload={composerImageEditorUpload(composer, referenceActions)}
         suspended={Boolean(referenceLibraryTarget)}
         prompt={prompt}
         onPromptChange={setPrompt}

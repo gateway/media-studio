@@ -66,6 +66,7 @@ export type StudioReferenceGroup = {
     onReplace: (files: FileList, input: HTMLInputElement) => void;
     onOpenReplacementLibrary: (returnFocusTo: HTMLElement | null) => void;
   }[];
+  extraControls?: ReactNode;
   uploadTestId: string;
   onAdd: PickFiles;
   onDrop: (event: DragEvent<HTMLElement>) => void;
@@ -476,6 +477,7 @@ function ReferenceUpload({
         group.onDrop(event);
       }}
     >
+      {mode !== "tile" ? group.extraControls : null}
       <StudioReferenceSourceMenu
         key={group.kind}
         action="Add"

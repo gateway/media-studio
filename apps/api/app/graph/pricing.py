@@ -3,12 +3,13 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional
 
+from .execution_policy import node_execution_mode as _node_execution_mode
 from .. import enhancement_provider, kie_adapter, store
 from ..pricing import summarize_estimated_cost
 from ..seedance import is_seedance_model
 from .executors.kie_model import _select_task_mode
 from .normalization import materialize_workflow_defaults
-from .preset_catalog import MODEL_OPTION_FIELD_PREFIX
+from .preset_policy import preset_model_for_execution, preset_model_options
 from .prompt_provider_defaults import studio_default_prompt_provider_config
 from .prompt_recipe_refs import prompt_recipe_field_image_port_ids, prompt_recipe_image_port_ids
 from .registry import registry
@@ -342,6 +343,16 @@ def _external_llm_call_estimates(
     return [_estimate_generic_external_llm_call(node, definition)]
 
 
+def _llm_completion_budget(node: GraphWorkflowNode, definition: GraphNodeDefinition) -> int:
+    max_tokens = _bounded_int(
+        node.fields.get("max_tokens"),
+        fallback=int(((definition.limits or {}).get("max_tokens") or {}).get("default") or 1200),
+        minimum=64,
+        maximum=4000,
+    )
+    return max(64, min(max_tokens, int(math.ceil(max_tokens * DEFAULT_PROMPT_LLM_COMPLETION_RATIO))))
+
+
 def _estimate_prompt_llm_call(
     workflow: GraphWorkflow,
     node: GraphWorkflowNode,
@@ -356,13 +367,7 @@ def _estimate_prompt_llm_call(
             str(node.fields.get("mode") or ""),
         ]
     )
-    max_tokens = _bounded_int(
-        node.fields.get("max_tokens"),
-        fallback=int(((definition.limits or {}).get("max_tokens") or {}).get("default") or 1200),
-        minimum=64,
-        maximum=4000,
-    )
-    completion_tokens = max(64, min(max_tokens, int(math.ceil(max_tokens * DEFAULT_PROMPT_LLM_COMPLETION_RATIO))))
+    completion_tokens = _llm_completion_budget(node, definition)
     image_count = _incoming_edge_count(workflow, node.id, "image", definitions=definitions, expected_type="image")
     return {
         "prompt_tokens": prompt_tokens,
@@ -434,15 +439,10 @@ def _estimate_prompt_recipe_calls(
 
 
 def _estimate_generic_external_llm_call(node: GraphWorkflowNode, definition: GraphNodeDefinition) -> Dict[str, Any]:
-    max_tokens = _bounded_int(
-        node.fields.get("max_tokens"),
-        fallback=int(((definition.limits or {}).get("max_tokens") or {}).get("default") or 1200),
-        minimum=64,
-        maximum=4000,
-    )
+    completion_tokens = _llm_completion_budget(node, definition)
     return {
         "prompt_tokens": _estimate_prompt_tokens([str(value) for value in node.fields.values() if value not in {None, ""}]),
-        "completion_tokens": max(64, min(max_tokens, int(math.ceil(max_tokens * DEFAULT_PROMPT_LLM_COMPLETION_RATIO)))),
+        "completion_tokens": completion_tokens,
         "image_count": 0,
         "assumption": "External LLM estimate uses visible node field text and max token settings before execution.",
     }
@@ -511,6 +511,33 @@ def _estimate_kie_request(
     return summary
 
 
+def _disabled_kie_estimate(node: GraphWorkflowNode, model_key: str, output_count: int, mode: str) -> GraphEstimateNode:
+    return GraphEstimateNode(
+        node_id=node.id,
+        node_type=node.type,
+        model_key=model_key,
+        output_count=output_count,
+        pricing_summary={**ZERO_PRICING_SUMMARY, "model_key": model_key, "output_count": output_count},
+        assumptions=[f"Execution mode {mode} reuses or skips outputs and does not add new KIE spend."],
+    )
+
+
+def _kie_estimate_result(
+    node: GraphWorkflowNode, model_key: str, task_mode: Optional[str], output_count: int,
+    summary: Dict[str, Any], warnings: List[GraphError], *, additional_assumptions: tuple[str, ...] = (),
+) -> GraphEstimateNode:
+    return GraphEstimateNode(
+        node_id=node.id,
+        node_type=node.type,
+        model_key=model_key,
+        task_mode=task_mode,
+        output_count=output_count,
+        pricing_summary=summary,
+        assumptions=[*list(summary.get("assumptions") or []), *additional_assumptions],
+        warnings=warnings,
+    )
+
+
 def _estimate_model_node(
     workflow: GraphWorkflow,
     node: GraphWorkflowNode,
@@ -523,17 +550,20 @@ def _estimate_model_node(
     output_count = _node_output_count(node, definition)
     node_warnings: List[GraphError] = []
     if mode != "enabled":
-        return GraphEstimateNode(
-            node_id=node.id,
-            node_type=node.type,
-            model_key=model_key,
-            output_count=output_count,
-            pricing_summary={**ZERO_PRICING_SUMMARY, "model_key": model_key, "output_count": output_count},
-            assumptions=[f"Execution mode {mode} reuses or skips outputs and does not add new KIE spend."],
-        )
+        return _disabled_kie_estimate(node, model_key, output_count, mode)
 
     output_media_type = str(definition.source.get("output_media_type") or "image")
     request_media = _pricing_request_media(workflow, node, definition, definitions)
+    if model_key == "nano-banana-3" and node.fields.get("reference_video_url"):
+        from ..still_image_references import require_youtube_url
+        try:
+            url = require_youtube_url(str(node.fields["reference_video_url"]))
+            if request_media["videos"]:
+                raise ValueError("Use a YouTube link or one video reference.")
+        except ValueError as exc:
+            node_warnings.append(GraphError(code="invalid_video_reference", message=str(exc), node_id=node.id))
+        else:
+            request_media["videos"].append({"url": url})
     task_mode = _select_task_mode(
         [str(item) for item in (definition.source.get("task_modes") or [])],
         output_media_type=output_media_type,
@@ -545,7 +575,7 @@ def _estimate_model_node(
     raw_request = {
         "model_key": model_key,
         "task_mode": task_mode,
-        "prompt": str(node.fields.get("prompt") or "Graph pricing estimate"),
+        "prompt": str(node.fields.get("prompt") or ("" if model_key == "nano-banana-3-upscale" else "Graph pricing estimate")),
         "images": request_media["images"],
         "videos": request_media["videos"],
         "audios": request_media["audios"],
@@ -553,15 +583,8 @@ def _estimate_model_node(
         "metadata": {"output_count": output_count},
     }
     summary = _estimate_kie_request(raw_request, snapshot, output_count, node.id, node_warnings)
-    return GraphEstimateNode(
-        node_id=node.id,
-        node_type=node.type,
-        model_key=model_key,
-        task_mode=task_mode,
-        output_count=output_count,
-        pricing_summary=summary,
-        assumptions=list(summary.get("assumptions") or []),
-        warnings=node_warnings,
+    return _kie_estimate_result(
+        node, model_key, task_mode, output_count, summary, node_warnings,
     )
 
 
@@ -579,14 +602,7 @@ def _estimate_media_preset_node(
     output_count = 1
     node_warnings: List[GraphError] = []
     if mode != "enabled":
-        return GraphEstimateNode(
-            node_id=node.id,
-            node_type=node.type,
-            model_key=model_key,
-            output_count=output_count,
-            pricing_summary={**ZERO_PRICING_SUMMARY, "model_key": model_key, "output_count": output_count},
-            assumptions=[f"Execution mode {mode} reuses or skips outputs and does not add new KIE spend."],
-        )
+        return _disabled_kie_estimate(node, model_key, output_count, mode)
     if not preset:
         node_warnings.append(GraphError(code="missing_media_preset_pricing", message="Media Preset pricing requires a selected saved preset.", node_id=node.id))
         return GraphEstimateNode(
@@ -643,45 +659,18 @@ def _estimate_media_preset_node(
         "preset_id": preset_id,
     }
     summary = _estimate_kie_request(raw_request, snapshot, output_count, node.id, node_warnings)
-    return GraphEstimateNode(
-        node_id=node.id,
-        node_type=node.type,
-        model_key=model_key,
-        task_mode=task_mode,
-        output_count=output_count,
-        pricing_summary=summary,
-        assumptions=[
-            *list(summary.get("assumptions") or []),
-            "Media Preset pricing uses the selected preset model, connected image slots, preset defaults, and visible model option fields.",
-        ],
-        warnings=node_warnings,
+    return _kie_estimate_result(
+        node, model_key, task_mode, output_count, summary, node_warnings,
+        additional_assumptions=("Media Preset pricing uses the selected preset model, connected image slots, preset defaults, and visible model option fields.",),
     )
 
 
 def _selected_preset_model_key(node: GraphWorkflowNode, preset: Dict[str, Any]) -> str:
-    compatible = [str(item).strip() for item in (preset.get("applies_to_models_json") or []) if str(item).strip()]
-    default_model = str(preset.get("model_key") or "").strip()
-    if default_model and default_model not in compatible:
-        compatible.insert(0, default_model)
-    selected = str(node.fields.get("preset_model_key") or "").strip()
-    if selected and (not compatible or selected in compatible):
-        return selected
-    return compatible[0] if compatible else default_model
+    return preset_model_for_execution(node.fields, preset)
 
 
 def _preset_model_options(node: GraphWorkflowNode, preset: Dict[str, Any], model_key: str) -> Dict[str, Any]:
-    options = dict(preset.get("default_options_json") if isinstance(preset.get("default_options_json"), dict) else {})
-    supported_options = _model_option_keys(model_key)
-    for field_id, value in node.fields.items():
-        if not str(field_id).startswith(MODEL_OPTION_FIELD_PREFIX):
-            continue
-        if value is None or value == "":
-            continue
-        option_key = str(field_id)[len(MODEL_OPTION_FIELD_PREFIX):]
-        if supported_options and option_key not in supported_options:
-            continue
-        if option_key:
-            options[option_key] = value
+    options = preset_model_options(node.fields, preset, model_key)
     if _is_gpt_image_2_model(model_key) and str(options.get("resolution") or "").strip().lower() in {"", "auto"}:
         options["resolution"] = "1K"
     return options
@@ -691,12 +680,6 @@ def _is_gpt_image_2_model(model_key: str) -> bool:
     normalized = str(model_key or "").strip().lower().replace("_", "-")
     return normalized == "gpt-image-2" or normalized.startswith("gpt-image-2-")
 
-
-def _model_option_keys(model_key: str) -> set[str]:
-    model = next((item for item in kie_adapter.list_models() if str(item.get("key") or "") == model_key), {})
-    raw = model.get("raw") if isinstance(model, dict) else {}
-    options = raw.get("options") if isinstance(raw, dict) else {}
-    return {str(key) for key in options.keys()} if isinstance(options, dict) else set()
 
 
 def _pricing_request_media_for_preset(
@@ -730,7 +713,11 @@ def _pricing_request_media(
     model_key = str(definition.source.get("model_key") or node.type.replace("model.kie.", "").replace("_", "-"))
     if not is_seedance_model(model_key):
         return {
-            "images": _pricing_media_for_incoming_edges(workflow, node.id, definitions, expected_type="image"),
+            "images": [
+                *_pricing_media_for_incoming_edges(workflow, node.id, definitions, expected_type="image", target_ports={"image_refs", "start_frame", "end_frame"} if model_key in {"nano-banana-3", "nano-banana-3-segment"} else None),
+                *(_pricing_media_for_incoming_edges(workflow, node.id, definitions, expected_type="image", target_ports={"mask"}, role="mask") if model_key == "nano-banana-3" else []),
+                *(_pricing_media_for_incoming_edges(workflow, node.id, definitions, expected_type="image", target_ports={"marked_image"}, role="markup") if model_key == "nano-banana-3-segment" else []),
+            ],
             "videos": _pricing_media_for_incoming_edges(workflow, node.id, definitions, expected_type="video"),
             "audios": _pricing_media_for_incoming_edges(workflow, node.id, definitions, expected_type="audio"),
         }
@@ -890,11 +877,13 @@ def _output_port(definition: Optional[GraphNodeDefinition], port_id: str):
 def _model_options(node: GraphWorkflowNode, definition: GraphNodeDefinition) -> Dict[str, Any]:
     if definition.source.get("preset_id"):
         return {}
-    keys = {field.id for field in definition.fields if field.id not in {"prompt", "output_count"}}
+    keys = {field.id for field in definition.fields if field.id not in {"prompt", "output_count", "reference_video_url"}}
     return {key: value for key, value in node.fields.items() if key in keys and value is not None and value != ""}
 
 
 def _node_output_count(node: GraphWorkflowNode, definition: GraphNodeDefinition) -> int:
+    if definition.source.get("model_key") in {"nano-banana-3", "nano-banana-3-upscale", "nano-banana-3-layer-decomposition", "nano-banana-3-segment"}:
+        return 1
     raw = node.fields.get("output_count")
     if raw is None:
         output_limit = definition.limits.get("output_count") if isinstance(definition.limits, dict) else None
@@ -904,11 +893,6 @@ def _node_output_count(node: GraphWorkflowNode, definition: GraphNodeDefinition)
     except (TypeError, ValueError):
         return 1
 
-
-def _node_execution_mode(node: GraphWorkflowNode) -> str:
-    execution = node.metadata.get("execution") if isinstance(node.metadata.get("execution"), dict) else {}
-    mode = str(execution.get("mode") or "enabled")
-    return mode if mode in {"enabled", "bypassed", "frozen", "muted"} else "enabled"
 
 
 def _number(value: Any) -> Optional[float]:

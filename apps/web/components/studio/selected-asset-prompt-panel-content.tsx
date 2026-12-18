@@ -18,6 +18,10 @@ type SelectedAssetPromptPanelContentProps = {
   promptContainerClassName?: string;
 };
 
+function savedPromptText(prompt: string | null | undefined) {
+  return prompt?.trim() ? prompt : "No prompt was provided.";
+}
+
 export function SelectedAssetPromptPanelContent({
   structuredPresetActive,
   presetLabel,
@@ -33,7 +37,7 @@ export function SelectedAssetPromptPanelContent({
     return (
       <div className={promptContainerClassName}>
         <p className="whitespace-pre-wrap text-sm leading-7 text-[var(--text-muted)]">
-          {prompt ?? "No prompt text was stored for this asset."}
+          {savedPromptText(prompt)}
         </p>
       </div>
     );

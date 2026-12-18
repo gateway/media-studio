@@ -1,5 +1,6 @@
+import type { AssistantMediaPresetDraftPayload } from "@/lib/assistant-media-preset-draft";
 import type { Edge, Node } from "@xyflow/react";
-import type { MediaPreset, PromptRecipeDraftPayload } from "@/lib/types";
+import type { PromptRecipeDraftPayload } from "@/lib/types";
 import type { GraphExecutionMode } from "./utils/graph-node-execution";
 
 export type GraphMediaPreview = {
@@ -43,6 +44,8 @@ export type GraphNodeField = {
   required?: boolean;
   default?: unknown;
   placeholder?: string | null;
+  max_chars?: number | null;
+  item_labels?: string[];
   options?: unknown[];
   min?: number | null;
   max?: number | null;
@@ -326,14 +329,7 @@ export type AssistantPromptRecipeDraftResponse = {
 
 export type AssistantMediaPresetDraftResponse = {
   capability: "draft_media_preset";
-  draft: Partial<MediaPreset> & {
-    key: string;
-    label: string;
-    prompt_template?: string | null;
-    applies_to_models?: string[];
-    input_schema_json?: Array<Record<string, unknown>>;
-    input_slots_json?: Array<Record<string, unknown>>;
-  };
+  draft: AssistantMediaPresetDraftPayload;
   validation_warnings: string[];
   review_url: string;
   media_summary: Array<Record<string, unknown>>;

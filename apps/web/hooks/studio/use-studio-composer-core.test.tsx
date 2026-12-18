@@ -866,18 +866,27 @@ it("removes saved file bytes even when the browser rejects session manifest upda
   mockMediaValidation();
   const mounted = renderHook(() => useComposer([], switchingModels));
   act(() => stageStandardDraftFiles(mounted.result.current));
+  expect(files.has("gallery-inline-deer")).toBe(true);
   const unavailable = () => { throw new Error("Session storage unavailable"); };
-  const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(unavailable);
-  const removeItem = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(unavailable);
+  const storage = window.sessionStorage;
+  const setItem = vi.fn(unavailable);
+  const removeItem = vi.fn(unavailable);
+  // Intercept the storage actually read by Composer.
+  const sessionStorage = vi.spyOn(window, "sessionStorage", "get").mockReturnValue({
+    getItem: storage.getItem.bind(storage),
+    setItem,
+    removeItem,
+  } as unknown as Storage);
 
   await act(async () => mounted.result.current.actions.removeAttachment("gallery-inline-deer"));
+  expect(setItem).toHaveBeenCalledWith("media-studio:composer-draft", expect.any(String));
+  expect(removeItem).toHaveBeenCalledWith("media-studio:composer-draft");
   expect(mounted.result.current.state.floatingComposerStatus).toMatchObject({
     showInExpandedMobile: true,
     text: expect.stringContaining("could not be saved"),
   });
   expect(files.has("gallery-inline-deer")).toBe(false);
-  setItem.mockRestore();
-  removeItem.mockRestore();
+  sessionStorage.mockRestore();
 
   const restored = reloadComposer(mounted.unmount);
   await waitFor(() =>
@@ -908,4 +917,36 @@ it("shows a failed file write after another reference finishes saving", async ()
   expect(result.current.state.draftReferenceStatus?.text).toContain("could not be saved");
   await act(async () => vi.advanceTimersByTimeAsync(8100));
   expect(result.current.state.draftReferenceStatus).toBeNull();
+});
+
+
+it("routes Nano Banana 3 through ordered images and retains video links across draft reload", async () => {
+  const nb3 = { key: "nano-banana-3", label: "Nano Banana 3", generation_kind: "image", studio_exposed: true,
+    task_modes: ["text_to_image", "image_edit"], input_patterns: ["prompt_only", "image_edit", "multimodal_reference"],
+    image_inputs: { required_min: 0, required_max: 14 }, video_inputs: { required_min: 0, required_max: 1 },
+    options: { resolution: { type: "enum", allowed: ["1K", "2K", "4K", "8K"], default: "1K" } } } as MediaModelSummary;
+  const fetchMock = vi.fn(async () => Response.json({ ok: true, validation: { validation: { state: "ready" } } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const mounted = renderHook(() => useComposer([], [nb3]));
+  await waitFor(() => expect(mounted.result.current.derived.currentModel?.key).toBe(nb3.key));
+  expect(mounted.result.current.derived.composerInputRail).toBe("multi-image");
+  act(() => {
+    mounted.result.current.actions.setPrompt("A still guided by these references");
+    mounted.result.current.actions.setAttachments([
+      { id: "second", kind: "images", file: null, referenceId: "second", previewUrl: "/second.png" },
+      { id: "first", kind: "images", file: null, referenceId: "first", previewUrl: "/first.png" },
+      { id: "clip", kind: "videos", file: null, previewUrl: null, remoteUrl: "https://youtu.be/abcdefghijk" },
+    ]);
+  });
+  expect(mounted.result.current.derived.missingRequiredInputError).toBeNull();
+  await act(async () => { await mounted.result.current.actions.submitMedia("validate"); });
+  const requestCall = fetchMock.mock.calls.at(-1) as unknown as [string, { body: FormData }];
+  const manifest = JSON.parse(String(requestCall[1].body.get("attachment_manifest")));
+  expect(manifest.map((item: { id: string }) => item.id)).toEqual(["second", "first", "clip"]);
+  expect(manifest[2].url).toBe("https://youtu.be/abcdefghijk");
+  mounted.unmount();
+  const restored = renderHook(() => useComposer([], [nb3]));
+  await waitFor(() => expect(restored.result.current.state.attachments).toHaveLength(3));
+  expect(restored.result.current.state.attachments.map(({ id }) => id)).toEqual(["second", "first", "clip"]);
+  expect(restored.result.current.state.attachments[2].remoteUrl).toBe("https://youtu.be/abcdefghijk");
 });

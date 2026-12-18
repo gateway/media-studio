@@ -7,6 +7,7 @@ import "./studio-browsers.css";
 import "./studio-reference-library.css";
 import "./studio-inspector.css";
 import "./studio-image-editor.css";
+import "./studio-layer-editor.css";
 import "./studio-enhancement.css";
 import "./studio-mobile-navigation.css";
 

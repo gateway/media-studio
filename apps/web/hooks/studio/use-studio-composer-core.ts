@@ -1,5 +1,7 @@
+import { editorReferenceReplacement, editorModelSelection } from "@/lib/studio-edited-reference";
+import { studioLayerComposerAction } from "./use-studio-layer-composer";
+import { useStudioComposerModelSelection } from "@/hooks/studio/use-studio-composer-model-selection";
 import { useEffect, useMemo, useRef, useState } from "react";
-
 import type { AttachmentRecord, ComposerStatusMessage } from "@/lib/media-studio-contract";
 import {
   buildChoiceList,
@@ -56,8 +58,9 @@ import {
   studioRequiredInputError,
   seedanceInputError,
 } from "@/lib/studio-composer-requirements";
+import { isPromptlessUpscale } from "@/lib/studio-upscale";
 import { insertStudioPromptSnippet } from "@/lib/studio-prompt-snippets";
-import { resolveStudioComposerInputRail } from "@/lib/studio-model-support";
+import { resolveStudioComposerInputRail, supportsStillVideoReferences } from "@/lib/studio-model-support";
 import { studioStillFormat } from "@/lib/studio-output";
 import { useStudioAttachments } from "@/hooks/studio/use-studio-attachments";
 import { useStudioComposerDraftEffects } from "@/hooks/studio/use-studio-composer-draft-effects";
@@ -77,6 +80,8 @@ import type {
   MediaQueueSettings,
   MediaSystemPrompt,
 } from "@/lib/types";
+import { segmentComposerRail, segmentInputError } from "@/lib/studio-segment";
+import { isSingleJobImageTool, layerInputError, singleJobOutputCount } from "@/lib/studio-layers";
 
 function selectComposerAttachmentList<T>(seedance: boolean, dedicated: T, standard: T) {
   return seedance ? dedicated : standard;
@@ -329,10 +334,11 @@ export function useStudioComposer({
     1,
     queueSettings?.max_concurrent_jobs ?? 10,
   );
-  const modelMaxOutputs = Math.max(
+  const promptlessUpscale = isPromptlessUpscale(modelKey);
+  const modelMaxOutputs = singleJobOutputCount(modelKey, Math.max(
     1,
     currentQueuePolicy?.max_outputs_per_run ?? 1,
-  );
+  ));
   const rawMaxImageInputs = modelInputLimit(currentModel, "image_inputs");
   const maxVideoInputs = modelInputLimit(currentModel, "video_inputs");
   const maxAudioInputs = modelInputLimit(currentModel, "audio_inputs");
@@ -530,7 +536,7 @@ export function useStudioComposer({
         model: currentModel,
         attachments,
         sourceAsset: currentSourceAsset,
-        optionValues,
+        optionValues: requestOptions,
         stagedImageCount,
         structuredPresetImageInputCount,
       }),
@@ -538,13 +544,13 @@ export function useStudioComposer({
       attachments,
       currentModel,
       currentSourceAsset,
-      optionValues,
+      requestOptions,
       stagedImageCount,
       structuredPresetImageInputCount,
       standardComposerLayout.slots,
     ],
   );
-  const missingRequiredInputError = pendingFileError ?? requiredInputError;
+  const missingRequiredInputError = pendingFileError ?? segmentInputError(currentModel, prompt, optionValues, attachments, currentSourceAsset, layerInputError(currentModel, prompt, requestOptions, attachments, currentSourceAsset, requiredInputError));
   const firstPresetSlotPreview =
     structuredPresetImageSlots
       .map((slot) => presetSlotStates[slot.key]?.previewUrl)
@@ -620,8 +626,8 @@ export function useStudioComposer({
       : null;
   const generateButtonLabel =
     busyState === "submit"
-      ? "Generating..."
-      : "Generate";
+      ? promptlessUpscale ? "Upscaling..." : "Generating..."
+      : promptlessUpscale ? "Upscale" : "Generate";
   const pricingHelperText = generatePriceLabel
     ? modelMaxOutputs > 1
       ? `Estimated Price shows the total for ${outputCount} output${outputCount === 1 ? "" : "s"}.`
@@ -636,7 +642,7 @@ export function useStudioComposer({
     ? Boolean(structuredPresetPromptPreview)
     : multiShotsEnabled
       ? multiShotScript.shots.length > 0 && !multiShotScriptError
-      : Boolean(prompt.trim());
+      : isSingleJobImageTool(modelKey) ? stagedImageCount === 1 : Boolean(prompt.trim());
   const canSubmit =
     busyState === "idle" &&
     !missingRequiredInputError &&
@@ -741,7 +747,6 @@ export function useStudioComposer({
     }, 4200);
   }, [busyState, formMessage, setFormMessage]);
 
-
   function updateOption(optionKey: string, value: unknown) {
     setOptionValues((current) => {
       const next = { ...current, [optionKey]: value };
@@ -796,16 +801,18 @@ export function useStudioComposer({
     setPresetSlotStates,
   });
 
-  const composerInputRail = resolveStudioComposerInputRail({
+  const composerInputRail = segmentComposerRail(currentModel, resolveStudioComposerInputRail({
     structuredPresetActive, seedanceComposer,
     standardComposerUsesExplicitSlots: standardComposerLayout.usesExplicitSlots,
     maxImageInputs, maxVideoInputs, maxAudioInputs,
-  });
+    stillVideoReferences: supportsStillVideoReferences(currentModel),
+  }));
   const imageGuidance = useStudioImageGuidance({
+    ...editorModelSelection(enabledModels, (key) => selectModel(key), optionValues, setModelKey, setOptionValues),
     orderedInputs: orderedImageInputs,
     attachments,
     model: currentModel,
-    output: requestOptions.output_format,
+    output: requestOptions.output_format, options: requestOptions, sourceIsVideo: sourceAssetIsVideo,
     enabled: composerInputRail === "multi-image",
     appliedSource: standardComposerValue(seedanceComposer, imageGuidanceTargetId),
     restoringAttachments: Boolean(pendingFileError),
@@ -814,14 +821,15 @@ export function useStudioComposer({
     setPrompt,
     retainAttachments,
     promoteOriginal,
+    replaceReference: editorReferenceReplacement(attachments, setAttachments, clearSourceAsset),
   });
   function clearStagedMedia() {
     setDraftAttachments([]);
     setSeedanceAttachments([]);
     clearSourceAsset();
   }
-
   function clearComposer() {
+    clearNb3ModeOptions();
     clearStagedMedia();
     clearPresetSlotStateValues();
     setPresetInputValues({});
@@ -837,17 +845,13 @@ export function useStudioComposer({
     setEnhanceError(null);
     setOpenPicker(null);
   }
-
-  function selectModel(value: string) {
-    setModelKey(value);
-    setOptionValues(
-      buildNormalizedStudioOptions(
-        models.find((model) => model.key === value) ?? null,
-        {},
-        null,
-      ),
-    );
-  }
+  const { selectModel, selectNb3Mode, clearNb3ModeOptions } = useStudioComposerModelSelection({
+    models: enabledModels, modelKey, optionValues, attachments, sourceAsset: currentSourceAsset,
+    setModelKey, setOptionValues, setValidation, setFormMessage, setOpenPicker,
+  });
+  const layerComposerAction = studioLayerComposerAction({ models: enabledModels,
+    draft: { ...composerState.values, attachments: ownedAttachments }, sourceAssetId, clearComposer,
+    setModelKey, setOptionValues, setAttachments: setDraftAttachments, setFormMessage, setPrompt, setAppliedSource: setImageGuidanceTargetId });
 
   function applyPresetSelection(
     value: string,
@@ -1146,7 +1150,9 @@ export function useStudioComposer({
       stagedAudioCount,
     },
     actions: {
+      layerComposerAction,
       setModelKey: selectModel,
+      selectNb3Mode,
       setSelectedPresetId,
       setSelectedPromptIds,
       setPrompt,

@@ -24,6 +24,7 @@ type PointerControls = {
   onCommit: (mark: Mark) => void;
   onZoom: (factor: number, anchor: Point) => void;
   onPan: (delta: Point) => void;
+  toLocal?: (point: Point) => Point;
 };
 
 function eventPoint(event: ViewportEvent): Point {
@@ -95,6 +96,7 @@ export function useStudioImageEditorPointer({
   onCommit,
   onZoom,
   onPan,
+  toLocal = (point) => point,
 }: PointerControls) {
   const points = useRef(new Map<number, Point>());
   const drawing = useRef<Mark | null>(null);
@@ -107,6 +109,7 @@ export function useStudioImageEditorPointer({
 
   function onPointerDown(event: ViewportEvent) {
     if (event.button !== 0) return;
+    event.currentTarget.focus?.({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = eventPoint(event);
     const pointers = points.current;
@@ -119,7 +122,7 @@ export function useStudioImageEditorPointer({
       onSelect(hitTest(point));
       return;
     }
-    const start = sourcePoint(point, transform);
+    const start = toLocal(sourcePoint(point, transform));
     if (withinImage(start, size)) setDrawing(startMark(settings, start));
   }
 
@@ -142,7 +145,7 @@ export function useStudioImageEditorPointer({
     points.current.set(event.pointerId, point);
     if (settings.tool === "pan") onPan(delta(point, previous));
     if (drawing.current && size) {
-      const end = clampToImage(sourcePoint(point, transform), size);
+      const end = clampToImage(toLocal(sourcePoint(point, transform)), size);
       setDrawing(extendMark(drawing.current, end));
     }
   }
@@ -151,7 +154,7 @@ export function useStudioImageEditorPointer({
     points.current.delete(event.pointerId);
     const mark = drawing.current;
     if (!mark || !size) return;
-    const end = clampToImage(sourcePoint(eventPoint(event), transform), size);
+    const end = clampToImage(toLocal(sourcePoint(eventPoint(event), transform)), size);
     setDrawing(null);
     onCommit(extendMark(mark, end));
   }
@@ -161,5 +164,11 @@ export function useStudioImageEditorPointer({
     setDrawing(null);
   }
 
-  return { draft, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
+  function cancel() {
+    const active = points.current.size > 0;
+    points.current.clear();
+    setDrawing(null);
+    return active;
+  }
+  return { draft, cancel, onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
 }

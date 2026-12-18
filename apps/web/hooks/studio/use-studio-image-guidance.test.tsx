@@ -93,7 +93,7 @@ describe("Studio image guidance", () => {
       ...props,
       model: { ...model, studio_image_guidance: undefined },
     });
-    expect(result.current.supportsEditor).toBe(false);
+    expect(result.current.supportsEditor).toBe(true);
   });
 
   it("saves the raw upload, restores its draft after reopen, and clears guidance without removing the original", async () => {
@@ -260,4 +260,151 @@ it("keeps newly applied image guidance when clearing a different draft finishes 
   expect(result.current.guidance).toEqual(secondDraft);
   await act(async () => finishClear());
   expect(result.current.guidance).toEqual(secondDraft);
+});
+
+it("revalidates NB3 selections on options, videos and reference count, and detaches on target replacement", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ draft: savedDraft })));
+  const target = { ...attachment, referenceId: "saved-scene" };
+  const props = { ...guideProps(), model: { ...model, key: "nano-banana-3", studio_image_guidance: { mask: [] } },
+    attachments: [target], orderedInputs: [{ source: "attachment" as const, attachment: target }],
+    appliedSource: "attachment:scene", options: { aspect_ratio: "auto", background: "auto" }, sourceIsVideo: false };
+  const { result, rerender } = renderHook(useStudioImageGuidance, { initialProps: props });
+  await act(async () => {});
+  expect(result.current.firstImage?.id).toBe("attachment:scene");
+  expect(result.current.guidance).toEqual(savedDraft);
+  expect(result.current.canMask).toBe(true);
+  expect(result.current.canMarkup).toBe(false);
+  expect(result.current.canSubmit(true)).toBe(true);
+  for (const [changes, message] of [
+    [{ options: { aspect_ratio: "16:9", background: "auto" } }, "Aspect ratio"],
+    [{ options: { aspect_ratio: "auto", background: "opaque" } }, "Background"],
+    [{ sourceIsVideo: true }, "video"],
+    [{ attachments: [...props.attachments, { ...attachment, id: "clip", kind: "videos" }] }, "video"],
+    [{ orderedInputs: Array.from({ length: 14 }, () => props.orderedInputs[0]) }, "1–13"],
+  ] as const) {
+    rerender({ ...props, ...changes } as typeof props);
+    expect(result.current.inputError).toContain(message);
+    expect(result.current.canSubmit(true)).toBe(false);
+  }
+  rerender({ ...props, orderedInputs: [{ source: "attachment", attachment: { ...target, id: "new-first" } }] });
+  expect(result.current.guidance).toBeNull();
+  expect(props.setAppliedSource).toHaveBeenCalledWith(null);
+});
+
+it("restores the entry model and options when an editor model change is discarded", () => {
+  const restoreModel = vi.fn();
+  const props = { ...guideProps(), originalOptions: { output_format: "png", quality: "high" }, restoreModel };
+  const { result, rerender } = renderHook(useStudioImageGuidance, { initialProps: props });
+  act(() => result.current.open(result.current.firstImage!));
+  rerender({ ...props, model: { ...model, key: "other-model" }, originalOptions: { output_format: "png", quality: "low" } });
+  act(() => result.current.cancel());
+  expect(restoreModel).toHaveBeenCalledWith(model.key, { output_format: "png", quality: "high" });
+  expect(props.setPrompt).toHaveBeenCalledWith("Existing instructions");
+});
+
+
+const brushModel = { ...model, key: "nano-banana-3", image_inputs: { required_max: 14 } };
+const brushDraft: ImageGuidance = { ...mask, mode: "markup" };
+it("stages Brush only after incompatible inputs are fixed and retains the editor through a failed save and retry", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ item: savedReference }))
+    .mockResolvedValueOnce(Response.json({ error: "Save failed. Try again." }, { status: 500 }))
+    .mockResolvedValueOnce(Response.json({ item: savedReference }))
+    .mockResolvedValueOnce(Response.json({ draft: { ...savedDraft, mode: "markup" } }));
+  vi.stubGlobal("fetch", fetch);
+  const props = { ...guideProps(), model: brushModel };
+  const hook = renderHook(useStudioImageGuidance, { initialProps: props });
+  const source = hook.result.current.firstImage!;
+  act(() => hook.result.current.open(source));
+  const extra = { ...attachment, id: "second" };
+  hook.rerender({ ...props, attachments: [attachment, extra], orderedInputs: [...props.orderedInputs, { source: "attachment", attachment: extra }] });
+  expect(hook.result.current.policy.markupRestriction).toContain("exactly one still image");
+  await act(async () => { await expect(hook.result.current.apply(brushDraft)).rejects.toThrow("Remove extra references"); });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(props.retainAttachments).not.toHaveBeenCalled();
+  expect(hook.result.current.source?.id).toBe(source.id);
+  hook.rerender(props);
+  await act(async () => { await expect(hook.result.current.apply(brushDraft)).rejects.toThrow("Save failed"); });
+  expect(hook.result.current.source?.id).toBe(source.id);
+  await act(async () => hook.result.current.apply(brushDraft));
+  expect(hook.result.current.source).toBeNull();
+  expect(props.setAppliedSource).toHaveBeenCalledWith(source.id);
+  expect(props.setPrompt).not.toHaveBeenCalled();
+  expect(fetch.mock.calls[3][1].body.get("mode")).toBe("markup");
+});
+
+it("rejects a changed Brush target before saving and keeps all extra references", async () => {
+  const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+  const props = { ...guideProps(), model: brushModel };
+  const hook = renderHook(useStudioImageGuidance, { initialProps: props });
+  act(() => hook.result.current.open(hook.result.current.firstImage!));
+  const replaced = { ...attachment, id: "other-scene" };
+  hook.rerender({ ...props, attachments: [replaced], orderedInputs: [{ source: "attachment", attachment: replaced }] });
+  await act(async () => { await expect(hook.result.current.apply(brushDraft)).rejects.toThrow("Image 1 changed"); });
+  expect(fetch).not.toHaveBeenCalled(); expect(props.retainAttachments).not.toHaveBeenCalled();
+});
+
+it("retains Brush across model choices and revalidates references, video and actual format rules", async () => {
+  const applied = { ...savedDraft, mode: "markup" };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ draft: applied })));
+  const existing = { ...attachment, file: null, referenceId: savedReference.reference_id, referenceRecord: { ...savedReference, original_filename: "scene.png" } };
+  const props = { ...guideProps(), model: brushModel, attachments: [existing], appliedSource: "attachment:scene", options: {} as Record<string, unknown>, sourceIsVideo: false,
+    orderedInputs: [{ source: "attachment" as const, attachment: existing }] };
+  const hook = renderHook(useStudioImageGuidance, { initialProps: props });
+  await act(async () => {});
+  expect(hook.result.current.guidance?.mode).toBe("markup");
+  expect(hook.result.current.canSubmit(true)).toBe(true);
+  hook.rerender({ ...props, options: { aspect_ratio: "16:9", background: "opaque" } });
+  expect(hook.result.current.canSubmit(true)).toBe(true);
+  hook.rerender({ ...props, sourceIsVideo: true });
+  expect(hook.result.current.inputError).toContain("Remove the video");
+  expect(hook.result.current.canSubmit(true)).toBe(false);
+  hook.rerender({ ...props, options: { background: "transparent" }, output: "jpeg" });
+  expect(hook.result.current.inputError).toContain("transparent output");
+  hook.rerender({ ...props, model: { ...model, image_inputs: { required_max: 14 } } });
+  expect(hook.result.current.guidance).toEqual(applied);
+  expect(hook.result.current.canSubmit(true)).toBe(true);
+  hook.rerender({ ...props, model: { ...brushModel, studio_image_guidance: { mask: [] } } });
+  expect(hook.result.current.incompatible).toBe(true);
+  hook.rerender(props);
+  expect(hook.result.current.guidance).toEqual(applied);
+  expect(hook.result.current.canSubmit(true)).toBe(true);
+});
+
+it.each([
+  ["scene.webp", "image/webp", { background: "opaque" }, "WebP references"],
+  ["scene.gif", "image/gif", {}, "still PNG"],
+] as const)("explains %s format restrictions before staging", (name, type, options, message) => {
+  const next = { ...attachment, file: new File(["test"], name, { type }) };
+  const props = { ...guideProps(), model: brushModel, options, attachments: [next], orderedInputs: [{ source: "attachment" as const, attachment: next }] };
+  const hook = renderHook(() => useStudioImageGuidance(props));
+  expect(hook.result.current.policy.markupRestriction).toContain(message);
+});
+
+
+it("explains Brush file size and reference capacity before staging", () => {
+  const large = new File(["small projection"], "scene.png", { type: "image/png" });
+  Object.defineProperty(large, "size", { value: 50 * 1024 ** 2 + 1 });
+  const next = { ...attachment, file: large };
+  const props = { ...guideProps(), model: brushModel, attachments: [next], orderedInputs: [{ source: "attachment" as const, attachment: next }] };
+  const hook = renderHook(useStudioImageGuidance, { initialProps: props });
+  expect(hook.result.current.policy.markupRestriction).toContain("50 MB");
+  hook.rerender({ ...props, model: { ...brushModel, image_inputs: { required_max: 1 } } });
+  expect(hook.result.current.policy.markupRestriction).toContain("no room for the marked copy");
+});
+
+
+it("uses retained reference size metadata when the local upload is no longer attached", () => {
+  const existing = { ...attachment, file: null, referenceId: savedReference.reference_id,
+    referenceRecord: { ...savedReference, original_filename: "large.png", file_size_bytes: 50 * 1024 ** 2 + 1 } };
+  const hook = renderHook(() => useStudioImageGuidance({ ...guideProps(), model: brushModel, attachments: [existing], orderedInputs: [{ source: "attachment", attachment: existing }] }));
+  expect(hook.result.current.policy.markupRestriction).toContain("50 MB");
+});
+
+
+it("uses actual reference MIME metadata instead of a misleading PNG filename for WebP rules", () => {
+  const existing = { ...attachment, file: null, referenceId: savedReference.reference_id,
+    referenceRecord: { ...savedReference, original_filename: "misnamed.png", mime_type: "image/webp" } };
+  const hook = renderHook(() => useStudioImageGuidance({ ...guideProps(), model: brushModel, options: { background: "opaque" },
+    attachments: [existing], orderedInputs: [{ source: "attachment", attachment: existing }] }));
+  expect(hook.result.current.policy.markupRestriction).toContain("WebP references");
 });

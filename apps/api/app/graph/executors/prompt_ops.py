@@ -10,6 +10,7 @@ from ..media_refs import graph_ref_path
 from ..prompt_provider_defaults import studio_default_prompt_provider_config
 from ..prompt_shaping import compact_storyboard_display_value
 from ..prompt_recipe_refs import (
+    enabled_prompt_recipe_variables,
     PROMPT_RECIPE_GENERIC_IMAGE_PORT,
     PROMPT_RECIPE_TYPED_IMAGE_ROLES,
     prompt_recipe_field_image_port_ids,
@@ -21,6 +22,7 @@ from ..prompt_recipe_refs import (
     prompt_recipe_reference_priority_rule,
     prompt_recipe_reference_role_block,
 )
+from ..field_values import dict_field as _dict_value
 from ..schemas import GraphOutputRef, GraphWorkflowNode
 from ..storyboard_sheet_spec import STORYBOARD_METADATA_DISPLAY_LIMITS, storyboard_sheet_spec_from_recipe_result
 from ..storyboard_metadata_preflight import (
@@ -120,16 +122,6 @@ def _text_value(ref: GraphOutputRef) -> str:
     if ref.kind == "value":
         return str(ref.value or "").strip()
     return ""
-
-
-def _dict_value(value: Any) -> Dict[str, Any]:
-    if isinstance(value, dict):
-        return value
-    if isinstance(value, str) and value.strip():
-        parsed = json.loads(value)
-        if isinstance(parsed, dict):
-            return parsed
-    return {}
 
 
 def _bounded_float(value: Any, *, fallback: float, minimum: float, maximum: float) -> float:
@@ -429,10 +421,7 @@ def _build_prompt_recipe_values(node: GraphWorkflowNode, recipe: Dict[str, Any],
     values["reference_priority_rule"] = reference_priority_rule
     values["reference_role_warnings"] = "\n".join(reference_role_warnings)
 
-    for variable in recipe.get("input_variables_json") or []:
-        key = str(variable.get("key") or "").strip()
-        if not key or not bool(variable.get("enabled", True)):
-            continue
+    for key, variable in enabled_prompt_recipe_variables(recipe):
         if key in values and prompt_recipe_field_input_kind(variable, key=key) == "image":
             supplemental_value = (
                 _recipe_text_input(node, context, key)
@@ -459,13 +448,7 @@ def _build_prompt_recipe_values(node: GraphWorkflowNode, recipe: Dict[str, Any],
         if not key:
             continue
         if key in values and prompt_recipe_field_input_kind(field, key=key) == "image":
-            typed_value = node.fields.get(key)
-            if typed_value is None or typed_value == "":
-                external_value = external_values.get(key)
-                if external_value is not None and external_value != "":
-                    typed_value = external_value
-            if typed_value is None or typed_value == "":
-                typed_value = field.get("default_value")
+            typed_value = _recipe_field_value(node.fields, external_values, field, key)
             supplemental_value = _stringify_prompt_value(typed_value)
             if supplemental_value:
                 values[key] = f"{values[key]}\nField text/notes: {supplemental_value}"
@@ -474,13 +457,7 @@ def _build_prompt_recipe_values(node: GraphWorkflowNode, recipe: Dict[str, Any],
         if connected_value:
             values[key] = connected_value
             continue
-        typed_value = node.fields.get(key)
-        if typed_value is None or typed_value == "":
-            external_value = external_values.get(key)
-            if external_value is not None and external_value != "":
-                typed_value = external_value
-        if typed_value is None or typed_value == "":
-            typed_value = field.get("default_value")
+        typed_value = _recipe_field_value(node.fields, external_values, field, key)
         string_value = _stringify_prompt_value(typed_value)
         if string_value:
             values[key] = string_value
@@ -490,6 +467,17 @@ def _build_prompt_recipe_values(node: GraphWorkflowNode, recipe: Dict[str, Any],
         if clean_key and clean_key not in values:
             values[clean_key] = _stringify_prompt_value(value)
     return values
+
+
+def _recipe_field_value(fields, external_values, field, key):
+    typed_value = fields.get(key)
+    if typed_value is None or typed_value == "":
+        external_value = external_values.get(key)
+        if external_value is not None and external_value != "":
+            typed_value = external_value
+    if typed_value is None or typed_value == "":
+        typed_value = field.get("default_value")
+    return typed_value
 
 
 def _render_prompt_recipe_template(template: str, values: Dict[str, str]) -> str:
@@ -1557,6 +1545,37 @@ class PromptConcatExecutor(GraphExecutor):
         return {"text": [GraphOutputRef(kind="value", value=separator.join(parts), metadata={"type": "text"})]}
 
 
+def _run_provider_chat(provider, *, messages, temperature, max_tokens, error_context, **response_options):
+    if str(provider["provider_kind"]) == "codex_local":
+        return enhancement_provider.run_codex_local_chat(
+            model_id=str(provider["provider_model_id"]), messages=messages,
+            error_context=error_context, **response_options,
+        )
+    return enhancement_provider.run_openai_compatible_chat(
+        provider_kind=str(provider["provider_kind"]), base_url=str(provider["provider_base_url"]),
+        api_key=str(provider["provider_api_key"] or ""), model_id=str(provider["provider_model_id"]),
+        messages=messages, temperature=temperature, max_tokens=max_tokens,
+        error_context=error_context, **response_options,
+    )
+
+
+def _prompt_provider_metadata(provider, result, *, has_image, temperature, max_tokens):
+    return {
+        "provider_kind": result.get("provider_kind") or provider["provider_kind"],
+        "provider_model_id": result.get("provider_model_id") or provider["provider_model_id"],
+        "has_image": has_image,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "runtime_defaults": "provider" if temperature is None and max_tokens is None else "overridden",
+        "warnings": result.get("warnings") if isinstance(result.get("warnings"), list) else [],
+    }
+
+
+def _record_prompt_provider_metrics(node, context, metadata):
+    for key in ("provider_kind", "provider_model_id", "has_image"):
+        context.record_node_metric(node, key, metadata[key])
+
+
 class PromptLlmExecutor(GraphExecutor):
     node_type = "prompt.llm"
 
@@ -1613,21 +1632,13 @@ class PromptLlmExecutor(GraphExecutor):
             task_mode=mode,
         )
         metadata = {
+            **_prompt_provider_metadata(provider, result, has_image=bool(image_paths), temperature=temperature, max_tokens=max_tokens),
             "type": "json",
-            "provider_kind": result.get("provider_kind") or provider["provider_kind"],
-            "provider_model_id": result.get("provider_model_id") or provider["provider_model_id"],
             "mode": mode,
-            "has_image": bool(image_paths),
             "user_prompt_chars": len(user_prompt),
             "system_prompt_chars": len(system_prompt),
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-            "runtime_defaults": "provider" if temperature is None and max_tokens is None else "overridden",
-            "warnings": result.get("warnings") if isinstance(result.get("warnings"), list) else [],
         }
-        context.record_node_metric(node, "provider_kind", metadata["provider_kind"])
-        context.record_node_metric(node, "provider_model_id", metadata["provider_model_id"])
-        context.record_node_metric(node, "has_image", metadata["has_image"])
+        _record_prompt_provider_metrics(node, context, metadata)
         return {
             "text": [GraphOutputRef(kind="value", value=generated_text, metadata={"type": "text", "source": "prompt.llm"})],
             "metadata": [GraphOutputRef(kind="value", media_type="json", value=metadata, metadata={"type": "json"})],
@@ -1663,23 +1674,10 @@ class PromptImageAnalyzerExecutor(GraphExecutor):
             system_prompt=system_prompt,
             analysis_goal=analysis_goal,
         )
-        if str(provider["provider_kind"]) == "codex_local":
-            result = enhancement_provider.run_codex_local_chat(
-                model_id=str(provider["provider_model_id"]),
-                messages=messages,
-                error_context="image analyzer",
-            )
-        else:
-            result = enhancement_provider.run_openai_compatible_chat(
-                provider_kind=str(provider["provider_kind"]),
-                base_url=str(provider["provider_base_url"]),
-                api_key=str(provider["provider_api_key"] or ""),
-                model_id=str(provider["provider_model_id"]),
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                error_context="image analyzer",
-            )
+        result = _run_provider_chat(
+            provider, messages=messages, temperature=temperature, max_tokens=max_tokens,
+            error_context="image analyzer",
+        )
         generated_text = str(result.get("generated_text") or "").strip()
         if not generated_text:
             raise ValueError("Image Analyzer returned empty text.")
@@ -1692,22 +1690,14 @@ class PromptImageAnalyzerExecutor(GraphExecutor):
             task_mode=mode,
         )
         payload = {
+            **_prompt_provider_metadata(provider, result, has_image=True, temperature=temperature, max_tokens=max_tokens),
             "type": "image_analysis",
             "mode": mode,
             "raw_text": generated_text,
             "final_text": generated_text,
-            "provider_kind": result.get("provider_kind") or provider["provider_kind"],
-            "provider_model_id": result.get("provider_model_id") or provider["provider_model_id"],
-            "has_image": True,
             "analysis_goal": analysis_goal,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-            "runtime_defaults": "provider" if temperature is None and max_tokens is None else "overridden",
-            "warnings": result.get("warnings") if isinstance(result.get("warnings"), list) else [],
         }
-        context.record_node_metric(node, "provider_kind", payload["provider_kind"])
-        context.record_node_metric(node, "provider_model_id", payload["provider_model_id"])
-        context.record_node_metric(node, "has_image", True)
+        _record_prompt_provider_metrics(node, context, payload)
         return {
             "text": [GraphOutputRef(kind="value", value=generated_text, metadata={"type": "text", "source": "prompt.image_analyzer", "mode": mode})],
             "result": [GraphOutputRef(kind="value", media_type="json", value=payload, metadata={"type": "json"})],
@@ -1738,23 +1728,10 @@ class PromptRecipeExecutor(GraphExecutor):
             provider = _provider_config(node, has_image=True)
             temperature = _bounded_float(node.fields.get("temperature"), fallback=float((recipe.get("default_options_json") or {}).get("temperature") or 0.35), minimum=0, maximum=2)
             max_tokens = _bounded_int(node.fields.get("max_tokens"), fallback=int((recipe.get("default_options_json") or {}).get("max_output_tokens") or 1600), minimum=64, maximum=4000)
-            if str(provider["provider_kind"]) == "codex_local":
-                analysis = enhancement_provider.run_codex_local_chat(
-                    model_id=str(provider["provider_model_id"]),
-                    messages=_analysis_messages(image_paths, analysis_prompt),
-                    error_context="prompt recipe image analysis",
-                )
-            else:
-                analysis = enhancement_provider.run_openai_compatible_chat(
-                    provider_kind=str(provider["provider_kind"]),
-                    base_url=str(provider["provider_base_url"]),
-                    api_key=str(provider["provider_api_key"] or ""),
-                    model_id=str(provider["provider_model_id"]),
-                    messages=_analysis_messages(image_paths, analysis_prompt),
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    error_context="prompt recipe image analysis",
-                )
+            analysis = _run_provider_chat(
+                provider, messages=_analysis_messages(image_paths, analysis_prompt), temperature=temperature, max_tokens=max_tokens,
+                error_context="prompt recipe image analysis",
+            )
             _record_llm_usage_metric(
                 context,
                 node,
@@ -1793,25 +1770,10 @@ class PromptRecipeExecutor(GraphExecutor):
             if str(recipe.get("output_format") or "") in PROMPT_RECIPE_STRUCTURED_FORMATS or str(recipe.get("output_format") or "") in PROMPT_RECIPE_JSON_OPTIONAL_FORMATS
             else None
         )
-        if str(provider["provider_kind"]) == "codex_local":
-            result = enhancement_provider.run_codex_local_chat(
-                model_id=str(provider["provider_model_id"]),
-                messages=messages,
-                response_format=response_format,
-                error_context="prompt recipe execution",
-            )
-        else:
-            result = enhancement_provider.run_openai_compatible_chat(
-                provider_kind=str(provider["provider_kind"]),
-                base_url=str(provider["provider_base_url"]),
-                api_key=str(provider["provider_api_key"] or ""),
-                model_id=str(provider["provider_model_id"]),
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                response_format=response_format,
-                error_context="prompt recipe execution",
-            )
+        result = _run_provider_chat(
+            provider, messages=messages, temperature=temperature, max_tokens=max_tokens,
+            error_context="prompt recipe execution", response_format=response_format,
+        )
         _record_llm_usage_metric(
             context,
             node,

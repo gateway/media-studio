@@ -188,7 +188,7 @@ class ImageSlotConfig(BaseModel):
     required: bool = False
 
 
-class PresetUpsertRequest(BaseModel):
+class _PresetMetadataFields(BaseModel):
     key: str
     label: str
     description: Optional[str] = None
@@ -197,6 +197,15 @@ class PresetUpsertRequest(BaseModel):
     model_key: Optional[str] = None
     source_kind: str = "custom"
     base_builtin_key: Optional[str] = None
+    requires_image: bool = False
+    requires_video: bool = False
+    requires_audio: bool = False
+    thumbnail_path: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    priority: int = 100
+
+
+class _PresetContentFields(_PresetMetadataFields):
     applies_to_models: List[str] = Field(default_factory=list)
     applies_to_models_json: List[str] = Field(default_factory=list)
     applies_to_task_modes: List[str] = Field(default_factory=list)
@@ -205,19 +214,16 @@ class PresetUpsertRequest(BaseModel):
     applies_to_input_patterns_json: List[str] = Field(default_factory=list)
     prompt_template: Optional[str] = None
     system_prompt_template: Optional[str] = None
-    system_prompt_ids: List[str] = Field(default_factory=list)
     default_options_json: Dict[str, Any] = Field(default_factory=dict)
     rules_json: Dict[str, Any] = Field(default_factory=dict)
-    requires_image: bool = False
-    requires_video: bool = False
-    requires_audio: bool = False
     input_schema_json: List[Dict[str, Any]] = Field(default_factory=list)
     input_slots_json: List[Dict[str, Any]] = Field(default_factory=list)
-    thumbnail_path: Optional[str] = None
-    thumbnail_url: Optional[str] = None
     notes: Optional[str] = None
+
+
+class PresetUpsertRequest(_PresetContentFields):
+    system_prompt_ids: List[str] = Field(default_factory=list)
     version: str = "v1"
-    priority: int = 100
 
     @model_validator(mode="after")
     def validate_fixed_prompt(self):
@@ -240,37 +246,10 @@ class PresetUpsertRequest(BaseModel):
         return merged
 
 
-class PresetRecord(BaseModel):
+class PresetRecord(_PresetContentFields):
     preset_id: str
-    key: str
-    label: str
-    description: Optional[str] = None
-    category: str = "general"
-    status: str = "active"
-    model_key: Optional[str] = None
-    source_kind: str = "custom"
-    base_builtin_key: Optional[str] = None
-    applies_to_models: List[str] = Field(default_factory=list)
-    applies_to_models_json: List[str] = Field(default_factory=list)
-    applies_to_task_modes: List[str] = Field(default_factory=list)
-    applies_to_task_modes_json: List[str] = Field(default_factory=list)
-    applies_to_input_patterns: List[str] = Field(default_factory=list)
-    applies_to_input_patterns_json: List[str] = Field(default_factory=list)
-    prompt_template: Optional[str] = None
-    system_prompt_template: Optional[str] = None
     system_prompt_ids_json: List[str] = Field(default_factory=list)
-    default_options_json: Dict[str, Any] = Field(default_factory=dict)
-    rules_json: Dict[str, Any] = Field(default_factory=dict)
-    requires_image: bool = False
-    requires_video: bool = False
-    requires_audio: bool = False
-    input_schema_json: List[Dict[str, Any]] = Field(default_factory=list)
-    input_slots_json: List[Dict[str, Any]] = Field(default_factory=list)
-    thumbnail_path: Optional[str] = None
-    thumbnail_url: Optional[str] = None
-    notes: Optional[str] = None
     version: Optional[str] = None
-    priority: int = 100
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
@@ -302,26 +281,12 @@ class PresetListResponse(BaseModel):
     next_offset: Optional[int] = None
 
 
-class PresetSummaryRecord(BaseModel):
+class PresetSummaryRecord(_PresetMetadataFields):
     preset_id: str
-    key: str
-    label: str
-    description: Optional[str] = None
-    category: str = "general"
-    status: str = "active"
-    model_key: Optional[str] = None
-    source_kind: str = "custom"
-    base_builtin_key: Optional[str] = None
     applies_to_models: List[str] = Field(default_factory=list, validation_alias="applies_to_models_json")
     applies_to_task_modes: List[str] = Field(default_factory=list, validation_alias="applies_to_task_modes_json")
     applies_to_input_patterns: List[str] = Field(default_factory=list, validation_alias="applies_to_input_patterns_json")
-    requires_image: bool = False
-    requires_video: bool = False
-    requires_audio: bool = False
-    thumbnail_path: Optional[str] = None
-    thumbnail_url: Optional[str] = None
     version: Optional[str] = None
-    priority: int = 100
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
     input_schema_count: int = 0
@@ -371,7 +336,18 @@ class PromptRecipeImageInputConfig(BaseModel):
     reference_roles: List[str] = Field(default_factory=list)
 
 
-class PromptRecipeUpsertRequest(BaseModel):
+_PROMPT_RECIPE_ALIASES = (
+    ("output_contract", "output_contract_json", dict),
+    ("input_variables", "input_variables_json", list),
+    ("custom_fields", "custom_fields_json", list),
+    ("image_input", "image_input_json", dict),
+    ("validation_warnings", "validation_warnings_json", list),
+    ("default_options", "default_options_json", dict),
+    ("rules", "rules_json", dict),
+)
+
+
+class _PromptRecipeFields(BaseModel):
     key: str
     label: str
     description: Optional[str] = ""
@@ -383,12 +359,6 @@ class PromptRecipeUpsertRequest(BaseModel):
     output_format: str = "single_prompt"
     output_contract_json: Dict[str, Any] = Field(default_factory=dict)
     output_contract: Dict[str, Any] = Field(default_factory=dict)
-    input_variables_json: List[PromptRecipeVariable] = Field(default_factory=list)
-    input_variables: List[PromptRecipeVariable] = Field(default_factory=list)
-    custom_fields_json: List[PromptRecipeCustomField] = Field(default_factory=list)
-    custom_fields: List[PromptRecipeCustomField] = Field(default_factory=list)
-    image_input_json: PromptRecipeImageInputConfig = Field(default_factory=PromptRecipeImageInputConfig)
-    image_input: Optional[PromptRecipeImageInputConfig] = None
     validation_warnings_json: List[str] = Field(default_factory=list)
     validation_warnings: List[str] = Field(default_factory=list)
     default_options_json: Dict[str, Any] = Field(default_factory=dict)
@@ -399,8 +369,17 @@ class PromptRecipeUpsertRequest(BaseModel):
     thumbnail_url: Optional[str] = None
     notes: Optional[str] = ""
     source_kind: str = "custom"
-    version: str = "1"
     priority: int = 0
+
+
+class PromptRecipeUpsertRequest(_PromptRecipeFields):
+    input_variables_json: List[PromptRecipeVariable] = Field(default_factory=list)
+    input_variables: List[PromptRecipeVariable] = Field(default_factory=list)
+    custom_fields_json: List[PromptRecipeCustomField] = Field(default_factory=list)
+    custom_fields: List[PromptRecipeCustomField] = Field(default_factory=list)
+    image_input_json: PromptRecipeImageInputConfig = Field(default_factory=PromptRecipeImageInputConfig)
+    image_input: Optional[PromptRecipeImageInputConfig] = None
+    version: str = "1"
 
     @model_validator(mode="before")
     @classmethod
@@ -408,16 +387,7 @@ class PromptRecipeUpsertRequest(BaseModel):
         if not isinstance(data, dict):
             return data
         merged = dict(data)
-        alias_pairs = (
-            ("output_contract", "output_contract_json"),
-            ("input_variables", "input_variables_json"),
-            ("custom_fields", "custom_fields_json"),
-            ("image_input", "image_input_json"),
-            ("validation_warnings", "validation_warnings_json"),
-            ("default_options", "default_options_json"),
-            ("rules", "rules_json"),
-        )
-        for alias, json_name in alias_pairs:
+        for alias, json_name, _container in _PROMPT_RECIPE_ALIASES:
             if json_name not in merged and alias in merged:
                 merged[json_name] = merged[alias]
             if alias not in merged and json_name in merged:
@@ -425,37 +395,15 @@ class PromptRecipeUpsertRequest(BaseModel):
         return merged
 
 
-class PromptRecipeRecord(BaseModel):
+class PromptRecipeRecord(_PromptRecipeFields):
     recipe_id: str
-    key: str
-    label: str
-    description: Optional[str] = ""
-    category: str
-    status: str = "active"
-    system_prompt_template: str
-    image_analysis_prompt: Optional[str] = ""
-    user_prompt_placeholder: str = "{{user_prompt}}"
-    output_format: str = "single_prompt"
-    output_contract_json: Dict[str, Any] = Field(default_factory=dict)
-    output_contract: Dict[str, Any] = Field(default_factory=dict)
     input_variables_json: List[Dict[str, Any]] = Field(default_factory=list)
     input_variables: List[Dict[str, Any]] = Field(default_factory=list)
     custom_fields_json: List[Dict[str, Any]] = Field(default_factory=list)
     custom_fields: List[Dict[str, Any]] = Field(default_factory=list)
     image_input_json: Dict[str, Any] = Field(default_factory=dict)
     image_input: Dict[str, Any] = Field(default_factory=dict)
-    validation_warnings_json: List[str] = Field(default_factory=list)
-    validation_warnings: List[str] = Field(default_factory=list)
-    default_options_json: Dict[str, Any] = Field(default_factory=dict)
-    default_options: Dict[str, Any] = Field(default_factory=dict)
-    rules_json: Dict[str, Any] = Field(default_factory=dict)
-    rules: Dict[str, Any] = Field(default_factory=dict)
-    thumbnail_path: Optional[str] = None
-    thumbnail_url: Optional[str] = None
-    notes: Optional[str] = ""
-    source_kind: str = "custom"
     version: Optional[str] = None
-    priority: int = 0
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
@@ -465,19 +413,10 @@ class PromptRecipeRecord(BaseModel):
         if not isinstance(data, dict):
             return data
         merged = dict(data)
-        alias_pairs = (
-            ("output_contract", "output_contract_json"),
-            ("input_variables", "input_variables_json"),
-            ("custom_fields", "custom_fields_json"),
-            ("image_input", "image_input_json"),
-            ("validation_warnings", "validation_warnings_json"),
-            ("default_options", "default_options_json"),
-            ("rules", "rules_json"),
-        )
-        for alias, json_name in alias_pairs:
+        for alias, json_name, container in _PROMPT_RECIPE_ALIASES:
             value = merged.get(alias) if alias in merged else merged.get(json_name)
             if value is None:
-                value = [] if json_name in {"input_variables_json", "custom_fields_json", "validation_warnings_json"} else {}
+                value = container()
             merged[alias] = value
             merged[json_name] = value
         return merged
@@ -500,7 +439,7 @@ class PromptRecipeDraftResponse(BaseModel):
     drafting_model: Dict[str, str] = Field(default_factory=dict)
 
 
-class SystemPromptUpsertRequest(BaseModel):
+class _SystemPromptFields(BaseModel):
     key: str
     label: str
     status: str = "active"
@@ -511,58 +450,46 @@ class SystemPromptUpsertRequest(BaseModel):
     applies_to_input_patterns_json: List[str] = Field(default_factory=list)
 
 
-class SystemPromptRecord(BaseModel):
+class SystemPromptUpsertRequest(_SystemPromptFields):
+    pass
+
+
+class SystemPromptRecord(_SystemPromptFields):
     prompt_id: str
-    key: str
-    label: str
-    status: str = "active"
-    content: str
-    role_tag: Optional[str] = None
-    applies_to_models_json: List[str] = Field(default_factory=list)
-    applies_to_task_modes_json: List[str] = Field(default_factory=list)
-    applies_to_input_patterns_json: List[str] = Field(default_factory=list)
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
 
-class EnhancementConfigUpsertRequest(BaseModel):
+class _PublicProviderConfigFields(BaseModel):
+    provider_label: Optional[str] = None
+    provider_model_id: Optional[str] = None
+    provider_status: Optional[str] = None
+    provider_last_tested_at: Optional[str] = None
+    provider_capabilities_json: Dict[str, Any] = Field(default_factory=dict)
+
+
+class _EnhancementConfigFields(_PublicProviderConfigFields):
     model_key: str
     label: str
     helper_profile: Optional[str] = None
     provider_kind: str = "builtin"
-    provider_label: Optional[str] = None
-    provider_model_id: Optional[str] = None
-    provider_api_key: Optional[str] = None
-    provider_base_url: Optional[str] = None
     provider_supports_images: bool = False
-    provider_status: Optional[str] = None
-    provider_last_tested_at: Optional[str] = None
-    provider_capabilities_json: Dict[str, Any] = Field(default_factory=dict)
     system_prompt: Optional[str] = None
     image_analysis_prompt: Optional[str] = None
     supports_text_enhancement: bool = True
     supports_image_analysis: bool = False
 
 
-class EnhancementConfigRecord(BaseModel):
+class EnhancementConfigUpsertRequest(_EnhancementConfigFields):
+    provider_api_key: Optional[str] = None
+    provider_base_url: Optional[str] = None
+
+
+class EnhancementConfigRecord(_EnhancementConfigFields):
     config_id: str
-    model_key: str
-    label: str
-    helper_profile: Optional[str] = None
-    provider_kind: str = "builtin"
-    provider_label: Optional[str] = None
-    provider_model_id: Optional[str] = None
     provider_api_key_configured: bool = False
     provider_base_url_configured: bool = False
     provider_credential_source: Optional[str] = None
-    provider_supports_images: bool = False
-    provider_status: Optional[str] = None
-    provider_last_tested_at: Optional[str] = None
-    provider_capabilities_json: Dict[str, Any] = Field(default_factory=dict)
-    system_prompt: Optional[str] = None
-    image_analysis_prompt: Optional[str] = None
-    supports_text_enhancement: bool = True
-    supports_image_analysis: bool = False
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
@@ -599,34 +526,22 @@ class EnhancementProviderProbeResponse(BaseModel):
     available_models: List[EnhancementProviderModel] = Field(default_factory=list)
 
 
-class PromptRecipeDraftingConfigUpsertRequest(BaseModel):
+class _DraftingConfigFields(_PublicProviderConfigFields):
     enabled: bool = True
     provider_kind: str = "codex_local"
-    provider_label: Optional[str] = None
-    provider_model_id: Optional[str] = None
-    provider_base_url: Optional[str] = None
     provider_supports_images: bool = True
-    provider_status: Optional[str] = None
-    provider_last_tested_at: Optional[str] = None
-    provider_capabilities_json: Dict[str, Any] = Field(default_factory=dict)
     temperature: float = 0.2
     max_tokens: int = 1800
 
 
-class PromptRecipeDraftingConfigRecord(BaseModel):
+class PromptRecipeDraftingConfigUpsertRequest(_DraftingConfigFields):
+    provider_base_url: Optional[str] = None
+
+
+class PromptRecipeDraftingConfigRecord(_DraftingConfigFields):
     config_key: str
-    enabled: bool = True
-    provider_kind: str = "codex_local"
-    provider_label: Optional[str] = None
-    provider_model_id: Optional[str] = None
     provider_base_url_configured: bool = False
     provider_credential_source: Optional[str] = None
-    provider_supports_images: bool = True
-    provider_status: Optional[str] = None
-    provider_last_tested_at: Optional[str] = None
-    provider_capabilities_json: Dict[str, Any] = Field(default_factory=dict)
-    temperature: float = 0.2
-    max_tokens: int = 1800
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
@@ -699,7 +614,7 @@ class ExternalLlmUsageSummaryResponse(BaseModel):
     generated_at: Optional[str] = None
 
 
-class PromptContextRequest(BaseModel):
+class _ModelMediaRequestFields(BaseModel):
     model_key: str
     task_mode: Optional[str] = None
     prompt: Optional[str] = None
@@ -707,6 +622,9 @@ class PromptContextRequest(BaseModel):
     videos: List[MediaRefInput] = Field(default_factory=list)
     audios: List[MediaRefInput] = Field(default_factory=list)
     options: Dict[str, Any] = Field(default_factory=dict)
+
+
+class PromptContextRequest(_ModelMediaRequestFields):
     prompt_profile_key: Optional[str] = None
     system_prompt_override: Optional[str] = None
 
@@ -724,14 +642,7 @@ class StudioImageGuidanceInput(BaseModel):
     revision: str = Field(pattern=STUDIO_GUIDANCE_REVISION_PATTERN)
 
 
-class ValidateRequest(BaseModel):
-    model_key: str
-    task_mode: Optional[str] = None
-    prompt: Optional[str] = None
-    images: List[MediaRefInput] = Field(default_factory=list)
-    videos: List[MediaRefInput] = Field(default_factory=list)
-    audios: List[MediaRefInput] = Field(default_factory=list)
-    options: Dict[str, Any] = Field(default_factory=dict)
+class ValidateRequest(_ModelMediaRequestFields):
     preset_id: Optional[str] = None
     callback_url: Optional[str] = None
     preset_text_values: Dict[str, str] = Field(default_factory=dict)
@@ -948,6 +859,7 @@ class JobEventRecord(BaseModel):
 
 
 class AssetRecord(BaseModel):
+    display_label: Optional[str] = None
     asset_id: str
     job_id: str
     project_id: Optional[str] = None

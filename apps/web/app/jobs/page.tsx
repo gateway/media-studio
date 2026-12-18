@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 import { ChevronDown, Coins, LoaderCircle } from "lucide-react";
 
 import { JobsLiveRefresh } from "@/app/jobs/jobs-live-refresh";

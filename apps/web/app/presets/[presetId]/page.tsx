@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 import { notFound } from "next/navigation";
 
 import { MediaPresetEditorScreen } from "@/components/media-preset-editor-screen";

@@ -1,4 +1,9 @@
 "use client";
+import { nb3ComposerModelChoices, nb3ComposerOptions, nb3ComposerLabel, nb3ComposerSelectedValue, nb3ComposerOptionEntries } from "@/lib/studio-nb3-composer";
+import { OrderedTextList } from "@/components/studio/ordered-text-list";
+import { orderedTextRules } from "@/lib/studio-ordered-text";
+import { SEGMENT_MODEL, segmentImageCount } from "@/lib/studio-segment";
+import { isLayerDecomposition, layerEstimateText } from "@/lib/studio-layers";
 
 import {
   ChevronDown,
@@ -19,6 +24,7 @@ import { useId, useState, type ReactElement } from "react";
 
 import { AdminToggle } from "@/components/admin-controls";
 import { Button } from "@/components/ui/button";
+import { ControlTooltip } from "@/components/ui/control-tooltip";
 import { isSeedanceModel } from "@/lib/seedance-model";
 import { PillSelect, type PillSelectChoice } from "@/components/ui/pill-select";
 import {
@@ -80,26 +86,27 @@ export function StudioComposerOutputPicker({
 }) {
   const groups = studioOutputGroups(entries);
   if (groups.length <= 1) return null;
+  return <StudioComposerChoiceSwitch label="Output" choices={groups.map(({ key, label, formats }) => ({
+    key, label, selected: formats.includes(String(value)),
+    disabled: outputBlockedByGuidance(excludedFormats, formats),
+    title: outputBlockedByGuidance(excludedFormats, formats) ? "Clear selection to change output" : undefined,
+    onSelect: () => onSelect(formats.find((format) => format === stillFormat) ?? formats[0]),
+  }))} />;
+}
+
+export function StudioComposerChoiceSwitch({ label, choices }: {
+  label: string;
+  choices: Array<{ key: string; label: string; icon?: LucideIcon; selected: boolean;
+    disabled?: boolean; title?: string; onSelect: () => void }>;
+}) {
   return (
-    <div className="studio-composer-output-picker" role="group" aria-label="Output">
-      {groups.map(({ key, label, formats }) => (
-        <Button
-          key={key}
-          appearance="admin"
-          variant="ghost"
-          aria-pressed={formats.includes(String(value))}
-          disabled={outputBlockedByGuidance(excludedFormats, formats)}
-          title={
-            outputBlockedByGuidance(excludedFormats, formats)
-              ? "Clear selection to change output"
-              : undefined
-          }
-          onClick={() => {
-            if (formats.includes(String(value))) return;
-            onSelect(formats.find((format) => format === stillFormat) ?? formats[0]);
-          }}
-        >
-          {label}
+    <div className="studio-composer-output-picker" role="group" aria-label={label}>
+      {choices.map(({ key, label, icon: Icon, selected, disabled, title, onSelect }) => (
+        <Button key={key} appearance="admin" variant="ghost" aria-label={label}
+          aria-pressed={selected} disabled={disabled} title={title} className={Icon ? "relative" : undefined}
+          onClick={() => { if (!selected) onSelect(); }}>
+          {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : label}
+          {Icon && <ControlTooltip>{label}</ControlTooltip>}
         </Button>
       ))}
     </div>
@@ -140,7 +147,8 @@ export function StudioComposerModelPicker({
   onSelect: (value: string) => void;
 }) {
   if (structuredPresetActive && presetModelChoices.length <= 1) return null;
-  const modelLabel = studioComposerModelLabel(model?.label);
+  const modelLabel = nb3ComposerLabel(modelKey, studioComposerModelLabel(model?.label));
+  const pickerChoices = nb3ComposerModelChoices(structuredPresetActive ? presetModelChoices : choices);
   const label = leading
     ? modelLabel.replace(
         / (image to image|text to image)$/i,
@@ -162,9 +170,9 @@ export function StudioComposerModelPicker({
       className={
         label === modelLabel ? undefined : "studio-model-picker-with-mode"
       }
-      selectedValue={modelKey}
+      selectedValue={nb3ComposerSelectedValue(modelKey, pickerChoices)}
       menuTitle="Model"
-      choices={structuredPresetActive ? presetModelChoices : choices}
+      choices={pickerChoices}
       selectedChoiceFirst={false}
       onSelect={onSelect}
     />
@@ -280,6 +288,7 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
         ) : null}
 
         <StudioComposerOptionFields {...props} output={output} />
+        <StudioLayerEstimate modelKey={props.modelKey} options={props.optionValues} />
       </div>
       <StudioComposerEstimate
         show={showEstimate}
@@ -313,6 +322,16 @@ export function StudioComposerControls(props: StudioComposerControlsProps) {
   );
 }
 
+function StudioLayerEstimate({ modelKey, options }: { modelKey: string; options: Record<string, unknown> }) {
+  if (modelKey === SEGMENT_MODEL) return <p className="w-full text-sm text-[var(--text-muted)]" role="status">
+    {segmentImageCount(options)} transparent cutout{segmentImageCount(options) === 1 ? "" : "s"}. Name objects, mark them with Rectangle or Ellipse, or do both. Marks are sent in red.
+    {options.placement === "centered" ? " Centered cutouts may crop or redraw objects." : " Original position keeps alignment after scaling to the source."}
+  </p>;
+  if (!isLayerDecomposition(modelKey)) return null;
+  const text = layerEstimateText(nb3ComposerOptions(modelKey, options));
+  return text ? <p className="w-full text-sm text-[var(--text-muted)]" role="status">{text}</p> : null;
+}
+
 type OutputSelection = ReturnType<typeof studioOutputSelection>;
 
 function StudioComposerOptionFields(props: StudioComposerControlsProps & { output: OutputSelection }) {
@@ -339,7 +358,7 @@ function buildComposerOptionFields({
   const secondary: Array<{
     key: string; label: string; icon: LucideIcon; checked: boolean;
   }> = [];
-  for (const [optionKey, schema] of composerOptionEntries(modelKey, compactOptionEntries)) {
+  for (const [optionKey, schema] of composerOptionEntries(modelKey, nb3ComposerOptionEntries(modelKey, compactOptionEntries))) {
     if (optionKey === "multi_shots" && MULTI_SHOT_MODEL_KEYS.has(modelKey)) continue;
     const value = optionValues[optionKey] ?? schema.default;
     const toggle = seedanceToggleControl(modelKey, optionKey, schema);
@@ -515,8 +534,8 @@ function StudioComposerOptionField({
 }) {
   const choices = composerFieldChoices(optionKey, schema, value, output.group);
   if (output.grouped && choices.length <= 1 && optionKey === "output_format") return null;
-  if (!choices.length && isComposerOptionInput(schema)) {
-    return <StudioOptionInput optionKey={optionKey} schema={schema} value={draftValue ?? value} onOptionChange={onOptionChange} />;
+  if (isComposerValueInput(schema, choices)) {
+    return <StudioComposerValueInput optionKey={optionKey} schema={schema} value={draftValue ?? value} onOptionChange={onOptionChange} />;
   }
   const selectedValue = serializeOptionChoice(value);
   const label = choiceControlLabel(modelKey, optionKey, schema, value, choices, output.grouped);
@@ -528,7 +547,7 @@ function StudioComposerOptionField({
       open={openPicker === optionKey}
       onToggle={() => onOpenPickerChange(openPicker === optionKey ? null : optionKey)}
       onClose={() => onOpenPickerChange(null)}
-      widthClassName={pickerWidth(optionKey)}
+      {...composerOptionPresentation(modelKey, optionKey)}
       icon={composerOptionIcon(modelKey, optionKey, value)}
       choiceIcon={(choice) => composerOptionIcon(modelKey, optionKey, parseOptionChoice(schema, choice.value))}
       className={pickerClassName}
@@ -541,6 +560,21 @@ function StudioComposerOptionField({
   );
 }
 
+function isComposerValueInput(schema: Record<string, unknown>, choices: PillSelectChoice[]) {
+  return schema.type === "string_list" || (!choices.length && isComposerOptionInput(schema));
+}
+
+function StudioComposerValueInput(props: React.ComponentProps<typeof StudioOptionInput>) {
+  if (props.schema.type === "string_list") return <OrderedTextList value={props.value} rules={orderedTextRules(props.schema)} onChange={(next) => props.onOptionChange(props.optionKey, next)} />;
+  return <StudioOptionInput {...props} />;
+}
+
+function composerOptionPresentation(modelKey: string, optionKey: string) {
+  if (!modelKey.startsWith("nano-banana-3")) return { widthClassName: pickerWidth(optionKey) };
+  return { widthClassName: "w-full sm:w-auto sm:min-w-[180px]",
+    triggerClassName: "h-auto min-h-[41px] [&>span]:whitespace-normal [&>span]:overflow-visible" };
+}
+
 function outputPickerClassName(output: OutputSelection) {
   if (!output.grouped) return undefined;
   return cn("studio-output-option", output.group?.key === "svg" && "studio-output-option-wide");
@@ -548,6 +582,10 @@ function outputPickerClassName(output: OutputSelection) {
 
 function isComposerOptionInput(schema: Record<string, unknown>) {
   return schema.type === "int_range" || schema.ui_control === "text";
+}
+
+function optionValueLabel(key: string, schema: Record<string, unknown>, value: unknown, choices: PillSelectChoice[]) {
+  return value == null || value === "" ? (choices[0]?.label ?? "Select") : displayChoiceLabel(key, schema, value);
 }
 
 function choiceControlLabel(
@@ -558,7 +596,12 @@ function choiceControlLabel(
   choices: PillSelectChoice[],
   grouped: boolean,
 ) {
-  const label = value == null || value === "" ? (choices[0]?.label ?? "Select") : displayChoiceLabel(key, schema, value);
+  const label = optionValueLabel(key, schema, value, choices);
+  if (modelKey.startsWith("nano-banana-3")) {
+    const fallbacks: Record<string, string> = { aspect_ratio: "Aspect ratio", num_layers: "Layers", output_format: "Format" };
+    const fieldLabel = fallbacks[key] ?? String(schema.label ?? key.replaceAll("_", " "));
+    return `${fieldLabel}: ${value === "auto" ? "Auto" : label}`;
+  }
   return grouped && typeof schema.label === "string"
     ? `${schema.label} · ${label}`
     : composerControlLabel(modelKey, key, label, value);
@@ -687,6 +730,9 @@ function composerOptionChoices(
   optionKey: string,
   choices: Array<{ value: string; label: string }>,
 ) {
+  if (modelKey.startsWith("nano-banana-3")) return choices.map((choice) => ({
+    ...choice, label: choice.value === "auto" ? "Auto" : choice.label,
+  }));
   if (!modelKey.startsWith("kling-")) return choices;
   return choices.map((choice) => ({
     ...choice,

@@ -1,6 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { toControlApiDataPreviewPath } from "@/lib/media-paths";
+import { isRecord } from "@/lib/utils";
+import { brushGuidanceExplanation } from "@/lib/studio-image-guidance";
 import {
   useCallback,
   useState,
@@ -102,6 +105,7 @@ export function useStudioGuidanceReferenceRemoval(
 function guidanceMessage(editor: ImageGuidanceState) {
   if (editor.loadError || editor.clearError)
     return editor.loadError || editor.clearError;
+  if (editor.inputError) return editor.inputError;
   if (editor.incompatible)
     return "This output cannot use the applied image guidance.";
   if (editor.paused)
@@ -118,6 +122,7 @@ export function StudioGuidanceSubmitNote({
 }) {
   const message = guidanceMessage(editor);
   if (!message) {
+    if (editor.policy.brushPair && editor.guidance?.mode === "markup") return <StudioBrushReview validation={validation} />;
     return editor.guidance?.mode === "mask"
       ? <StudioMaskPromptNote validation={validation} />
       : null;
@@ -151,10 +156,25 @@ function StudioDraftRecoveryActions({ editor }: { editor: ImageGuidanceState }) 
   );
 }
 
+function StudioBrushReview({ validation }: { validation: MediaValidationResponse | null }) {
+  const images = validation?.normalized_request?.images;
+  const pair = Array.isArray(images) ? images.filter(isRecord).map((image) =>
+    typeof image.path === "string" ? toControlApiDataPreviewPath(image.path) : null) : [];
+  return <details className="studio-guidance-submit-note">
+    <summary className="cursor-pointer">Review Brush guidance</summary>
+    <p>{brushGuidanceExplanation}</p>
+    {pair.length === 2 && pair.every(Boolean) ? <div className="studio-shared-editor-preview-images">
+      {pair.map((url, index) => <figure key={url}><img src={url!} alt={index ? "Submitted marked copy" : "Submitted clean image"} data-guidance-alpha />
+        <figcaption>Image {index + 1} · {index ? "marked guide" : "clean original"}</figcaption></figure>)}
+    </div> : <p>Validate to preview the actual image pair before Generate.</p>}
+    <StudioMaskPromptNote validation={validation} />
+  </details>;
+}
+
 function StudioMaskPromptNote({ validation }: { validation: MediaValidationResponse | null }) {
   const submittedPrompt = validation?.normalized_request?.final_prompt_used;
   if (typeof submittedPrompt !== "string") {
-    return <p className="studio-guidance-submit-note">Studio adds instructions for the selected area.</p>;
+    return <p className="studio-guidance-submit-note">Studio adds guidance instructions to the submitted prompt.</p>;
   }
   return (
     <details className="studio-guidance-submit-note">
@@ -205,6 +225,11 @@ export function StudioComposerImageEditor({
   | "onApply"
   | "stagingFiles"
   | "onCancel"
+  | "policy"
+  | "referencesChanged"
+  | "models"
+  | "modelKey"
+  | "onModelChange"
 > &
   ComposerReferenceImages & {
     upload: GuidanceReferenceUpload;
@@ -220,6 +245,8 @@ export function StudioComposerImageEditor({
         initial: editor.initial,
         canMask: editor.canMask,
         canMarkup: editor.canMarkup,
+        policy: editor.policy, referencesChanged: editor.referencesChanged,
+        models: editor.models, modelKey: editor.modelKey, onModelChange: editor.onModelChange,
       }}
       references={
         <StudioImageGuidanceReferences

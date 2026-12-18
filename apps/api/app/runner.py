@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 
 from . import kie_adapter, service, store
 from .settings import settings
+from .runner_layers import LAYERS_MODEL, finalize_layer_job
+from .runner_segment import finalize_segment_job
 
 logger = logging.getLogger(__name__)
 
@@ -285,6 +287,9 @@ class MediaRunner:
                             "error": None,
                         },
                     )
+                if updated.get("model_key") in {LAYERS_MODEL, "nano-banana-3-segment"}:
+                    finalize = {LAYERS_MODEL: finalize_layer_job, "nano-banana-3-segment": finalize_segment_job}
+                    return finalize[updated["model_key"]](updated, status)
                 is_suno_job = "suno" in str(updated.get("model_key") or "").lower()
                 output_urls = _suno_audio_urls_from_status(status) if is_suno_job else status.get("output_urls") or []
                 output_urls = _unique_urls([url for url in output_urls if isinstance(url, str)])
@@ -370,14 +375,17 @@ class MediaRunner:
                         {"error": str(exc), "reason": "artifact_publish_failed"},
                     )
                 return updated
-            if state == "failed":
-                updated = store.update_job(
-                    updated["job_id"],
-                    {"status": "failed", "error": status.get("error_message"), "finished_at": store.utcnow_iso()},
-                )
-                store.append_job_event(updated["job_id"], "failed", {"error": status.get("error_message")})
-                return updated
-            return updated
+            return self._finalize_failed_status(updated, status, state)
+
+    def _finalize_failed_status(self, job: Dict[str, Any], status: Dict[str, Any], state: str) -> Dict[str, Any]:
+        if state != "failed":
+            return job
+        updated = store.update_job(
+            job["job_id"],
+            {"status": "failed", "error": status.get("error_message"), "finished_at": store.utcnow_iso()},
+        )
+        store.append_job_event(updated["job_id"], "failed", {"error": status.get("error_message")})
+        return updated
 
     def _poll_job(self, job: Dict[str, Any]) -> None:
         if not settings.media_enable_live_submit or not settings.kie_api_key:

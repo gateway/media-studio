@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Tuple
 from PIL import Image, ImageColor, ImageOps
 
 from ... import service, store
+from ...image_normalization import lanczos_resampling, normalize_image
 from ..media_refs import graph_ref_path, graph_ref_record
 from ..schemas import GraphOutputRef, GraphWorkflowNode
 from ..storyboard_sheet_renderer import render_storyboard_sheet
@@ -84,10 +85,8 @@ class ImageResizeExecutor(GraphExecutor):
 
         source_path = graph_ref_path(refs[0], expected_media_type="image")
         with Image.open(source_path) as image:
-            normalized = ImageOps.exif_transpose(image)
-            if normalized.mode not in {"RGB", "RGBA"}:
-                normalized = normalized.convert("RGB")
-            resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
+            normalized = normalize_image(image)
+            resampling = lanczos_resampling()
             if fit == "stretch":
                 resized = normalized.resize((width, height), resampling)
             elif fit == "cover":
@@ -393,6 +392,26 @@ def _validate_storyboard_art_sources(image_refs: List[GraphOutputRef], *, panel_
         )
 
 
+def _layer_positions(refs: List[GraphOutputRef]):
+    group_id = refs[0].metadata.get("result_group_id")
+    if not group_id:
+        return None
+    if any(ref.metadata.get("result_group_id") != group_id for ref in refs):
+        return None
+    return {ref.metadata.get("provider_ordinal"): ref for ref in refs}
+
+
+def _split_image_positions(refs, fields, max_outputs: int):
+    positions = _layer_positions(refs)
+    if positions is None:
+        count = min(max_outputs, _int_field(fields.get("outputs"), min(len(refs), 4)))
+        if count > len(refs):
+            raise ValueError(f"Split Images requested {count} outputs but only received {len(refs)} images.")
+        return count, dict(enumerate(refs))
+    count = min(max_outputs, _int_field(fields.get("outputs"), max(positions) + 1))
+    return count, positions
+
+
 class ImageSplitExecutor(GraphExecutor):
     node_type = "image.split"
     max_outputs = 25
@@ -401,13 +420,13 @@ class ImageSplitExecutor(GraphExecutor):
         refs = context.inputs_for(node, "images")
         if not refs:
             raise ValueError("Split Images requires image inputs.")
-        output_count = min(self.max_outputs, _int_field(node.fields.get("outputs"), min(len(refs), 4)))
-        if output_count > len(refs):
-            raise ValueError(f"Split Images requested {output_count} outputs but only received {len(refs)} images.")
+        output_count, positions = _split_image_positions(refs, node.fields, self.max_outputs)
 
         outputs: Dict[str, List[GraphOutputRef]] = {}
         for index in range(output_count):
-            ref = refs[index]
+            ref = positions.get(index)
+            if ref is None:
+                continue
             if ref.media_type and ref.media_type != "image":
                 raise ValueError("Split Images expected image inputs.")
             outputs[f"image_{index + 1}"] = [

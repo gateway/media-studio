@@ -1,3 +1,4 @@
+import { upscaleInputError } from "@/lib/studio-upscale";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import {
   isPresetSlotFilled,
@@ -11,6 +12,7 @@ import {
 import { presetRequirementMessage } from "@/lib/studio-gallery";
 import { motionControlVideoInputError } from "@/lib/studio-motion-validation";
 import type { MediaAsset, MediaModelSummary, MediaPreset } from "@/lib/types";
+import { stillReferenceInputError } from "@/lib/studio-still-references";
 import { isRecord } from "@/lib/utils";
 
 export function studioPresetRequirementError({
@@ -128,6 +130,10 @@ export function studioRequiredInputError({
   );
   if (missing)
     return `Add ${missing.label.toLowerCase()} before generating with this model.`;
+  const upscaleError = upscaleInputError({ model, attachments, sourceAsset });
+  if (upscaleError) return upscaleError;
+  const stillError = stillReferenceInputError({ model, attachments, sourceAsset, options: optionValues });
+  if (stillError) return stillError;
   const motionError = motionControlVideoInputError({
     model,
     attachments,

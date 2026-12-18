@@ -26,6 +26,8 @@ class GraphNodeField(BaseModel):
     required: bool = False
     default: Any = None
     placeholder: Optional[str] = None
+    max_chars: Optional[int] = Field(default=None, exclude_if=lambda value: value is None)
+    item_labels: List[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     options: List[Any] = Field(default_factory=list)
     min: Optional[float] = None
     max: Optional[float] = None

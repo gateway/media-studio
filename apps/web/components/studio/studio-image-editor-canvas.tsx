@@ -83,7 +83,7 @@ export function StudioImageEditorCanvas({
   const transform = imageSize
     ? imageViewTransform(view.size, imageSize, view.view)
     : { x: 0, y: 0, scale: 1 };
-  const { draft, ...pointerHandlers } = useStudioImageEditorPointer({
+  const { draft, cancel: _cancel, ...pointerHandlers } = useStudioImageEditorPointer({
     settings,
     size: imageSize,
     transform,

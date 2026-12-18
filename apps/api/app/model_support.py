@@ -62,6 +62,32 @@ _GPT_IMAGE_OUTPUT_OPTIONS = {
     "moderation": {"ui_group": "advanced"},
 }
 _STUDIO_OPTION_OVERRIDES = {
+    "nano-banana-3-segment": {
+        "objects": {"label": "Objects to cut out", "ui_control": "ordered_list",
+                    "ui_item_labels": [f"Object {index}" for index in range(1, 7)], "ui_order": 100},
+        "marked_image_url": {"hidden_from_studio": True},
+        "placement": {"label": "Placement", "ui_choice_labels": {
+            "original": "Keep original position", "centered": "Center the cutout"},
+            "help_text": "Original keeps placement after scaling to the source. Centered may crop or redraw the object."},
+    },
+    "nano-banana-3-layer-decomposition": {
+        "aspect_ratio": {"label": "Aspect ratio", "ui_choice_labels": {"auto": "Auto"}},
+        "num_layers": {"label": "Layers", "ui_choice_labels": {"auto": "Auto"}},
+        "layer_prompts": {"label": "Layer descriptions", "ui_control": "ordered_list",
+                          "ui_item_labels": ["Background"], "ui_order": 100},
+    },
+    "nano-banana-3-upscale": {
+        "output_format": {"label": "File format", "ui_choice_labels": {
+            "auto": "Auto", "jpeg": "JPEG", "png": "PNG", "webp": "WebP"}},
+    },
+    "nano-banana-3": {
+        "aspect_ratio": {"label": "Aspect ratio", "ui_choice_labels": {"auto": "Auto"}},
+        "output_format": {"label": "File format", "value_aliases": {"jpg": "jpeg"},
+                          "ui_choice_labels": {"auto": "Auto", "jpeg": "JPEG", "png": "PNG", "webp": "WebP"}},
+        "background": {"label": "Background", "ui_choice_labels": {
+            "auto": "Auto", "opaque": "Opaque", "transparent": "Transparent"}},
+        "mask_url": {"hidden_from_studio": True},
+    },
     **{
         f"gpt-image-2-6-{tier}-{mode}-to-image": _GPT_IMAGE_OUTPUT_OPTIONS
         for tier in ("sunburst", "flare")
@@ -178,9 +204,17 @@ def _studio_option_supported(schema: Dict[str, Any]) -> bool:
         return True
     if option_type == "int_range":
         return schema.get("min") is not None or schema.get("max") is not None or bool(option_choices(schema, schema.get("default")))
+    if option_type == "string_list":
+        return schema.get("ui_control") == "ordered_list"
     if option_type == "string":
         return schema.get("ui_control") == "text"
     return False
+
+
+def _presentation_choices(schema: Dict[str, Any]) -> List[Any]:
+    choices = option_choices(schema, schema.get("default"))
+    aliases = schema.get("value_aliases") or {}
+    return [choice for choice in choices if aliases.get(str(choice)) not in choices]
 
 
 def _dynamic_option(option_key: str, schema: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -202,7 +236,7 @@ def _dynamic_option(option_key: str, schema: Dict[str, Any]) -> Optional[Dict[st
         "default": schema.get("default"),
         "hidden_from_studio": False,
     }
-    choices = option_choices(schema, schema.get("default"))
+    choices = _presentation_choices(schema)
     if option_type in {"enum", "bool"} or choices:
         payload["allowed"] = choices
     _copy_option_metadata(payload, schema)
@@ -210,10 +244,12 @@ def _dynamic_option(option_key: str, schema: Dict[str, Any]) -> Optional[Dict[st
 
 
 def _copy_option_metadata(payload: Dict[str, Any], schema: Dict[str, Any]) -> None:
+    if schema.get("ui_control") == "ordered_list":
+        payload["max_chars"] = schema.get("max_chars")
     for key in ("min", "max"):
         if schema.get(key) is not None:
             payload[key] = schema[key]
-    for key in ("ui_control", "ui_visible_when", "ui_choice_visible_when", "ui_choice_labels", "ui_step", "value_aliases"):
+    for key in ("ui_control", "ui_visible_when", "ui_choice_visible_when", "ui_choice_labels", "ui_step", "value_aliases", "ui_item_labels"):
         if schema.get(key):
             payload[key] = schema[key]
 
@@ -253,6 +289,41 @@ def _unsupported_summary(hidden_reason: str, unsupported_option_keys: List[str])
     return f"{hidden_reason} Unsupported option controls: {', '.join(unsupported_option_keys)}."
 
 
+def supports_still_video_references(model: Dict[str, Any]) -> bool:
+    """Still-image tasks may use one video as guidance without producing video."""
+    raw = model.get("raw") or {}
+    modes = set(model.get("task_modes") or raw.get("task_modes") or [])
+    patterns = set(supported_model_input_patterns(model))
+    return all((
+        "image_edit" in modes,
+        modes <= {"text_to_image", "image_edit"},
+        "multimodal_reference" in patterns,
+        patterns <= {"prompt_only", "single_image", "image_edit", "multimodal_reference"},
+        _input_limit(raw, "image") > 1,
+        _input_limit(raw, "video") == 1,
+        _input_limit(raw, "audio") == 0,
+    ))
+
+
+def _generic_image_only_contract(patterns: set[str], images: int, videos: int, audios: int) -> bool:
+    return all((
+        not patterns.intersection({"first_last_frames", "motion_control", "multimodal_reference"}),
+        images > 1, videos == 0, audios == 0,
+        patterns <= {"prompt_only", "single_image", "image_edit"},
+        bool(patterns.intersection({"single_image", "image_edit"})),
+    ))
+
+
+def _generic_attachment_contract(model: Dict[str, Any], patterns: set[str], images: int, videos: int, audios: int) -> bool:
+    return supports_still_video_references(model) or _generic_image_only_contract(patterns, images, videos, audios)
+
+
+def _generic_reference_summary(model: Dict[str, Any], images: int) -> str:
+    if supports_still_video_references(model):
+        return f"Studio accepts up to {images} ordered images and one video to guide a still image."
+    return f"Studio will use the generic attachment composer for up to {images} image inputs."
+
+
 def derive_studio_model_support(model: Dict[str, Any]) -> Dict[str, Any]:
     raw = model.get("raw") or {}
     patterns = supported_model_input_patterns(model)
@@ -274,7 +345,7 @@ def derive_studio_model_support(model: Dict[str, Any]) -> Dict[str, Any]:
         status = "unsupported"
         support_summary = _unsupported_summary(hidden_reason, unsupported_option_keys)
         supported_patterns = [pattern for pattern in patterns if pattern in KNOWN_STUDIO_INPUT_PATTERNS]
-    elif "multimodal_reference" in pattern_set and not is_seedance_model(model.get("key")):
+    elif "multimodal_reference" in pattern_set and not (is_seedance_model(model.get("key")) or supports_still_video_references(model)):
         hidden_reason = "Studio only exposes multimodal reference contracts through the dedicated Seedance flow right now."
         status = "unsupported"
         support_summary = _unsupported_summary(hidden_reason, unsupported_option_keys)
@@ -295,16 +366,7 @@ def derive_studio_model_support(model: Dict[str, Any]) -> Dict[str, Any]:
             and max_audio_inputs == 0
             and ("single_image" in pattern_set or "image_edit" in pattern_set)
         )
-        generic_image_only = (
-            "first_last_frames" not in pattern_set
-            and "motion_control" not in pattern_set
-            and "multimodal_reference" not in pattern_set
-            and max_image_inputs > 1
-            and max_video_inputs == 0
-            and max_audio_inputs == 0
-            and all(pattern in {"prompt_only", "single_image", "image_edit"} for pattern in pattern_set)
-            and ("single_image" in pattern_set or "image_edit" in pattern_set)
-        )
+        generic_image_only = _generic_attachment_contract(model, pattern_set, max_image_inputs, max_video_inputs, max_audio_inputs)
         supported_seedance = is_seedance_model(model.get("key")) and all(
             pattern in {"prompt_only", "single_image", "first_last_frames", "multimodal_reference"} for pattern in pattern_set
         )
@@ -326,7 +388,7 @@ def derive_studio_model_support(model: Dict[str, Any]) -> Dict[str, Any]:
             support_summary = "Studio can use the standard prompt-only composer for this model."
         elif generic_image_only:
             status = "generic_supported"
-            support_summary = f"Studio will use the generic attachment composer for up to {max_image_inputs} image inputs."
+            support_summary = _generic_reference_summary(model, max_image_inputs)
         else:
             status = "unsupported"
             hidden_reason = "Studio does not have a safe composer contract for this mix of image, video, and audio inputs yet."

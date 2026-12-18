@@ -1,3 +1,4 @@
+import { nb3ComposerDefaultModelKey } from "@/lib/studio-nb3-composer";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -25,7 +26,7 @@ export function useStudioComposerState({
   models,
 }: UseStudioComposerStateParams) {
   const [modelKey, setModelKey] = useState(
-    initialDraft?.modelKey ?? enabledModels[0]?.key ?? studioReadyModels[0]?.key ?? models[0]?.key ?? "nano-banana-2",
+    initialDraft?.modelKey ?? nb3ComposerDefaultModelKey(enabledModels) ?? nb3ComposerDefaultModelKey(studioReadyModels) ?? nb3ComposerDefaultModelKey(models) ?? "nano-banana-2",
   );
   const [selectedPresetId, setSelectedPresetId] = useState(initialDraft?.selectedPresetId ?? "");
   const [selectedPromptIds, setSelectedPromptIds] = useState<string[]>(initialDraft?.selectedPromptIds ?? []);

@@ -49,7 +49,7 @@ def register_output_artifacts(
                     "node_id": node.id,
                     "node_type": node.type,
                     "output_port": output_port,
-                    "output_index": output_index,
+                    "output_index": ref.metadata["provider_ordinal"] if ref.metadata.get("result_group_id") else output_index,
                     "kind": ref.kind,
                     "media_type": ref.media_type,
                     "asset_id": ref.asset_id,

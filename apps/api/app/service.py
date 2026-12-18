@@ -434,6 +434,7 @@ def probe_shared_provider_catalog(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _asset_to_kie_ref(asset_id: str | None) -> Dict[str, Any] | None:
+    from .still_image_references import video_duration_from_asset
     if not asset_id:
         return None
     asset = store.get_asset(str(asset_id))
@@ -460,6 +461,7 @@ def _asset_to_kie_ref(asset_id: str | None) -> Dict[str, Any] | None:
                     "path": str(resolved),
                     "filename": resolved.name,
                     "mime_type": mime_type,
+                    "duration_seconds": video_duration_from_asset(asset),
                 }
             )
     return None

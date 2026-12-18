@@ -67,7 +67,7 @@ export function imageViewTransform(
   };
 }
 
-function loadEditorImage(original: ImageEditorSource["original"]) {
+export function loadEditorImage(original: ImageEditorSource["original"]) {
   const error = "Could not load the original image.";
   if (typeof original !== "string") return blobToImageElement(original, error);
   return new Promise<HTMLImageElement>((resolve, reject) => {

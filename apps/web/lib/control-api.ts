@@ -79,22 +79,7 @@ export {
   mapProjectRecord,
 } from "@/lib/control-api-media";
 
-// Keep raw control-plane payload looseness localized at this boundary and
-// normalize everything else into typed app-facing records below.
-type ControlApiRawRecord = Record<string, unknown>;
-type ControlApiRawList = ControlApiRawRecord[];
-
-function isControlApiRawRecord(value: unknown): value is ControlApiRawRecord {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function toControlApiRawRecord(value: unknown): ControlApiRawRecord {
-  return isControlApiRawRecord(value) ? value : {};
-}
-
-function toControlApiRawList(value: unknown): ControlApiRawList {
-  return Array.isArray(value) ? value.filter(isControlApiRawRecord) : [];
-}
+import { toControlApiRawList, toControlApiRawRecord, type ControlApiRawRecord, type ControlApiRawList } from "@/lib/control-api-raw";
 
 export const CONTROL_API_BASE_URL =
   process.env.MEDIA_STUDIO_CONTROL_API_BASE_URL ||
@@ -317,11 +302,7 @@ function mapModelRecord(model: ControlApiRawRecord): MediaModelSummary {
   } as MediaModelSummary;
 }
 
-export function mapPresetRecord(preset: ControlApiRawRecord): MediaPreset {
-  const appliesToModels = preset.applies_to_models_json ?? preset.applies_to_models ?? [];
-  const appliesToTaskModes = preset.applies_to_task_modes_json ?? preset.applies_to_task_modes ?? [];
-  const appliesToInputPatterns = preset.applies_to_input_patterns_json ?? preset.applies_to_input_patterns ?? [];
-  const systemPromptIds = preset.system_prompt_ids_json ?? preset.system_prompt_ids ?? [];
+function mapPresetIdentityFields(preset: ControlApiRawRecord) {
   return {
     preset_id: String(preset.preset_id),
     key: String(preset.key),
@@ -332,9 +313,43 @@ export function mapPresetRecord(preset: ControlApiRawRecord): MediaPreset {
     model_key: preset.model_key ?? null,
     source_kind: (preset.source_kind ?? "custom") as "builtin" | "built_in_override" | "custom" | "imported",
     base_builtin_key: preset.base_builtin_key ?? null,
-    applies_to_models: appliesToModels,
-    applies_to_task_modes: appliesToTaskModes,
-    applies_to_input_patterns: appliesToInputPatterns,
+  };
+}
+
+function mapPresetScopeFields(preset: ControlApiRawRecord) {
+  return {
+    applies_to_models: preset.applies_to_models_json ?? preset.applies_to_models ?? [],
+    applies_to_task_modes: preset.applies_to_task_modes_json ?? preset.applies_to_task_modes ?? [],
+    applies_to_input_patterns: preset.applies_to_input_patterns_json ?? preset.applies_to_input_patterns ?? [],
+  };
+}
+
+function mapPresetPresentationFields(preset: ControlApiRawRecord) {
+  return {
+    requires_image: Boolean(preset.requires_image),
+    requires_video: Boolean(preset.requires_video),
+    requires_audio: Boolean(preset.requires_audio),
+    thumbnail_path: preset.thumbnail_path ?? null,
+    thumbnail_url: preset.thumbnail_url ?? null,
+    version: preset.version ?? null,
+    priority: Number(preset.priority ?? 100),
+    created_at: preset.created_at ?? null,
+    updated_at: preset.updated_at ?? null,
+  };
+}
+
+function mapPresetCatalogFields(preset: ControlApiRawRecord) {
+  return {
+    ...mapPresetIdentityFields(preset),
+    ...mapPresetScopeFields(preset),
+    ...mapPresetPresentationFields(preset),
+  };
+}
+
+export function mapPresetRecord(preset: ControlApiRawRecord): MediaPreset {
+  const systemPromptIds = preset.system_prompt_ids_json ?? preset.system_prompt_ids ?? [];
+  return {
+    ...mapPresetCatalogFields(preset),
     prompt_template: preset.prompt_template ?? null,
     system_prompt_template: preset.system_prompt_template ?? null,
     system_prompt_ids: systemPromptIds,
@@ -342,16 +357,7 @@ export function mapPresetRecord(preset: ControlApiRawRecord): MediaPreset {
     input_slots_json: preset.input_slots_json ?? [],
     default_options_json: preset.default_options_json ?? {},
     rules_json: preset.rules_json ?? {},
-    requires_image: Boolean(preset.requires_image),
-    requires_video: Boolean(preset.requires_video),
-    requires_audio: Boolean(preset.requires_audio),
-    thumbnail_path: preset.thumbnail_path ?? null,
-    thumbnail_url: preset.thumbnail_url ?? null,
     notes: preset.notes ?? null,
-    version: preset.version ?? null,
-    priority: Number(preset.priority ?? 100),
-    created_at: preset.created_at ?? null,
-    updated_at: preset.updated_at ?? null,
   } as MediaPreset;
 }
 
@@ -360,33 +366,10 @@ function countArrayValue(value: unknown) {
 }
 
 export function mapPresetSummaryRecord(preset: ControlApiRawRecord): MediaPresetSummaryItem {
-  const appliesToModels = preset.applies_to_models_json ?? preset.applies_to_models ?? [];
-  const appliesToTaskModes = preset.applies_to_task_modes_json ?? preset.applies_to_task_modes ?? [];
-  const appliesToInputPatterns = preset.applies_to_input_patterns_json ?? preset.applies_to_input_patterns ?? [];
   const inputSchema = preset.input_schema_json ?? [];
   const inputSlots = preset.input_slots_json ?? [];
   return {
-    preset_id: String(preset.preset_id),
-    key: String(preset.key),
-    label: String(preset.label),
-    description: preset.description ?? null,
-    category: normalizeMediaPresetCategory(preset.category),
-    status: String(preset.status ?? "active"),
-    model_key: preset.model_key ?? null,
-    source_kind: (preset.source_kind ?? "custom") as "builtin" | "built_in_override" | "custom" | "imported",
-    base_builtin_key: preset.base_builtin_key ?? null,
-    applies_to_models: appliesToModels,
-    applies_to_task_modes: appliesToTaskModes,
-    applies_to_input_patterns: appliesToInputPatterns,
-    requires_image: Boolean(preset.requires_image),
-    requires_video: Boolean(preset.requires_video),
-    requires_audio: Boolean(preset.requires_audio),
-    thumbnail_path: preset.thumbnail_path ?? null,
-    thumbnail_url: preset.thumbnail_url ?? null,
-    version: preset.version ?? null,
-    priority: Number(preset.priority ?? 100),
-    created_at: preset.created_at ?? null,
-    updated_at: preset.updated_at ?? null,
+    ...mapPresetCatalogFields(preset),
     input_schema_count: Number(preset.input_schema_count ?? countArrayValue(inputSchema)),
     input_slots_count: Number(preset.input_slots_count ?? countArrayValue(inputSlots)),
     image_input_policy: preset.image_input_policy ?? presetImageInputPolicy({ input_slots_json: inputSlots } as MediaPreset),
@@ -461,11 +444,8 @@ export function mapPromptRecipeDraftPayload(recipe: ControlApiRawRecord): Prompt
   } as PromptRecipeDraftPayload;
 }
 
-export function mapPromptRecipeDraftingConfigRecord(config: ControlApiRawRecord): PromptRecipeDraftingConfig {
+function mapProviderConfigFields(config: ControlApiRawRecord) {
   return {
-    config_key: String(config.config_key ?? "prompt_recipe_drafting"),
-    enabled: config.enabled == null ? true : Boolean(config.enabled),
-    provider_kind: String(config.provider_kind ?? "codex_local"),
     provider_label: config.provider_label ?? null,
     provider_model_id: config.provider_model_id ?? null,
     provider_base_url_configured: Boolean(config.provider_base_url_configured),
@@ -474,6 +454,15 @@ export function mapPromptRecipeDraftingConfigRecord(config: ControlApiRawRecord)
     provider_status: config.provider_status ?? null,
     provider_last_tested_at: config.provider_last_tested_at ?? null,
     provider_capabilities_json: config.provider_capabilities_json ?? {},
+  };
+}
+
+export function mapPromptRecipeDraftingConfigRecord(config: ControlApiRawRecord): PromptRecipeDraftingConfig {
+  return {
+    config_key: String(config.config_key ?? "prompt_recipe_drafting"),
+    enabled: config.enabled == null ? true : Boolean(config.enabled),
+    provider_kind: String(config.provider_kind ?? "codex_local"),
+    ...mapProviderConfigFields(config),
     temperature: Number(config.temperature ?? 0.2),
     max_tokens: Number(config.max_tokens ?? 1800),
     created_at: config.created_at ?? null,
@@ -614,15 +603,8 @@ function mapEnhancementConfigRecord(config: ControlApiRawRecord): MediaEnhanceme
     label: String(config.label ?? config.model_key),
     helper_profile: String(config.helper_profile ?? ""),
     provider_kind: String(config.provider_kind ?? "builtin"),
-    provider_label: config.provider_label ?? null,
-    provider_model_id: config.provider_model_id ?? null,
+    ...mapProviderConfigFields(config),
     provider_api_key_configured: Boolean(config.provider_api_key_configured),
-    provider_base_url_configured: Boolean(config.provider_base_url_configured),
-    provider_credential_source: config.provider_credential_source ?? null,
-    provider_supports_images: Boolean(config.provider_supports_images),
-    provider_status: config.provider_status ?? null,
-    provider_last_tested_at: config.provider_last_tested_at ?? null,
-    provider_capabilities_json: config.provider_capabilities_json ?? {},
     system_prompt: String(config.system_prompt ?? ""),
     image_analysis_prompt: config.image_analysis_prompt ?? null,
     supports_text_enhancement: Boolean(config.supports_text_enhancement),
@@ -660,23 +642,37 @@ export function mapQueuePolicyRecord(policy: ControlApiRawRecord): MediaModelQue
   } as MediaModelQueuePolicy;
 }
 
-export function mapValidationResponseRecord(payload: ControlApiRawRecord): MediaValidationResponse {
-  const validation = toControlApiRawRecord(payload.validation);
-  const promptContext = toControlApiRawRecord(payload.prompt_context);
-  const preflight = toControlApiRawRecord(payload.preflight);
+function mapResolvedPromptContext(promptContext: ControlApiRawRecord) {
   return {
-    ok: true,
-    state: validation.state ?? "unknown",
-    normalized_request: validation.normalized_request ?? null,
     prompt_context: Object.keys(promptContext).length ? promptContext : null,
     preset_source: promptContext.resolution_source ?? undefined,
     selected_system_prompts: promptContext.selected_system_prompts ?? [],
     resolved_system_prompt: Object.keys(promptContext).length ? promptContext : null,
+  };
+}
+
+function mapValidationFields(payload: ControlApiRawRecord) {
+  const validation = toControlApiRawRecord(payload.validation);
+  const promptContext = toControlApiRawRecord(payload.prompt_context);
+  const preflight = toControlApiRawRecord(payload.preflight);
+  return {
+    normalized_request: validation.normalized_request ?? null,
+    ...mapResolvedPromptContext(promptContext),
     resolved_options: payload.resolved_options ?? {},
-    dynamic_options: {},
     compatibility: {},
     validation: Object.keys(validation).length ? validation : null,
     preflight: Object.keys(preflight).length ? preflight : null,
+  };
+}
+
+export function mapValidationResponseRecord(payload: ControlApiRawRecord): MediaValidationResponse {
+  const common = mapValidationFields(payload);
+  const preflight = toControlApiRawRecord(payload.preflight);
+  return {
+    ok: true,
+    ...common,
+    state: toControlApiRawRecord(payload.validation).state ?? "unknown",
+    dynamic_options: {},
     pricing_summary: payload.pricing_summary ?? preflight.pricing_summary ?? null,
     warnings: payload.warnings ?? preflight.warnings ?? [],
   } as MediaValidationResponse;
@@ -710,28 +706,18 @@ export function mapPricingResponseRecord(payload: ControlApiRawRecord): MediaPri
 }
 
 export function mapEnhancePreviewResponseRecord(payload: ControlApiRawRecord): MediaEnhancePreviewResponse {
-  const validation = toControlApiRawRecord(payload.validation);
-  const promptContext = toControlApiRawRecord(payload.prompt_context);
-  const preflight = toControlApiRawRecord(payload.preflight);
+  const common = mapValidationFields(payload);
   const enhancementConfig = toControlApiRawRecord(payload.enhancement_config);
   return {
     ok: true,
-    raw_prompt: payload.raw_prompt ?? promptContext.raw_prompt ?? "",
-    normalized_request: validation.normalized_request ?? null,
-    prompt_context: Object.keys(promptContext).length ? promptContext : null,
-    preset_source: promptContext.resolution_source ?? undefined,
-    selected_system_prompts: promptContext.selected_system_prompts ?? [],
-    resolved_system_prompt: Object.keys(promptContext).length ? promptContext : null,
-    resolved_options: payload.resolved_options ?? {},
+    ...common,
+    raw_prompt: payload.raw_prompt ?? toControlApiRawRecord(payload.prompt_context).raw_prompt ?? "",
     enhancement_config: payload.enhancement_config ?? null,
     helper_capabilities: payload.helper_capabilities ?? null,
     image_analysis: payload.image_analysis ?? null,
     enhanced_prompt: payload.enhanced_prompt ?? null,
     final_prompt_used: payload.final_prompt_used ?? null,
     warnings: payload.warnings ?? [],
-    compatibility: {},
-    validation: Object.keys(validation).length ? validation : null,
-    preflight: Object.keys(preflight).length ? preflight : null,
     provider_kind: payload.provider_kind ?? enhancementConfig.provider_kind ?? null,
     provider_label: payload.provider_label ?? enhancementConfig.provider_label ?? null,
     provider_model_id: payload.provider_model_id ?? enhancementConfig.provider_model_id ?? null,
@@ -1104,11 +1090,7 @@ export async function listReferenceMedia({
   const result = await fetchControlApiJson<ControlApiRawRecord>(`/media/reference-media?${params.toString()}`);
   return {
     ok: result.ok,
-    data: {
-      items: Array.isArray(result.data?.items) ? result.data.items.map(mapReferenceMediaRecord) : [],
-      limit: Number(result.data?.limit ?? limit),
-      offset: Number(result.data?.offset ?? offset),
-    } as MediaReferencesResponse,
+    data: mapReferencePage(result.data, limit, offset),
     error: result.error,
   };
 }
@@ -1172,6 +1154,14 @@ export async function deleteMediaProject(projectId: string, permanent = false) {
   };
 }
 
+function mapReferencePage(payload: ControlApiRawRecord | null | undefined, limit: number, offset: number): MediaReferencesResponse {
+  return {
+    items: Array.isArray(payload?.items) ? payload.items.map(mapReferenceMediaRecord) : [],
+    limit: Number(payload?.limit ?? limit),
+    offset: Number(payload?.offset ?? offset),
+  } as MediaReferencesResponse;
+}
+
 export async function listProjectReferences(projectId: string, kind?: string | null) {
   const params = new URLSearchParams();
   if (kind) params.set("kind", kind);
@@ -1180,11 +1170,7 @@ export async function listProjectReferences(projectId: string, kind?: string | n
   );
   return {
     ok: result.ok,
-    data: {
-      items: Array.isArray(result.data?.items) ? result.data.items.map(mapReferenceMediaRecord) : [],
-      limit: Number(result.data?.limit ?? 0),
-      offset: Number(result.data?.offset ?? 0),
-    } as MediaReferencesResponse,
+    data: mapReferencePage(result.data, 0, 0),
     error: result.error,
   };
 }

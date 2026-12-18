@@ -162,3 +162,15 @@ it("does not advertise a preview as an original download", () => {
   renderTile({ hero_original_path: null });
   expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
 });
+
+
+it.each([[
+  "nano-banana-3-layer-decomposition", "Background", "Background",
+], ["nano-banana-3-layer-decomposition", "Layer 2", "Layer 2"], ["nano-banana-3-upscale", undefined, "Upscaled image"]])(
+  "names promptless %s previews and inspect controls with their stable display label",
+  (modelKey, displayLabel, expected) => {
+    renderTile({ model_key: modelKey, display_label: displayLabel, prompt_summary: "", generation_kind: "image" });
+    expect(screen.getByRole("img", { name: expected })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Inspect image: ${expected}` })).toBeTruthy();
+  },
+);

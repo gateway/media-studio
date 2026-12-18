@@ -4,6 +4,7 @@ import { Handle, NodeResizer, Position, useUpdateNodeInternals, type NodeProps }
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 
+import { GraphNodeFieldContainer } from "./graph-node-field-container";
 import { GraphNodeFieldControl } from "./graph-node-field";
 import { GraphNodeDisplayAny } from "./graph-node-display-any";
 import { GraphNodeHelp } from "./graph-node-help";
@@ -93,7 +94,7 @@ export function graphNodeContentHeightTargets(header: HTMLElement, body: HTMLEle
   return Array.from(new Set([header, body, ...Array.from(body.children), ...descendants])) as HTMLElement[];
 }
 
-export function GraphNode({ id, data, selected }: NodeProps<StudioNode>) {
+export function GraphNode({ id, data }: NodeProps<StudioNode>) {
   const updateNodeInternals = useUpdateNodeInternals();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
@@ -265,7 +266,7 @@ export function GraphNode({ id, data, selected }: NodeProps<StudioNode>) {
     const fieldLabel = fieldOverride?.label ?? field.label;
     const fieldHelpText = fieldOverride?.helpText ?? runtimeFieldOverride?.helpText ?? field.help_text;
     return (
-      <label
+      <GraphNodeFieldContainer field={field} fieldLabel={fieldLabel} fieldHelpText={fieldHelpText}
         className={`graph-node-field ${fieldPort ? "graph-node-field-connectable" : ""} ${fieldConnected ? "graph-node-field-connected nodrag nopan" : ""}`}
         key={field.id}
         data-graph-node-id={fieldPort ? id : undefined}
@@ -274,10 +275,6 @@ export function GraphNode({ id, data, selected }: NodeProps<StudioNode>) {
         {...(fieldPort ? inputRewireGestureProps(fieldPort.id) : {})}
       >
         {fieldPort ? <Handle id={inputGraphHandleId(fieldPort.id)} type="target" position={Position.Left} className={inputHandleClass(fieldPort)} {...inputHandleProps(fieldPort)} /> : null}
-        <span>
-          {fieldLabel}
-          {field.required ? " *" : ""}
-        </span>
         <GraphNodeFieldControl
           nodeId={id}
           definition={definition}
@@ -288,8 +285,7 @@ export function GraphNode({ id, data, selected }: NodeProps<StudioNode>) {
           onFieldChange={data.onFieldChange}
           onSetFields={data.onSetFields}
         />
-        {fieldHelpText ? <small className="graph-node-field-note">{fieldHelpText}</small> : null}
-      </label>
+      </GraphNodeFieldContainer>
     );
   };
   const advancedSummary = graphPromptAdvancedSummary(definition.type, data.fields);

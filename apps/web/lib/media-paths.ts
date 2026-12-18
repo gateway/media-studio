@@ -18,7 +18,7 @@ export function toControlApiDataPreviewPath(pathValue: string | null | undefined
     return null;
   }
   const normalizedPath = pathValue.replaceAll("\\", "/");
-  const knownRelativePrefixes = ["outputs/", "reference-media/", "downloads/", "uploads/"];
+  const knownRelativePrefixes = ["outputs/", "reference-media/", "downloads/", "uploads/", "studio-image-job-inputs/"];
 
   for (const marker of ["/runtime/control-api/data/", "/data/"]) {
     const markerIndex = normalizedPath.indexOf(marker);

@@ -17,6 +17,10 @@ type StudioPromptComposerBodyProps<Choice extends StudioPromptReferenceChoice> =
   {
     promptInputRef: React.RefObject<HTMLTextAreaElement | null>;
     prompt: string;
+    promptless?: boolean;
+    optionalPrompt?: boolean;
+    promptMaxChars?: number;
+    promptHint?: string;
     multiShotsEnabled: boolean;
     multiShot?: {
       script: MultiShotParseResult;
@@ -47,6 +51,10 @@ export function StudioPromptComposerBody<
 >({
   promptInputRef,
   prompt,
+  promptless = false,
+  optionalPrompt = false,
+  promptMaxChars,
+  promptHint,
   multiShotsEnabled,
   multiShot,
   promptReferencePickerOpen,
@@ -64,6 +72,12 @@ export function StudioPromptComposerBody<
   onOpenEnhanceDialog,
   onOpenEnhancementSetup,
 }: StudioPromptComposerBodyProps<Choice>) {
+  if (promptless) return (
+    <div className="studio-prompt-body">
+      <p className="studio-prompt-label">Upscale image</p>
+      <p>Choose one JPEG or PNG, then select a resolution. Your image keeps its aspect ratio. Auto saves a JPEG.</p>
+    </div>
+  );
   return (
     <div className="studio-prompt-body">
       <StudioMultiShotToggle enabled={multiShotsEnabled} control={multiShot} />
@@ -72,12 +86,13 @@ export function StudioPromptComposerBody<
           <span
             className={multiShotsEnabled ? "sr-only" : "studio-prompt-label"}
           >
-            Prompt
+            {optionalPrompt ? "Prompt (optional)" : "Prompt"}
           </span>
           <textarea
             data-testid="studio-prompt-input"
             ref={promptInputRef}
             value={prompt}
+            maxLength={promptMaxChars}
             onChange={(event) => {
               onPromptChange(event.target.value);
               onPromptReferenceDismissedChange(false);
@@ -142,7 +157,7 @@ export function StudioPromptComposerBody<
             placeholder={
               multiShotsEnabled
                 ? "3 | Wide shot of the skyline\n2 | Hero steps into frame on the rooftop"
-                : "Describe the scene you imagine"
+                : defaultPromptHint(promptHint)
             }
             className={cn("scrollbar-none studio-prompt-textarea")}
           />
@@ -298,4 +313,8 @@ function StudioPromptEnhanceAction({
       </button>
     )
   ) : null;
+}
+
+function defaultPromptHint(hint: string | undefined) {
+  return hint ?? "Describe the scene you imagine";
 }

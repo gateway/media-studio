@@ -336,3 +336,38 @@ describe("media FormData characterization", () => {
     expect(resolveReferenceMedia).toHaveBeenCalledExactlyOnceWith("existing");
   });
 });
+
+
+describe("Nano Banana 3 reference payloads", () => {
+  it("retains a YouTube link and ordered references without file registration", async () => {
+    resolveReferenceMedia.mockImplementation(async (id: string) => ({ reference_id: id, stored_path: `${id}.png` }));
+    const { buildMediaPayloadFromFormData } = await import("../app/api/control/media/shared");
+    const form = new FormData();
+    form.set("model_key", "nano-banana-3");
+    form.set("attachment_manifest", JSON.stringify([
+      { id: "second", kind: "images", reference_id: "second" },
+      { id: "clip", kind: "videos", url: "https://youtu.be/abcdefghijk", duration_seconds: null },
+      { id: "first", kind: "images", reference_id: "first" },
+    ]));
+    const { payload } = await buildMediaPayloadFromFormData(form);
+    expect(payload.images).toEqual([{ reference_id: "second", path: "second.png" }, { reference_id: "first", path: "first.png" }]);
+    expect(payload.videos).toEqual([{ url: "https://youtu.be/abcdefghijk" }]);
+    expect(registerReferenceMediaFile).not.toHaveBeenCalled();
+  });
+
+  it("keeps server-probed duration when client duration is missing", async () => {
+    resolveReferenceMedia.mockResolvedValue({ reference_id: "clip", stored_path: "clip.mp4", duration_seconds: 8 });
+    const { buildMediaPayloadFromFormData } = await import("../app/api/control/media/shared");
+    const form = new FormData(); form.set("model_key", "nano-banana-3");
+    form.set("attachment_manifest", JSON.stringify([{ id: "clip", kind: "videos", reference_id: "clip", duration_seconds: null }]));
+    expect((await buildMediaPayloadFromFormData(form)).payload.videos).toEqual([{ reference_id: "clip", path: "clip.mp4", duration_seconds: 8 }]);
+  });
+
+  it.each(["https://youtube.com.evil.invalid/watch?v=x", "https://user@youtube.com/watch?v=x", "https://youtube.com/"])("rejects an invalid YouTube link: %s", async (url) => {
+    const { buildMediaPayloadFromFormData } = await import("../app/api/control/media/shared");
+    const form = new FormData(); form.set("model_key", "nano-banana-3");
+    form.set("attachment_manifest", JSON.stringify([{ id: "clip", kind: "videos", url }]));
+    await expect(buildMediaPayloadFromFormData(form)).rejects.toThrow("Use a public YouTube video link.");
+    expect(registerReferenceMediaFile).not.toHaveBeenCalled();
+  });
+});

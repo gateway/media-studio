@@ -98,3 +98,14 @@ describe("useStudioShellCatalog", () => {
     expect(studioComposerModelLabel("Seedance 2.0 Standard")).toBe("Seedance 2.0");
   });
 });
+
+
+it("groups still-image tools under Images even when they accept video guidance", async () => {
+  const { studioComposerModelChoice, studioComposerModelIcon } = await import("./use-studio-shell-catalog");
+  const { Image: ImageIcon, Clapperboard } = await import("lucide-react");
+  const nb3 = model({ key: "nano-banana-3", label: "Nano Banana 3", task_modes: ["text_to_image", "image_edit"], capability_summary: ["image", "video"] });
+  expect(studioComposerModelChoice(nb3).groupLabel).toBe("Images");
+  expect(studioComposerModelIcon(nb3)).toBe(ImageIcon);
+  expect(studioComposerModelChoice(model({ key: "seedance-2.0", task_modes: ["text_to_video", "reference_to_video"], capability_summary: ["image", "video"] })).groupLabel).toBe("Video");
+  expect(studioComposerModelIcon(model({ key: "kling-3.0-motion", task_modes: ["motion_control"] }))).toBe(Clapperboard);
+});

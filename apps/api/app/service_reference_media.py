@@ -8,10 +8,11 @@ from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from PIL import Image, ImageOps
+from PIL import Image
 
+from .image_normalization import lanczos_resampling, normalize_image
 from . import store
 from .graph.media_probe import AUDIO_MAX_FILE_BYTES, audio_extension_supported, probe_audio, probe_video
 from .service_errors import ServiceError
@@ -99,10 +100,8 @@ def _write_reference_thumb(source_path: Path, digest: str) -> Optional[str]:
     thumb_path = REFERENCE_THUMBS_ROOT / f"{digest}.webp"
     if not thumb_path.exists():
         with Image.open(source_path) as image:
-            normalized = ImageOps.exif_transpose(image)
-            if normalized.mode not in {"RGB", "RGBA"}:
-                normalized = normalized.convert("RGB")
-            resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
+            normalized = normalize_image(image)
+            resampling = lanczos_resampling()
             normalized.thumbnail((512, 512), resampling)
             normalized.save(thumb_path, "WEBP", quality=82, method=6)
     return _relative_data_path(thumb_path)
@@ -328,89 +327,60 @@ def _finalize_reference_media_import(
     return store.create_or_reuse_reference_media(payload, increment_usage=True)
 
 
-def import_reference_media_bytes(
-    *,
-    source_bytes: bytes,
-    source: Optional[str] = None,
-    source_name: Optional[str] = None,
-    source_mime_type: Optional[str] = None,
-) -> Dict[str, Any]:
-    if not source_bytes:
-        raise ServiceError("Choose a reference file to import.")
+def _validate_reference_audio(file_size_bytes: int, source_name: Optional[str], source_mime_type: Optional[str]) -> None:
+    if file_size_bytes > AUDIO_MAX_FILE_BYTES:
+        raise ServiceError("Audio reference files must be 100 MB or smaller.")
+    if not audio_extension_supported(source_name, source_mime_type):
+        raise ServiceError("Audio reference files must be wav, mp3, m4a, or aac.")
 
+
+def _import_reference_media_content(
+    *, digest: str, file_size_bytes: int, source: Optional[str], source_name: Optional[str],
+    source_mime_type: Optional[str], store_content: Callable[[Path], object],
+) -> Dict[str, Any]:
     kind = _reference_kind_from_source(source_mime_type, source_name)
-    file_size_bytes = len(source_bytes)
     if kind == "audio":
-        if file_size_bytes > AUDIO_MAX_FILE_BYTES:
-            raise ServiceError("Audio reference files must be 100 MB or smaller.")
-        if not audio_extension_supported(source_name, source_mime_type):
-            raise ServiceError("Audio reference files must be wav, mp3, m4a, or aac.")
-    digest = sha256(source_bytes).hexdigest()
+        _validate_reference_audio(file_size_bytes, source_name, source_mime_type)
     existing = store.get_reference_media_by_hash(kind, digest, file_size_bytes)
     if existing:
         existing_path = settings.data_root / str(existing.get("stored_path") or "")
         if existing.get("stored_path") and existing_path.exists():
             return _ensure_video_reference_previews(store.mark_reference_media_used(str(existing["reference_id"])))
-
     extension = _reference_extension_from_source(kind, source_name, source_mime_type)
     root = _reference_root_for_kind(kind)
     root.mkdir(parents=True, exist_ok=True)
     stored_path = root / f"{digest}{extension}"
     if not stored_path.exists():
-        stored_path.write_bytes(source_bytes)
-
+        store_content(stored_path)
     return _finalize_reference_media_import(
-        stored_path=stored_path,
-        kind=kind,
-        digest=digest,
-        file_size_bytes=file_size_bytes,
-        source_name=source_name,
-        source_mime_type=source_mime_type,
-        existing=existing,
-        source=source,
+        stored_path=stored_path, kind=kind, digest=digest, file_size_bytes=file_size_bytes,
+        source_name=source_name, source_mime_type=source_mime_type, existing=existing, source=source,
+    )
+
+
+def import_reference_media_bytes(
+    *, source_bytes: bytes, source: Optional[str] = None, source_name: Optional[str] = None,
+    source_mime_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    if not source_bytes:
+        raise ServiceError("Choose a reference file to import.")
+    return _import_reference_media_content(
+        digest=sha256(source_bytes).hexdigest(), file_size_bytes=len(source_bytes),
+        source=source, source_name=source_name, source_mime_type=source_mime_type,
+        store_content=lambda path: path.write_bytes(source_bytes),
     )
 
 
 def import_reference_media_file(
-    *,
-    source_path: Path,
-    source_digest: str,
-    source_size_bytes: int,
-    source: Optional[str] = None,
-    source_name: Optional[str] = None,
-    source_mime_type: Optional[str] = None,
+    *, source_path: Path, source_digest: str, source_size_bytes: int, source: Optional[str] = None,
+    source_name: Optional[str] = None, source_mime_type: Optional[str] = None,
 ) -> Dict[str, Any]:
     if source_size_bytes <= 0:
         raise ServiceError("Choose a reference file to import.")
-
-    kind = _reference_kind_from_source(source_mime_type, source_name)
-    if kind == "audio":
-        if source_size_bytes > AUDIO_MAX_FILE_BYTES:
-            raise ServiceError("Audio reference files must be 100 MB or smaller.")
-        if not audio_extension_supported(source_name, source_mime_type):
-            raise ServiceError("Audio reference files must be wav, mp3, m4a, or aac.")
-    existing = store.get_reference_media_by_hash(kind, source_digest, source_size_bytes)
-    if existing:
-        existing_path = settings.data_root / str(existing.get("stored_path") or "")
-        if existing.get("stored_path") and existing_path.exists():
-            return _ensure_video_reference_previews(store.mark_reference_media_used(str(existing["reference_id"])))
-
-    extension = _reference_extension_from_source(kind, source_name, source_mime_type)
-    root = _reference_root_for_kind(kind)
-    root.mkdir(parents=True, exist_ok=True)
-    stored_path = root / f"{source_digest}{extension}"
-    if not stored_path.exists():
-        shutil.move(str(source_path), stored_path)
-
-    return _finalize_reference_media_import(
-        stored_path=stored_path,
-        kind=kind,
-        digest=source_digest,
-        file_size_bytes=source_size_bytes,
-        source_name=source_name,
-        source_mime_type=source_mime_type,
-        existing=existing,
-        source=source,
+    return _import_reference_media_content(
+        digest=source_digest, file_size_bytes=source_size_bytes,
+        source=source, source_name=source_name, source_mime_type=source_mime_type,
+        store_content=lambda path: shutil.move(str(source_path), path),
     )
 
 

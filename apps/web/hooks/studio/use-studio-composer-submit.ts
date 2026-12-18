@@ -1,5 +1,8 @@
 "use client";
 
+import { nb3ComposerOptions } from "@/lib/studio-nb3-composer";
+import { isPromptlessUpscale } from "@/lib/studio-upscale";
+
 import { isCodexLocalResponseFailure } from "@/lib/provider-request-failure";
 
 import type { MutableRefObject } from "react";
@@ -102,9 +105,11 @@ type UseStudioComposerSubmitOptions = {
   pollBatch: (batchId: string) => Promise<void>;
 };
 
+import { singleJobOutputCount } from "@/lib/studio-layers";
+
 function writeComposerRequestOptions(form: FormData, options: UseStudioComposerSubmitOptions, intent: ComposerIntent) {
-  form.set("options", JSON.stringify(options.requestOptions));
-  form.set("system_prompt_ids", JSON.stringify(options.selectedPromptIds));
+  form.set("options", JSON.stringify(nb3ComposerOptions(options.modelKey, options.requestOptions)));
+  form.set("system_prompt_ids", JSON.stringify(isPromptlessUpscale(options.modelKey) ? [] : options.selectedPromptIds));
   if (intent !== "enhance" && options.imageGuidance) {
     const { source, revision } = options.imageGuidance;
     form.set("image_guidance", JSON.stringify({ source, revision }));
@@ -116,16 +121,21 @@ function enhancementRequirement(options: UseStudioComposerSubmitOptions) {
     (options.seedanceComposer ? options.missingRequiredInputError : null);
 }
 
+function writeComposerRequestHeader(form: FormData, options: UseStudioComposerSubmitOptions, intent: ComposerIntent) {
+  const promptless = isPromptlessUpscale(options.modelKey);
+  const draftPrompt = options.structuredPresetActive ? options.structuredPresetPromptPreview : options.prompt;
+  form.set("intent", intent);
+  form.set("model_key", options.modelKey);
+  form.set("prompt", promptless ? "" : draftPrompt);
+  form.set("output_count", String(singleJobOutputCount(options.modelKey, options.outputCount)));
+  form.set("enhance", intent === "enhance" ? "true" : "false");
+}
+
 export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions) {
   async function buildMediaFormData(intent: ComposerIntent) {
     const formData = new FormData();
     const includeEnhancementImages = intent !== "enhance" || options.enhanceSupportsImage;
-    const effectivePrompt = options.structuredPresetActive ? options.structuredPresetPromptPreview : options.prompt;
-    formData.set("intent", intent);
-    formData.set("model_key", options.modelKey);
-    formData.set("prompt", effectivePrompt);
-    formData.set("output_count", String(options.outputCount));
-    formData.set("enhance", intent === "enhance" ? "true" : "false");
+    writeComposerRequestHeader(formData, options, intent);
     writeComposerRequestOptions(formData, options, intent);
     if (options.seedanceComposer) {
       formData.set("task_mode", options.effectiveSeedanceMode === "prompt_only" ? "text_to_video" : "reference_to_video");
@@ -181,6 +191,7 @@ export function useStudioComposerSubmit(options: UseStudioComposerSubmitOptions)
             role: attachment.role ?? null,
             duration_seconds: attachment.durationSeconds ?? null,
             reference_id: attachment.referenceId ?? null,
+            url: attachment.remoteUrl ?? null,
             has_file: Boolean(attachment.file),
           })),
         ),

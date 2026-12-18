@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 from __future__ import annotations
 
 import importlib
@@ -113,7 +114,8 @@ def _input_patterns_for_spec(spec: Any) -> list[str]:
         return ["prompt_only"]
     if spec.key in {"nano-banana-2", "nano-banana-pro"}:
         return ["prompt_only", "single_image", "image_edit"]
-    return []
+    # This verified utility has no prompt profiles; other empty-pattern cards stay gated.
+    return {"nano-banana-3-upscale": ["single_image"]}.get(spec.key, [])
 
 
 def _registry_spec_version() -> str:
@@ -124,8 +126,54 @@ def _registry_spec_version() -> str:
 def _enrich_model_item(item: Dict[str, Any], spec_version: str) -> Dict[str, Any]:
     enriched = dict(item)
     enriched.update(derive_studio_model_support(enriched))
+    if enriched["studio_exposed"] and enriched["studio_unsupported_option_keys"]:
+        # Optional controls may be omitted only when the SDK accepts the remaining
+        # contract. This also catches conditional requirements absent from the card.
+        if not _minimal_model_request_validates(enriched):
+            reason = "This tool needs controls that Studio cannot safely provide yet."
+            enriched.update(
+                studio_exposed=False,
+                studio_support_status="unsupported",
+                studio_hidden_reason=reason,
+                studio_support_summary=reason,
+            )
     enriched["kie_spec_version"] = spec_version
     return enriched
+
+
+def _minimal_model_request_validates(model: Dict[str, Any]) -> bool:
+    raw = model["raw"]
+    request: Dict[str, Any] = {
+        "model_key": model["key"],
+        "task_mode": raw["task_modes"][0],
+        "prompt": "Describe this scene." if raw.get("prompt", {}).get("required") else None,
+        "enhance": False,
+        "prompt_policy": "off",
+        "options": {
+            option["key"]: option["default"]
+            for option in model["studio_dynamic_options"]
+            if option.get("default") is not None
+        },
+    }
+    if model["key"] == "nano-banana-3-segment":
+        # A supported target control can satisfy the conditional selector rule.
+        request["options"]["objects"] = ["Object to cut out"]
+    # Validation uses metadata-only remote references: no upload, file or network IO.
+    for media_type, request_key, extension in (
+        ("image", "images", "png"), ("video", "videos", "mp4"), ("audio", "audios", "mp3"),
+    ):
+        minimum = raw["inputs"].get(media_type, {}).get("required_min", 0)
+        request[request_key] = [
+            {"url": f"https://example.invalid/catalog-{index}.{extension}", "duration_seconds": 5}
+            for index in range(minimum)
+        ]
+    request_errors = importlib.import_module("kie_api.exceptions")
+    try:
+        validation = validate_request(request)
+    except (ValueError, request_errors.RequestNormalizationError, request_errors.SpecValidationError):
+        # A malformed candidate must not take the other catalog cards offline.
+        return False
+    return validation["state"] in {"ready", "ready_with_defaults", "ready_with_warning"}
 
 
 def model_diagnostics() -> Dict[str, Any]:
@@ -148,6 +196,10 @@ def model_diagnostics() -> Dict[str, Any]:
 
 
 def _studio_image_guidance(spec: Any) -> Dict[str, list[str]]:
+    if spec.key == "nano-banana-3-segment":
+        return {"markup": []}
+    if spec.key == "nano-banana-3":
+        return {"mask": [], "markup": []}
     # The SDK exposes these role declarations from its local edit validator.
     contract = getattr(get_kie_module(), "_gpt_image_2_6", None)
     if spec.key not in getattr(contract, "MODEL_KEYS", ()):
@@ -170,7 +222,7 @@ def _base_model_item(spec: Any) -> Dict[str, Any]:
         "task_modes": [mode.value for mode in spec.task_modes],
         "media_types": _media_types_for_spec(spec),
         "input_patterns": _input_patterns_for_spec(spec),
-        "supports_output_count": True,
+        "supports_output_count": spec.key not in {"nano-banana-3-upscale", "nano-banana-3-layer-decomposition", "nano-banana-3-segment"},
         "raw": spec.model_dump(mode="json"),
         "studio_image_guidance": _studio_image_guidance(spec),
     }
@@ -420,7 +472,33 @@ def resolve_prompt_context(raw_request: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def validate_request(raw_request: Dict[str, Any]) -> Dict[str, Any]:
-    return _dump(get_kie_module().validate_request(get_kie_module().RawUserRequest(**raw_request), get_registry()))
+    from .still_image_references import apply_still_reference_readiness
+    from .nb3_masks import local_mask_png, split_mask_request
+    from .nb3_segment import marked_png, split_segment_request
+    segment_request, mark = split_segment_request(raw_request)
+    mapped, mask = split_mask_request(segment_request)
+    result = _dump(get_kie_module().validate_request(get_kie_module().RawUserRequest(**mapped), get_registry()))
+    if mask:
+        try:
+            local_mask_png(mask, mapped["images"])
+        except ValueError as exc:
+            result["state"] = "invalid"
+            result["impossible_inputs"].append({"field": "images", "code": "invalid_mask", "message": str(exc)})
+        normalized = result.get("normalized_request")
+        if normalized:
+            normalized["images"].append({"media_type": "image", **mask})
+            normalized["options"].pop("mask_url", None)
+    if mark:
+        try:
+            marked_png(mark, mapped["images"])
+        except ValueError as exc:
+            result["state"] = "invalid"
+            result["impossible_inputs"].append({"field": "images", "code": "invalid_marked_copy", "message": str(exc)})
+        normalized = result.get("normalized_request")
+        if normalized:
+            normalized["images"].append({"media_type": "image", **mark})
+            normalized["options"].pop("marked_image_url", None)
+    return apply_still_reference_readiness(result)
 
 
 def run_preflight(validation_or_request: Any, *, snapshot: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -443,11 +521,20 @@ def dry_run_prompt_enhancement(raw_request: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def prepare_request_for_submission(raw_request: Dict[str, Any]) -> Dict[str, Any]:
-    prepared = get_kie_module().prepare_request_for_submission(
-        get_kie_module().RawUserRequest(**raw_request),
-        get_registry(),
-    )
-    return _dump(prepared)
+    if raw_request.get("model_key") in {"nano-banana-3", "nano-banana-3-segment"}:
+        validation = validate_request(raw_request)
+        if validation["state"] not in {"ready", "ready_with_defaults", "ready_with_warning"}:
+            issues = validation.get("impossible_inputs") or validation.get("missing_inputs") or []
+            raise ValueError(issues[0]["message"] if issues else "Check the image references before generating.")
+    from .nb3_masks import prepared_mask_request
+    from .nb3_segment import prepared_segment_request
+    with prepared_segment_request(raw_request, get_kie_module()) as (segment_request, marked_uploads), prepared_mask_request(segment_request, get_kie_module()) as (mapped, mask_uploads):
+        prepared = get_kie_module().prepare_request_for_submission(
+            get_kie_module().RawUserRequest(**mapped), get_registry(),
+        )
+        result = _dump(prepared)
+        result["upload_results"] = [*marked_uploads, *mask_uploads, *result.get("upload_results", [])]
+        return result
 
 
 def submit_request(prepared_payload: Dict[str, Any]) -> Dict[str, Any]:

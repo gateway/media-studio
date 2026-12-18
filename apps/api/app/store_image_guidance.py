@@ -50,6 +50,15 @@ def _require_matching_png(source_path: Path, mode: str, png: bytes) -> None:
         raise ImageGuidanceError("Guidance PNG must contain transparent pixels and visible annotations for markup.")
 
 
+def _brush_source_digest(draft: dict[str, Any], original: bytes) -> str:
+    digest = sha256(original).hexdigest()
+    if not draft.get("original_sha256"):
+        raise ImageGuidanceError("Reopen image 1 and apply Brush again to verify this saved draft.")
+    if digest != draft["original_sha256"]:
+        raise ImageGuidanceError("Image 1 changed. Reopen it and apply Brush again.")
+    return digest
+
+
 class ImageGuidanceStore:
     def __init__(self, data_root: Path) -> None:
         self.data_root = data_root
@@ -85,6 +94,7 @@ class ImageGuidanceStore:
             "source": source, "mode": mode, "marks": marks, "revision": revision,
             "png_path": path.relative_to(self.data_root).as_posix(),
             "original_path": str(original.resolve()),
+            "original_sha256": sha256(original.read_bytes()).hexdigest(),
         }
         with _LOCK:
             previous = self._read(manifest)
@@ -124,6 +134,26 @@ class ImageGuidanceStore:
             if str(target.resolve()) != draft["original_path"]:
                 raise ImageGuidanceError("Image guidance must match the original image in position 1.")
             return {"path": str(path), "role": draft["mode"], "mime_type": "image/png"}
+
+    def brush_inputs(self, source: str, revision: str, target: Path, options: dict | None = None) -> list[dict[str, str]]:
+        from .nb3_brush import marked_copy
+        with _LOCK:
+            draft, overlay = self._require_version(source, revision)
+            if draft["mode"] != "markup" or str(target.resolve()) != draft["original_path"]:
+                raise ImageGuidanceError("Brush guidance must match image 1.")
+            try:
+                original = target.read_bytes()
+                digest = _brush_source_digest(draft, original)
+                marked, suffix = marked_copy(original, overlay.read_bytes(), options)
+                retained = self.data_root / JOB_INPUT_DIRECTORY
+                clean = retained / f"clean-{digest}.{suffix}"
+                guide = retained / f"brush-{revision}-{digest}.png"
+                for path, value in ((clean, original), (guide, marked)):
+                    if not path.exists():
+                        _write_atomic(path, value)
+            except (OSError, ValueError) as exc:
+                raise ImageGuidanceError(str(exc)) from exc
+            return [{"path": str(clean)}, {"path": str(guide), "mime_type": "image/png"}]
 
     def retain(self, source: str, revision: str) -> Path:
         with _LOCK:

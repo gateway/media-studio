@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useGraphTextareaSelection } from "./hooks/use-graph-textarea-selection";
+import { useRef, useState, type ReactNode } from "react";
 
 const INLINE_MARKDOWN_PATTERN = /(`[^`]+`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*)/g;
 
@@ -153,14 +154,7 @@ export function GraphMarkdownNoteField({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const selectionRef = useRef<{ start: number; end: number } | null>(null);
 
-  useLayoutEffect(() => {
-    const selection = selectionRef.current;
-    const textarea = textareaRef.current;
-    if (!selection || !textarea || document.activeElement !== textarea) return;
-    const start = Math.min(selection.start, textarea.value.length);
-    const end = Math.min(selection.end, textarea.value.length);
-    textarea.setSelectionRange(start, end);
-  }, [value]);
+  useGraphTextareaSelection(value, textareaRef, selectionRef);
 
   if (editing || !value.trim()) {
     return (

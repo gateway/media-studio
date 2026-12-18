@@ -8,20 +8,7 @@ import type {
 } from "@/lib/types";
 import { toControlApiDataPreviewPath, toControlApiProxyPath } from "@/lib/media-paths";
 
-type ControlApiRawRecord = Record<string, unknown>;
-type ControlApiRawList = ControlApiRawRecord[];
-
-function isControlApiRawRecord(value: unknown): value is ControlApiRawRecord {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function toControlApiRawRecord(value: unknown): ControlApiRawRecord {
-  return isControlApiRawRecord(value) ? value : {};
-}
-
-function toControlApiRawList(value: unknown): ControlApiRawList {
-  return Array.isArray(value) ? value.filter(isControlApiRawRecord) : [];
-}
+import { toControlApiRawList, toControlApiRawRecord, type ControlApiRawRecord } from "@/lib/control-api-raw";
 
 function positiveInteger(value: unknown): number | null {
   const next = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
@@ -166,9 +153,14 @@ export function mapAssetPickerRecord(asset: ControlApiRawRecord): MediaAssetPick
   } as MediaAssetPickerItem;
 }
 
+function assetDisplayLabel(asset: ControlApiRawRecord) {
+  return typeof asset.display_label === "string" ? { display_label: asset.display_label } : {};
+}
+
 export function mapAssetSummaryRecord(asset: ControlApiRawRecord): MediaAssetSummaryItem {
   return {
     ...mapAssetPickerRecord(asset),
+    ...assetDisplayLabel(asset),
     job_id: asset.job_id ?? null,
     project_id: asset.project_id ?? null,
     provider_task_id: asset.provider_task_id ?? null,

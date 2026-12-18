@@ -1,3 +1,5 @@
+import { nb3ComposerOptions, nb3ComposerOptionEntries } from "@/lib/studio-nb3-composer";
+
 import {
   Clapperboard,
   Clock3,
@@ -85,6 +87,7 @@ export function hasUsableOptionValue(value: unknown) {
   if (typeof value === "string") {
     return value.trim().length > 0;
   }
+  if (Array.isArray(value)) return value.length > 0;
   return true;
 }
 
@@ -127,9 +130,10 @@ export function resolveStudioOptions(
   presetDefaults: Record<string, unknown> | null,
   inputPattern: string,
 ) {
-  const entries = optionEntries(model);
+  const entries = nb3ComposerOptionEntries(model?.key ?? "", optionEntries(model));
   const schemas = new Map(entries);
-  const options = buildNormalizedStudioOptions(model, currentOptions, presetDefaults);
+  const options = nb3ComposerOptions(model?.key ?? "", buildNormalizedStudioOptions(model, currentOptions, presetDefaults));
+  removeComposerGuidanceUrls(model?.key, options);
   delete options.studio_still_format;
   const active = new Map<string, Record<string, unknown> | null>();
 
@@ -465,4 +469,9 @@ function durationChoiceLabel(value: unknown) {
   const duration = toWholeNumber(value);
   if (duration === -1) return "Auto";
   return duration != null ? `${duration}s` : String(value);
+}
+
+function removeComposerGuidanceUrls(modelKey: string | undefined, options: Record<string, unknown>) {
+  if (modelKey === "nano-banana-3") delete options.mask_url;
+  if (modelKey === "nano-banana-3-segment") delete options.marked_image_url;
 }

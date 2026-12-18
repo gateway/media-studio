@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Gateway. Noncommercial use. See repository LICENSE and ADDITIONAL_TERMS.md.
 import type { Viewport } from "next";
 import { MediaStudio } from "@/components/media-studio";
 import { getStudioSnapshot } from "@/lib/control-api";

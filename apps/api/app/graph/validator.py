@@ -4,14 +4,19 @@ from collections import defaultdict, deque
 import json
 from typing import Any, Dict, List, Set
 
+from .execution_policy import node_execution_mode as _node_execution_mode
 from .. import store
 from ..seedance import is_seedance_model
 from .execution_cache import cached_artifacts_available, cached_output_for_node, cached_output_media_available
 from .normalization import materialize_workflow_defaults
+from .layer_validation import validate_layer_settings
+from .segment_validation import validate_segment_settings
+from .prompt_image_policy import prompt_provider_supports_images
 from .prompt_provider_defaults import studio_default_prompt_provider_config
 from .registry import registry
 from .prompt_recipe_catalog import title_from_key
-from .schemas import GraphError, GraphValidationResult, GraphWorkflow, GraphWorkflowEdge, GraphWorkflowNode
+from .preset_policy import preset_model_for_validation
+from .schemas import GraphError, GraphValidationResult, GraphWorkflow, GraphWorkflowNode
 from .validator_prompt_recipe import (
     validate_prompt_recipe_node_setup,
     validate_prompt_recipe_runtime,
@@ -186,12 +191,7 @@ def _preset_id_for_node(node: GraphWorkflowNode, definition) -> str:
 
 
 def _preset_model_key_for_node(node: GraphWorkflowNode, preset: Dict[str, Any]) -> tuple[str, List[str]]:
-    compatible = [str(item).strip() for item in (preset.get("applies_to_models_json") or []) if str(item).strip()]
-    default_model = str(preset.get("model_key") or "").strip()
-    if default_model and default_model not in compatible:
-        compatible.insert(0, default_model)
-    selected = str(node.fields.get("preset_model_key") or "").strip()
-    return selected or (compatible[0] if compatible else default_model), compatible
+    return preset_model_for_validation(node.fields, preset)
 
 
 def _preset_slot_required_for_port(node: GraphWorkflowNode, port_id: str) -> bool | None:
@@ -210,31 +210,12 @@ def _preset_slot_required_for_port(node: GraphWorkflowNode, port_id: str) -> boo
     return None
 
 
-def _node_execution_mode(node: GraphWorkflowNode) -> str:
-    execution = node.metadata.get("execution") if isinstance(node.metadata.get("execution"), dict) else {}
-    mode = str(execution.get("mode") or "enabled")
-    return mode if mode in {"enabled", "frozen", "bypassed", "muted"} else "enabled"
-
 
 def _prompt_node_provider_supports_images(node: GraphWorkflowNode) -> bool | None:
-    requested_provider = str(node.fields.get("provider") or "studio_default").strip()
-    if requested_provider == "studio_default":
-        config = studio_default_prompt_provider_config()
-        provider_kind = str(config.get("provider_kind") or "builtin").strip()
-        if provider_kind == "builtin":
-            return None
-        if config.get("provider_supports_images") is None:
-            return None
-        return bool(config.get("provider_supports_images"))
-    capabilities = _dict_field(node.fields.get("provider_capabilities_json"))
-    for key in ("supports_image_input", "supports_images"):
-        value = capabilities.get(key)
-        if isinstance(value, bool):
-            return value
-    explicit = node.fields.get("provider_supports_images")
-    if isinstance(explicit, bool):
-        return explicit
-    return None
+    capabilities = {}
+    if str(node.fields.get("provider") or "studio_default").strip() != "studio_default":
+        capabilities = _dict_field(node.fields.get("provider_capabilities_json"))
+    return prompt_provider_supports_images(node.fields, capabilities, default_config=studio_default_prompt_provider_config)
 
 
 def _validate_seedance_input_mode(
@@ -279,6 +260,17 @@ def _validate_seedance_input_mode(
                 port_id="start_frame" if start_count > 0 else "end_frame",
             )
         )
+
+
+def _validate_nb3_mask_input_mode(node, definition, incoming, errors) -> None:
+    if definition.source.get("model_key") != "nano-banana-3" or not incoming[(node.id, "mask")]:
+        return
+    from ..nb3_masks import mask_input_error
+    image_count = sum(incoming[(node.id, port)] for port in ("image_refs", "start_frame", "end_frame"))
+    has_video = bool(incoming[(node.id, "video_refs")] or node.fields.get("reference_video_url"))
+    message = mask_input_error(image_count, has_video, node.fields)
+    if message:
+        errors.append(GraphError(code="invalid_edit_selection", message=message, node_id=node.id, port_id="mask"))
 
 
 def _validate_cached_output(
@@ -349,6 +341,7 @@ def validate_workflow(workflow: GraphWorkflow) -> GraphValidationResult:
             )
         if execution_mode in {"muted", "bypassed", "frozen"}:
             continue
+        validate_layer_settings(node, definition, errors)
         for field in definition.fields:
             if field.required and _empty_field(node.fields.get(field.id)):
                 errors.append(
@@ -552,6 +545,8 @@ def validate_workflow(workflow: GraphWorkflow) -> GraphValidationResult:
                 available_incoming_by_target_port=available_incoming_by_target_port,
                 errors=errors,
             )
+            _validate_nb3_mask_input_mode(node, definition, available_incoming_by_target_port, errors)
+            validate_segment_settings(node, definition, available_incoming_by_target_port, errors)
             media_output_ports = [port for port in _visible_ports(definition, "outputs", node.fields) if getattr(port, "type", "") in {"image", "video", "audio"}]
             if media_output_ports and not any(outgoing_by_source_port[(node.id, port.id)] > 0 for port in media_output_ports):
                 labels = ", ".join(getattr(port, "label", port.id) for port in media_output_ports)
