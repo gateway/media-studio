@@ -1122,6 +1122,7 @@ export function MediaStudio({
     addFiles(files, options).catch(reportActionError);
   };
   const composerMediaInteractionProps = {
+    modelKey,
     isDragActive,
     seedanceFirstFrameAttachment,
     seedanceLastFrameAttachment,
@@ -1184,6 +1185,7 @@ export function MediaStudio({
     ) : null;
 
   const composerInputs = useSeedanceComposerInputs({
+    modelKey,
     seedance: seedanceComposer,
     effectiveMode: effectiveSeedanceMode,
     referenceInputs,
@@ -1546,7 +1548,7 @@ export function MediaStudio({
       );
       return;
     }
-    if (seedanceComposer && slotIndex > 0 && !seedanceFirstFrameAttachment) {
+    if (seedanceComposer && slotIndex > 0 && !seedanceFirstFrameAttachment && !modelKey.startsWith("happywan")) {
       setFormMessage({
         tone: "warning",
         text: "Add a start frame before the end frame.",

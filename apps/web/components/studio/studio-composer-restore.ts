@@ -9,7 +9,7 @@ import {
   buildStudioJobPrimaryInput,
   buildStudioJobReferenceInputs,
   buildStudioRetryRestorePlan,
-  isSeedanceModel,
+  isFrameReferenceVideoModel,
 } from "@/lib/media-studio-helpers";
 import type { MediaAsset, MediaPreset } from "@/lib/types";
 
@@ -367,7 +367,7 @@ export async function restoreComposerFromPlan({
   await restorePresetSlotInputs(plan, dependencies);
   const restoredReferenceInputCount = await restoreReferenceInputs(
     plan?.referenceInputs ?? fallbackReferenceInputs ?? [],
-    isSeedanceModel(targetModel.key),
+    isFrameReferenceVideoModel(targetModel.key),
     mediaDestination,
   );
 

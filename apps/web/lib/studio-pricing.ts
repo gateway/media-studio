@@ -1,3 +1,4 @@
+import { isReferenceVideoPricingModel, referenceVideoPricingOptions, legacySeedancePricingOptions, estimateReferenceVideoPricing } from "@/lib/studio-reference-video-pricing";
 import { SEGMENT_MODEL, segmentImageCount } from "@/lib/studio-segment";
 import { isLayerDecomposition, layerImageCount } from "@/lib/studio-layers";
 import type { MediaAsset, MediaValidationResponse } from "@/lib/types";
@@ -56,12 +57,9 @@ export function deriveStudioPricingOptions({
     Object.assign(derived, deriveKling30PricingOptions(options));
   }
 
+  if (isReferenceVideoPricingModel(modelKey)) return referenceVideoPricingOptions(String(modelKey), options, attachments, sourceAsset);
   if (isSeedanceModel(modelKey)) {
-    const hasVideoInput =
-      attachments.some((attachment) => attachment.kind === "videos") ||
-      sourceAsset?.generation_kind === "video";
-    const resolution = pricingOptionValue(options.resolution ?? "720p");
-    derived.pricing_variant = `${resolution}_${hasVideoInput ? "with_video_input" : "no_video_input"}`;
+    Object.assign(derived, legacySeedancePricingOptions(options, attachments.some((item) => item.kind === "videos") || sourceAsset?.generation_kind === "video"));
   }
 
   if (isKlingMotionControlModel(modelKey)) {
@@ -103,13 +101,11 @@ export function estimateFromPricingSnapshot(
     return { estimatedCredits: null, estimatedCostUsd: null };
   }
 
+  if (isReferenceVideoPricingModel(modelKey)) return estimateReferenceVideoPricing(rule, String(modelKey), options, outputCount);
   let estimatedCredits = pricingNumber(rule.base_credits);
   let estimatedCostUsd = pricingNumber(rule.base_cost_usd);
 
-  const pricingOptions =
-    modelKey === "kling-3.0-t2v" || modelKey === "kling-3.0-i2v"
-      ? { ...options, ...deriveKling30PricingOptions(options) }
-      : options;
+  const pricingOptions = snapshotPricingOptions(modelKey, options);
 
   const multipliers = isRecord(rule.multipliers) ? rule.multipliers : null;
   if (multipliers) {
@@ -236,4 +232,8 @@ export function resolveStudioPricingDisplay(
 function formatGeneratePrice(usd: string | null, credits: string | null, billingUnit: unknown) {
   const price = usd ?? (credits ? `${credits} credits` : null);
   return price && billingUnit === "million_tokens" ? `~${price}` : price;
+}
+
+function snapshotPricingOptions(key: string | null | undefined, options: Record<string, unknown>) {
+  return ["kling-3.0-t2v", "kling-3.0-i2v"].includes(String(key)) ? { ...options, ...deriveKling30PricingOptions(options) } : options;
 }

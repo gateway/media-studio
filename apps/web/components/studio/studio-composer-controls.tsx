@@ -1,4 +1,5 @@
 "use client";
+import { happywanModelChoices, happywanComposerLabel, happywanSelectedValue, happywanOptionEntries, happywanFieldPresentation } from "@/lib/studio-happywan";
 import { nb3ComposerModelChoices, nb3ComposerOptions, nb3ComposerLabel, nb3ComposerSelectedValue, nb3ComposerOptionEntries } from "@/lib/studio-nb3-composer";
 import { OrderedTextList } from "@/components/studio/ordered-text-list";
 import { orderedTextRules } from "@/lib/studio-ordered-text";
@@ -147,8 +148,8 @@ export function StudioComposerModelPicker({
   onSelect: (value: string) => void;
 }) {
   if (structuredPresetActive && presetModelChoices.length <= 1) return null;
-  const modelLabel = nb3ComposerLabel(modelKey, studioComposerModelLabel(model?.label));
-  const pickerChoices = nb3ComposerModelChoices(structuredPresetActive ? presetModelChoices : choices);
+  const modelLabel = happywanComposerLabel(modelKey, nb3ComposerLabel(modelKey, studioComposerModelLabel(model?.label)));
+  const pickerChoices = happywanModelChoices(nb3ComposerModelChoices(structuredPresetActive ? presetModelChoices : choices));
   const label = leading
     ? modelLabel.replace(
         / (image to image|text to image)$/i,
@@ -170,7 +171,7 @@ export function StudioComposerModelPicker({
       className={
         label === modelLabel ? undefined : "studio-model-picker-with-mode"
       }
-      selectedValue={nb3ComposerSelectedValue(modelKey, pickerChoices)}
+      selectedValue={happywanSelectedValue(modelKey, pickerChoices, nb3ComposerSelectedValue(modelKey, pickerChoices))}
       menuTitle="Model"
       choices={pickerChoices}
       selectedChoiceFirst={false}
@@ -358,7 +359,7 @@ function buildComposerOptionFields({
   const secondary: Array<{
     key: string; label: string; icon: LucideIcon; checked: boolean;
   }> = [];
-  for (const [optionKey, schema] of composerOptionEntries(modelKey, nb3ComposerOptionEntries(modelKey, compactOptionEntries))) {
+  for (const [optionKey, schema] of composerOptionEntries(modelKey, happywanOptionEntries(modelKey, optionValues, nb3ComposerOptionEntries(modelKey, compactOptionEntries)))) {
     if (optionKey === "multi_shots" && MULTI_SHOT_MODEL_KEYS.has(modelKey)) continue;
     const value = optionValues[optionKey] ?? schema.default;
     const toggle = seedanceToggleControl(modelKey, optionKey, schema);
@@ -371,8 +372,7 @@ function buildComposerOptionFields({
       <StudioComposerOptionField
         key={optionKey}
         optionKey={optionKey}
-        schema={schema}
-        value={value}
+        {...happywanFieldPresentation(modelKey, optionKey, schema, value)}
         draftValue={draftOptionValues?.[optionKey]}
         output={output}
         {...{ modelKey, openPicker, onOpenPickerChange, onOptionChange }}

@@ -82,7 +82,7 @@ export function StudioSeedanceReferenceStrip({
       dropOnStrip
       groups={groups.map(
         ({ kind, limit, attachments }): StudioReferenceGroup => {
-          const tokens = seedanceReferenceTokenGuide(attachments);
+          const tokens = seedanceReferenceTokenGuide(attachments, managerProps.modelLabel?.startsWith("HappyWan") ? "happywan" : undefined);
           return {
             kind,
             limit,
@@ -137,6 +137,7 @@ type StudioSourceAttachmentStripProps = StudioFrameInputProps & {
 
 export function StudioSourceAttachmentStrip({
   inputRail,
+  modelKey,
   isDragActive,
   seedanceFirstFrameAttachment,
   seedanceLastFrameAttachment,
@@ -187,10 +188,7 @@ export function StudioSourceAttachmentStrip({
                   `seedance-${slot.role}`,
                 )
               : null;
-            const startFrameWarning =
-              slot.role === "last_frame" && !seedanceFirstFrameAttachment
-                ? "Add a start frame before the end frame."
-                : null;
+            const startFrameWarning = frameStartWarning(slot.role, seedanceFirstFrameAttachment, modelKey);
 
             function pickFrameFiles(
               files: FileList | null,
@@ -272,7 +270,7 @@ export function StudioSourceAttachmentStrip({
                         inputLabel={`Add ${slot.label.toLowerCase()}`}
                         isDragActive={isDragActive}
                         testId={`seedance-slot-input-${slot.role}`}
-                        required={slot.role === "first_frame"}
+                        required={slot.role === "first_frame" && !modelKey?.startsWith("happywan")}
                         wrapperClassName="h-full w-full"
                         tileClassName="studio-fixed-slot-add h-full w-full"
                         {...dragHandlers}
@@ -309,4 +307,9 @@ export function StudioSourceAttachmentStrip({
       )}
     </div>
   );
+}
+
+function frameStartWarning(role: string, first: AttachmentRecord | null, modelKey?: string) {
+  if (modelKey?.startsWith("happywan")) return null;
+  return role === "last_frame" && !first ? "Add a start frame before the end frame." : null;
 }

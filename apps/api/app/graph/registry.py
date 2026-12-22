@@ -4,13 +4,12 @@ from typing import Any, Dict, List, Optional
 
 from .. import kie_adapter, store
 from ..model_support import supports_still_video_references
+from ..seedance import is_frame_reference_video_model as _is_frame_reference_video_model
 from .definition_validator import validate_node_definitions
 from .model_option_fields import (
     graph_field_from_model_option,
-    is_seedance_model as _is_seedance_model,
     is_suno_model as _is_suno_model,
     is_supported_graph_model_option,
-    normalized_model_key as _normalized_model_key,
     suno_graph_fields,
 )
 from .schemas import GraphNodeDefinition, GraphNodeField, GraphNodePort
@@ -85,6 +84,8 @@ def _graph_model_output_media_type(model: Dict[str, Any]) -> str:
 
 
 def _graph_option_schema(model: Dict[str, Any], key: str, option: Any) -> Optional[Dict[str, Any]]:
+    if model["key"] in {"seedance-2.6", "happywan", "happywan-prime"}:
+        return _new_video_option_schema(model["key"], key, option)
     if model["key"] not in {"nano-banana-3", "nano-banana-3-upscale", "nano-banana-3-layer-decomposition", "nano-banana-3-segment"}:
         return option if isinstance(option, dict) else {}
     option = next((row for row in model["studio_dynamic_options"] if row["key"] == key), None)
@@ -190,7 +191,7 @@ def _model_image_ports(model_key: str, raw_inputs: Dict[str, Any], output_media_
     if required_min <= 0 and required_max <= 0:
         return []
     normalized_key = model_key.lower()
-    if _is_seedance_model(model_key):
+    if _is_frame_reference_video_model(model_key):
         image_limit = required_max or None
         return [
             GraphNodePort(
@@ -211,7 +212,7 @@ def _model_image_ports(model_key: str, raw_inputs: Dict[str, Any], output_media_
                 max=1,
                 required=False,
                 accepts=["image"],
-                description="Optional closing frame. Requires a Start Frame and cannot be mixed with multimodal references.",
+                description=_end_frame_description(model_key),
             ),
             GraphNodePort(
                 id="reference_images",
@@ -411,10 +412,10 @@ class GraphNodeRegistry:
             if supports_still_video_references(model) and media_type == "video":
                 port_label = "Video reference"
                 description = "Optional MP4, MOV or WebM, up to 100 MB and ten minutes. Produces one still image."
-            if _is_seedance_model(model_key):
+            if _is_frame_reference_video_model(model_key):
                 port_id = f"reference_{media_type}s"
                 port_label = "Reference Videos" if media_type == "video" else "Reference Audio"
-                description = f"Optional Seedance reference {_title_from_key(media_type).lower()} inputs. Do not mix with Start or End Frame inputs."
+                description = f"Optional model reference {_title_from_key(media_type).lower()} inputs. Do not mix with Start or End Frame inputs."
             input_ports.append(
                 GraphNodePort(
                     id=port_id,
@@ -448,7 +449,7 @@ class GraphNodeRegistry:
                             visible_if={"field": "return_last_frame", "equals": True},
                         )
                     ]
-                    if _is_seedance_model(model_key) and output_media_type == "video"
+                    if _is_frame_reference_video_model(model_key) and output_media_type == "video"
                     else []
                 ),
                 GraphNodePort(id="job", label="Job", type="job", advanced=True),
@@ -466,7 +467,7 @@ class GraphNodeRegistry:
                 else "Cuts out named objects, marked objects, or both as separate transparent images in order. Original keeps placement after scaling to the source; centered may crop or redraw. No background is returned."
                 if model_key == "nano-banana-3-segment"
                 else "Runs a KIE model. Credits are estimated from current fields and connected media before Run."
-                if not _is_seedance_model(model_key)
+                if not _is_frame_reference_video_model(model_key)
                 else f"Runs {model.get('label') or 'Seedance'}. Use either Start/End Frames or multimodal references, not both in one run."
             ),
             category=f"Models/{_title_from_key(output_media_type)}",
@@ -499,3 +500,17 @@ class GraphNodeRegistry:
         )
 
 registry = GraphNodeRegistry()
+
+
+def _new_video_option_schema(model_key: str, key: str, option: Dict[str, Any]) -> Dict[str, Any]:
+    if model_key == "happywan-prime" and key == "dynamic_range":
+        return {**option, "ui_visible_when": {"resolution": "4K"}}
+    if key == "resolution":
+        return {**option, "default": "720P" if model_key.startswith("happywan") else "720p"}
+    return option
+
+
+def _end_frame_description(model_key: str) -> str:
+    if model_key in {"happywan", "happywan-prime"}:
+        return "Optional closing frame. Cannot be mixed with multimodal references."
+    return "Optional closing frame. Requires a Start Frame and cannot be mixed with multimodal references."

@@ -361,3 +361,22 @@ describe("useGraphNodeFieldLayout", () => {
     );
   });
 });
+
+
+it("clears hidden Prime HDR and cinema ratios on resolution downshift without changing model identity", () => {
+  const primeDefinition = { ...definition, type: "model.kie.happywan_prime", source: { kind: "kie_model", model_key: "happywan-prime" },
+    fields: [{ id: "resolution", label: "Resolution", type: "select", options: ["720P", "4K"] },
+      { id: "dynamic_range", label: "Dynamic Range", type: "select", default: "sdr", visible_if: { field: "resolution", equals: "4K" } }],
+  } as GraphNodeDefinition;
+  const { result } = setup(node({ type: primeDefinition.type, data: { definition: primeDefinition,
+    fields: { resolution: "4K", dynamic_range: "hdr", aspect_ratio: "UHD", prompt: "Preserve me" } } as StudioNode["data"] }));
+  act(() => result.current.onFieldChange("node-1", "resolution", "720P"));
+  expect(result.current.nodes[0].data.fields).toEqual({ resolution: "720P", aspect_ratio: "adaptive", prompt: "Preserve me" });
+  expect(result.current.nodes[0].data.definition.source?.model_key).toBe("happywan-prime");
+  act(() => result.current.setNodeFields("node-1", { resolution: "4K", dynamic_range: "hdr", aspect_ratio: "DCI", output_format: "mov" }));
+  expect(result.current.nodes[0].data.fields.output_format).toBe("mp4");
+  expect(result.current.nodes[0].data.fields.dynamic_range).toBe("hdr");
+  act(() => result.current.setNodeFields("node-1", { resolution: "1080P" }));
+  expect(result.current.nodes[0].data.fields.dynamic_range).toBeUndefined();
+  expect(result.current.nodes[0].data.fields.aspect_ratio).toBe("adaptive");
+});

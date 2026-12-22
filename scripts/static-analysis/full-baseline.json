@@ -5160,19 +5160,19 @@
       "format": "python"
     },
     {
-      "id": "f92948da34277314f8acc9c75aee96361eee84d9f3fd83b52cfda55fa4186987",
+      "id": "ea159a0f945378e696ec0856eeca82c0a3e0c8ac276d783e84573d036c8e1854",
       "endpoints": [
         {
           "file": "apps/web/components/graph-studio/hooks/use-graph-node-field-layout.ts",
-          "start": 154,
-          "end": 160,
-          "context": "0d211afa55d779b3d6a04be0751b50199a1b54db71b51f02d8f985703b4ba29d"
+          "start": 156,
+          "end": 162,
+          "context": "e5bcfd787a5206926d07828419356bf5b09d0e657b3ad25c1e88ad36fe0ae1c5"
         },
         {
           "file": "apps/web/components/graph-studio/hooks/use-graph-node-field-layout.ts",
-          "start": 170,
-          "end": 176,
-          "context": "1c0e0fc98c93c570260e8507caefde77d035bcdabb49b872592a814638827268"
+          "start": 172,
+          "end": 178,
+          "context": "fb5a4337df8f6758a56d714f482d1b1b4ee0d757c8fa38f75bb4a28e683c05e6"
         }
       ],
       "tokens": 52,

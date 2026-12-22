@@ -1,3 +1,5 @@
+import { isHappyWanModel } from "@/lib/seedance-model";
+import { happywanResolutionUpdate, happywanResolutionOptions } from "@/lib/studio-happywan";
 import { editorReferenceReplacement, editorModelSelection } from "@/lib/studio-edited-reference";
 import { studioLayerComposerAction } from "./use-studio-layer-composer";
 import { useStudioComposerModelSelection } from "@/hooks/studio/use-studio-composer-model-selection";
@@ -10,7 +12,7 @@ import {
   displayChoiceLabel,
   filledStructuredPresetImageSlotCount,
   inferInputPattern,
-  isSeedanceModel,
+  isFrameReferenceVideoModel,
   isRecord,
   modelSupportsFirstLastFrames,
   modelSupportsImageDrivenInputs,
@@ -236,7 +238,7 @@ export function useStudioComposer({
     () => [...draftAttachments, ...seedanceAttachments],
     [draftAttachments, seedanceAttachments],
   );
-  const seedanceComposer = isSeedanceModel(modelKey);
+  const seedanceComposer = isFrameReferenceVideoModel(modelKey);
   const { attachments, setAttachments } = selectComposerAttachmentList(
     seedanceComposer,
     { attachments: seedanceAttachments, setAttachments: setSeedanceAttachments },
@@ -565,12 +567,13 @@ export function useStudioComposer({
     ),
   });
   const seedanceReferenceGuideTokens = useMemo(
-    () => seedanceReferenceTokenGuide(attachments),
-    [attachments],
+    () => seedanceReferenceTokenGuide(attachments, modelKey),
+    [attachments, modelKey],
   );
   const seedanceReferenceGuideText = seedanceReferenceGuideTokens.length
     ? `Reference staged assets in the prompt with ${seedanceReferenceGuideTokens.join(", ")}.`
-    : "Reference uploads can be mentioned in the prompt with @image1, @video1, or @audio1 once staged.";
+    : isHappyWanModel(modelKey) ? "Reference uploads can be mentioned with Image1, Video1, or Audio1 once staged."
+      : "Reference uploads can be mentioned in the prompt with @image1, @video1, or @audio1 once staged.";
   const optionSignature = useMemo(
     () => JSON.stringify(requestOptions),
     [requestOptions],
@@ -748,6 +751,14 @@ export function useStudioComposer({
   }, [busyState, formMessage, setFormMessage]);
 
   function updateOption(optionKey: string, value: unknown) {
+    const selection = happywanResolutionUpdate(modelKey, optionKey, value, models);
+    if (selection) {
+      const next = happywanResolutionOptions(selection.target, optionValues, selection.resolution);
+      setModelKey(selection.modelKey);
+      setOptionValues(buildNormalizedStudioOptions(selection.target, next, null));
+      setValidation(null);
+      return;
+    }
     setOptionValues((current) => {
       const next = { ...current, [optionKey]: value };
       if (optionKey === "output_format") {
@@ -784,7 +795,7 @@ export function useStudioComposer({
     ownedAttachments,
     seedanceComposer,
     resolveRestoreDestination(targetModelKey) {
-      const seedance = isSeedanceModel(targetModelKey);
+      const seedance = isFrameReferenceVideoModel(targetModelKey);
       return {
         seedanceComposer: seedance,
         setAttachments: selectComposerAttachmentList(seedance, setSeedanceAttachments, setDraftAttachments),
