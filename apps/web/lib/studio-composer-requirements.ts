@@ -2,7 +2,7 @@ import { upscaleInputError } from "@/lib/studio-upscale";
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import {
   isPresetSlotFilled,
-  isSeedanceModel,
+  isFrameReferenceVideoModel,
   modelInputLimit,
   type PresetSlotState,
   type StandardComposerLayout,
@@ -78,10 +78,10 @@ function requiredImageCountError(
     : `Add ${required} source images before generating with this image-to-image model.`;
 }
 
-function seedanceFrameError(firstFrames: number, lastFrames: number, references: number) {
-  if (lastFrames > 0 && firstFrames === 0)
+function seedanceFrameError(firstFrames: number, lastFrames: number, references: number, happywan: boolean) {
+  if (lastFrames > 0 && firstFrames === 0 && !happywan)
     return "Add a start frame before the end frame.";
-  if (references > 0 && firstFrames > 0)
+  if (references > 0 && firstFrames + lastFrames > 0)
     return "Use either frames or references. Remove one group before generating.";
   if (firstFrames > 1 || lastFrames > 1)
     return "Use at most one start frame and one end frame.";
@@ -89,11 +89,11 @@ function seedanceFrameError(firstFrames: number, lastFrames: number, references:
 }
 
 export function seedanceInputError(model: MediaModelSummary | null, attachments: AttachmentRecord[]) {
-  if (!isSeedanceModel(model?.key)) return null;
+  if (!isFrameReferenceVideoModel(model?.key)) return null;
   const firstFrames = attachments.filter(({ role }) => role === "first_frame");
   const lastFrames = attachments.filter(({ role }) => role === "last_frame");
   const references = attachments.filter(({ role }) => role === "reference");
-  const frameError = seedanceFrameError(firstFrames.length, lastFrames.length, references.length);
+  const frameError = seedanceFrameError(firstFrames.length, lastFrames.length, references.length, Boolean(model?.key.startsWith("happywan")));
   if (frameError) return frameError;
   const limits = [
     ["images", "image_inputs"],

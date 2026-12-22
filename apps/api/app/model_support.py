@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional
 
-from .seedance import is_seedance_model
+from .seedance import is_frame_reference_video_model
 
 
 KNOWN_STUDIO_INPUT_PATTERNS = {
@@ -345,7 +345,7 @@ def derive_studio_model_support(model: Dict[str, Any]) -> Dict[str, Any]:
         status = "unsupported"
         support_summary = _unsupported_summary(hidden_reason, unsupported_option_keys)
         supported_patterns = [pattern for pattern in patterns if pattern in KNOWN_STUDIO_INPUT_PATTERNS]
-    elif "multimodal_reference" in pattern_set and not (is_seedance_model(model.get("key")) or supports_still_video_references(model)):
+    elif "multimodal_reference" in pattern_set and not (is_frame_reference_video_model(model.get("key")) or supports_still_video_references(model)):
         hidden_reason = "Studio only exposes multimodal reference contracts through the dedicated Seedance flow right now."
         status = "unsupported"
         support_summary = _unsupported_summary(hidden_reason, unsupported_option_keys)
@@ -367,7 +367,7 @@ def derive_studio_model_support(model: Dict[str, Any]) -> Dict[str, Any]:
             and ("single_image" in pattern_set or "image_edit" in pattern_set)
         )
         generic_image_only = _generic_attachment_contract(model, pattern_set, max_image_inputs, max_video_inputs, max_audio_inputs)
-        supported_seedance = is_seedance_model(model.get("key")) and all(
+        supported_seedance = is_frame_reference_video_model(model.get("key")) and all(
             pattern in {"prompt_only", "single_image", "first_last_frames", "multimodal_reference"} for pattern in pattern_set
         )
         hidden_reason = None

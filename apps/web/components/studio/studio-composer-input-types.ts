@@ -21,6 +21,7 @@ export type StudioAddFilesHandler = (
 ) => void;
 
 export type StudioFrameInputProps = {
+  modelKey?: string;
   isDragActive: boolean;
   seedanceFirstFrameAttachment: AttachmentRecord | null;
   seedanceLastFrameAttachment: AttachmentRecord | null;

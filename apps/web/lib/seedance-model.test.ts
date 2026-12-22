@@ -9,7 +9,7 @@ describe("Seedance model support", () => {
     expect(isSeedanceModel("seedance-2.0")).toBe(true);
     expect(isSeedanceModel("seedance-2.0-fast")).toBe(true);
     expect(isSeedanceModel("Seedance_2.5")).toBe(true);
-    expect(isSeedanceModel("seedance-2.6")).toBe(false);
+    expect(isSeedanceModel("seedance-2.6")).toBe(true);
   });
 
   it("uses the existing Studio composer and video-input pricing for Seedance 2.5", () => {

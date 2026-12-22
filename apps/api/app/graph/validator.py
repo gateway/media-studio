@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Set
 
 from .execution_policy import node_execution_mode as _node_execution_mode
 from .. import store
-from ..seedance import is_seedance_model
+from ..seedance import end_frame_needs_start, is_frame_reference_video_model
 from .execution_cache import cached_artifacts_available, cached_output_for_node, cached_output_media_available
 from .normalization import materialize_workflow_defaults
 from .layer_validation import validate_layer_settings
@@ -226,7 +226,7 @@ def _validate_seedance_input_mode(
     errors: List[GraphError],
 ) -> None:
     source = definition.source if isinstance(definition.source, dict) else {}
-    if source.get("kind") != "kie_model" or not is_seedance_model(source.get("model_key")):
+    if source.get("kind") != "kie_model" or not is_frame_reference_video_model(source.get("model_key")):
         return
 
     start_count = available_incoming_by_target_port[(node.id, "start_frame")]
@@ -242,7 +242,7 @@ def _validate_seedance_input_mode(
     has_frame_mode = start_count > 0 or end_count > 0
     has_reference_mode = any(count > 0 for count in reference_counts.values())
 
-    if end_count > 0 and start_count == 0:
+    if end_frame_needs_start(source.get("model_key"), start_count, end_count):
         errors.append(
             GraphError(
                 code="seedance_last_frame_requires_start_frame",

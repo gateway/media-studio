@@ -27,6 +27,7 @@ type StudioMobileInputsContentProps = StudioFrameInputProps & {
 
 export function StudioMobileInputsContent({
   inputRail,
+  modelKey,
   effectiveSeedanceMode,
   isDragActive,
   seedanceFirstFrameAttachment,
@@ -113,7 +114,7 @@ export function StudioMobileInputsContent({
                         accept="image/*"
                         isDragActive={isDragActive}
                         testId={`studio-mobile-seedance-slot-input-${slot.role}`}
-                        required={slot.role === "first_frame"}
+                        required={slot.role === "first_frame" && !modelKey?.startsWith("happywan")}
                         wrapperClassName="h-full w-full"
                         tileClassName="studio-fixed-slot-add"
                         plusIconClassName={mobileAddTilePlusIconClassName}
@@ -121,7 +122,7 @@ export function StudioMobileInputsContent({
                         onPickFiles={(fileList, input) => {
                           if (
                             slot.role === "last_frame" &&
-                            !seedanceFirstFrameAttachment
+                            !seedanceFirstFrameAttachment && !modelKey?.startsWith("happywan")
                           ) {
                             onSetFormWarning(
                               "Add a start frame before the end frame.",

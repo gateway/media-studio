@@ -691,3 +691,17 @@ describe("GraphNodeFieldControl", () => {
     expect(updatedTextarea.selectionEnd).toBe("First edited".length);
   });
 });
+
+
+it("filters HappyWan Prime cinema ratios below 4K and MOV at 4K", () => {
+  const definition = { ...promptDefinition, type: "model.kie.happywan_prime", source: { model_key: "happywan-prime" } };
+  const onFieldChange = vi.fn();
+  const { rerender } = render(<GraphNodeFieldControl nodeId="video" definition={definition} nodeFields={{ resolution: "720P" }}
+    field={{ id: "aspect_ratio", label: "Aspect Ratio", type: "select", options: ["adaptive", "16:9", "UHD", "DCI"] }} value="adaptive" onFieldChange={onFieldChange} />);
+  expect(screen.queryByRole("option", { name: "UHD" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "DCI" })).toBeNull();
+  rerender(<GraphNodeFieldControl nodeId="video" definition={definition} nodeFields={{ resolution: "4K" }}
+    field={{ id: "output_format", label: "Format", type: "select", options: ["mp4", "mov"] }} value="mp4" onFieldChange={onFieldChange} />);
+  expect(screen.queryByRole("option", { name: "mov" })).toBeNull();
+  expect(screen.getByRole("option", { name: "mp4" })).toBeTruthy();
+});

@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 
+import { isHappyWanModel } from "@/lib/seedance-model";
 import { Button } from "@/components/ui/button";
 
 type SeedanceInputSelection = {
@@ -11,12 +12,14 @@ type SeedanceInputSelection = {
 
 export function StudioSeedanceInputs({
   effectiveMode,
+  modelKey,
   frames,
   references,
   selection,
   onSelect,
 }: {
   effectiveMode: string;
+  modelKey?: string;
   frames: ReactNode;
   references: ReactNode;
   selection: SeedanceInputSelection | null;
@@ -33,7 +36,7 @@ export function StudioSeedanceInputs({
         : "frames";
   const views = ["frames", "references"] as const;
   return (
-    <section className="studio-seedance-inputs" aria-label="Seedance inputs">
+    <section className="studio-seedance-inputs" aria-label={isHappyWanModel(modelKey) ? "HappyWan inputs" : "Seedance inputs"}>
       <div
         className="studio-seedance-mode-tabs"
         role="tablist"
@@ -88,10 +91,12 @@ export function StudioSeedanceInputs({
 
 export function useSeedanceComposerInputs({
   seedance,
+  modelKey,
   effectiveMode,
   ...inputs
 }: {
   seedance: boolean;
+  modelKey?: string;
   effectiveMode: string;
   referenceInputs: ReactNode;
   sourceAttachmentStrip: ReactNode;
@@ -105,6 +110,7 @@ export function useSeedanceComposerInputs({
   return {
     referenceInputs: (
       <StudioSeedanceInputs
+        modelKey={modelKey}
         effectiveMode={effectiveMode}
         frames={inputs.sourceAttachmentStrip}
         references={inputs.referenceInputs}

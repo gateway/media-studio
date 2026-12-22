@@ -34,7 +34,7 @@ import {
 import { toControlApiDataPreviewPath, toControlApiProxyPath } from "./media-paths";
 
 export { isRecord } from "@/lib/utils";
-export { isSeedanceModel } from "@/lib/seedance-model";
+export { isSeedanceModel, isFrameReferenceVideoModel } from "@/lib/seedance-model";
 export {
   modelInputLimit,
   supportedModelInputPatterns,
@@ -297,7 +297,7 @@ export function applyPromptReferenceMention(
 }
 
 export const MULTI_SHOT_MODEL_KEYS = new Set(["kling-3.0-t2v", "kling-3.0-i2v"]);
-export const SEEDANCE_MODEL_KEYS = new Set(["seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "seedance-2.5"]);
+export const SEEDANCE_MODEL_KEYS = new Set(["seedance-2.0", "seedance-2.0-fast", "seedance-2.0-mini", "seedance-2.5", "seedance-2.6"]);
 
 const LEGACY_STRUCTURED_IMAGE_PRESET_MODEL_KEYS = [
   "nano-banana-2",
@@ -666,7 +666,8 @@ export function inferInputPattern(
   ) {
     return "multimodal_reference";
   }
-  if (patterns.has("first_last_frames") && firstFrameCount > 0 && lastFrameCount > 0) {
+  if (happywanEndOnly(model?.key, firstFrameCount, lastFrameCount)) return "single_image";
+  if (hasFramePair(patterns, firstFrameCount, lastFrameCount)) {
     return "first_last_frames";
   }
   if (patterns.has("single_image") && firstFrameCount > 0 && lastFrameCount === 0) {
@@ -713,7 +714,7 @@ export function deriveSeedanceComposerMode(
   return "text_only";
 }
 
-export function seedanceReferenceTokenGuide(attachments: MediaAttachmentKind[]) {
+export function seedanceReferenceTokenGuide(attachments: MediaAttachmentKind[], modelKey?: string) {
   const lines: string[] = [];
   let imageIndex = 0;
   let videoIndex = 0;
@@ -735,7 +736,7 @@ export function seedanceReferenceTokenGuide(attachments: MediaAttachmentKind[]) 
       lines.push(`@audio${audioIndex}`);
     }
   }
-  return lines;
+  return modelKey?.startsWith("happywan") ? lines.map((token) => token.replace(/^@(image|video|audio)/, (_, kind: string) => kind[0].toUpperCase() + kind.slice(1))) : lines;
 }
 
 export function formatOptionValue(value: unknown) {
@@ -1604,3 +1605,10 @@ const blobMimeTypes = new Map([
   ["mp4", "video/mp4"],
   ["mov", "video/quicktime"],
 ]);
+
+function happywanEndOnly(key: string | undefined, first: number, last: number) {
+  return Boolean(key?.startsWith("happywan") && last > 0 && first === 0);
+}
+function hasFramePair(patterns: Set<string>, first: number, last: number) {
+  return patterns.has("first_last_frames") && first > 0 && last > 0;
+}

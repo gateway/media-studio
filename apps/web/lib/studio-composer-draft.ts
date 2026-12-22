@@ -1,7 +1,7 @@
 import type { AttachmentRecord } from "@/lib/media-studio-contract";
 import type { PresetSlotState } from "@/lib/media-studio-helpers";
 import { updateDraftFiles } from "@/lib/studio-composer-draft-files";
-import { isSeedanceModel } from "@/lib/seedance-model";
+import { isFrameReferenceVideoModel } from "@/lib/seedance-model";
 import type { MediaAsset } from "@/lib/types";
 
 export type StudioComposerDraft = {
@@ -64,7 +64,7 @@ function cloneDraft(draft: StudioComposerDraft) {
   // Older drafts stored every input in one list. Only explicit Seedance roles
   // belong to its composer; roleless editor references stay in the standard list.
   const legacySeedance =
-    !draft.seedanceAttachments && isSeedanceModel(draft.modelKey);
+    !draft.seedanceAttachments && isFrameReferenceVideoModel(draft.modelKey);
   return {
     sourceAssetId: draft.sourceAssetId ?? null,
     imageGuidanceTargetId: draft.imageGuidanceTargetId,

@@ -950,3 +950,45 @@ it("routes Nano Banana 3 through ordered images and retains video links across d
   expect(restored.result.current.state.attachments.map(({ id }) => id)).toEqual(["second", "first", "clip"]);
   expect(restored.result.current.state.attachments[2].remoteUrl).toBe("https://youtu.be/abcdefghijk");
 });
+
+
+it("routes HappyWan resolution to the billed key and preserves ordered references through downshift", () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline test")));
+  const standard = { ...seedanceFast, key: "happywan", label: "HappyWan", options: {
+    resolution: { type: "enum", allowed: ["480P", "720P", "1080P"], default: "1080P" },
+    duration: { type: "int_range", allowed: [-1], min: 2, max: 45, default: -1, required: true },
+    aspect_ratio: { type: "enum", allowed: ["adaptive", "16:9"], default: "adaptive" },
+    output_format: { type: "enum", allowed: ["mp4", "mov"], default: "mp4" },
+  } } as MediaModelSummary;
+  const prime = { ...standard, key: "happywan-prime", label: "HappyWan Prime", options: {
+    ...standard.options, resolution: { type: "enum", allowed: ["480P", "720P", "1080P", "4K"], default: "1080P" },
+    aspect_ratio: { type: "enum", allowed: ["adaptive", "16:9", "UHD", "DCI"], default: "adaptive" },
+    dynamic_range: { type: "enum", allowed: ["sdr", "hdr"], default: "sdr" },
+  } } as MediaModelSummary;
+  const { result } = renderHook(() => useComposer([], [standard, prime]));
+  act(() => result.current.actions.setModelKey("happywan"));
+  expect(result.current.state.optionValues.resolution).toBe("720P");
+  act(() => { addSeedanceImage(result.current, "first", "reference"); addSeedanceImage(result.current, "second", "reference"); });
+  act(() => result.current.actions.updateOption("duration", 5));
+  act(() => result.current.actions.updateOption("output_format", "mov"));
+  act(() => result.current.actions.updateOption("resolution", "prime:4K"));
+  expect(result.current.state.modelKey).toBe("happywan-prime");
+  expect(result.current.state.optionValues.resolution).toBe("4K");
+  expect(result.current.state.optionValues.duration).toBe(5);
+  expect(result.current.state.optionValues.output_format).toBe("mp4");
+  act(() => { result.current.actions.updateOption("dynamic_range", "hdr"); result.current.actions.updateOption("aspect_ratio", "UHD"); });
+  act(() => result.current.actions.updateOption("resolution", "prime:720P"));
+  expect(result.current.state.modelKey).toBe("happywan-prime");
+  expect(result.current.state.optionValues.duration).toBe(5);
+  expect(result.current.state.optionValues.dynamic_range).not.toBe("hdr");
+  expect(result.current.state.optionValues.aspect_ratio).toBe("adaptive");
+  act(() => result.current.actions.updateOption("resolution", "720P"));
+  expect(result.current.state.modelKey).toBe("happywan");
+  expect(result.current.state.optionValues.duration).toBe(5);
+  expect(result.current.state.optionValues.dynamic_range).toBeUndefined();
+  expect(result.current.state.optionValues.aspect_ratio).toBe("adaptive");
+  expect(result.current.state.attachments.map((item) => [item.referenceId, item.role])).toEqual([["first", "reference"], ["second", "reference"]]);
+  act(() => result.current.actions.updateOption("resolution", "prime:720P"));
+  expect(result.current.state.modelKey).toBe("happywan-prime");
+  expect(result.current.state.optionValues.resolution).toBe("720P");
+});

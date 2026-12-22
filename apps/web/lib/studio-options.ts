@@ -112,8 +112,9 @@ export function buildNormalizedStudioOptions(
     if (hasUsableOptionValue(seededOptions[optionKey])) {
       continue;
     }
-    if (hasUsableOptionValue(schema.default)) {
-      seededOptions[optionKey] = schema.default;
+    const defaultValue = studioOptionDefault(model, optionKey, schema);
+    if (hasUsableOptionValue(defaultValue)) {
+      seededOptions[optionKey] = defaultValue;
       continue;
     }
     const choices = optionChoices(schema, seededOptions[optionKey]);
@@ -474,4 +475,10 @@ function durationChoiceLabel(value: unknown) {
 function removeComposerGuidanceUrls(modelKey: string | undefined, options: Record<string, unknown>) {
   if (modelKey === "nano-banana-3") delete options.mask_url;
   if (modelKey === "nano-banana-3-segment") delete options.marked_image_url;
+}
+
+function studioOptionDefault(model: MediaModelSummary | null, key: string, schema: Record<string, unknown>) {
+  if (key !== "resolution") return schema.default;
+  if (!["seedance-2.6", "happywan", "happywan-prime"].includes(model?.key ?? "")) return schema.default;
+  return model?.key.startsWith("happywan") ? "720P" : "720p";
 }

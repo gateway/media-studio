@@ -1,15 +1,18 @@
-import { useRef } from "react";
+import { useRef, type Dispatch, type SetStateAction } from "react";
+import { happywanResolutionUpdate, happywanResolutionOptions } from "@/lib/studio-happywan";
+import { studioStillFormat } from "@/lib/studio-output";
 import { buildNormalizedStudioOptions, modelInputLimit } from "@/lib/media-studio-helpers";
 import { isNb3ComposerModel } from "@/lib/studio-nb3-composer";
 import type { AttachmentRecord, ComposerStatusMessage } from "@/lib/media-studio-contract";
 import type { MediaAsset, MediaModelSummary } from "@/lib/types";
 
-export function useStudioComposerModelSelection({ models, modelKey, optionValues, attachments, sourceAsset,
+export function useStudioComposerModelSelection({ models, optionModels = models, requestOutputFormat, modelKey, optionValues, attachments, sourceAsset,
   setModelKey, setOptionValues, setValidation, setFormMessage, setOpenPicker }: {
-  models: MediaModelSummary[]; modelKey: string; optionValues: Record<string, unknown>;
+  models: MediaModelSummary[]; optionModels?: MediaModelSummary[]; requestOutputFormat?: unknown;
+  modelKey: string; optionValues: Record<string, unknown>;
   attachments: AttachmentRecord[]; sourceAsset: MediaAsset | null;
   setModelKey: (key: string) => void;
-  setOptionValues: (options: Record<string, unknown>) => void;
+  setOptionValues: Dispatch<SetStateAction<Record<string, unknown>>>;
   setValidation: (value: null) => void;
   setFormMessage: (message: ComposerStatusMessage | null) => void;
   setOpenPicker: (value: string | null) => void;
@@ -37,7 +40,25 @@ export function useStudioComposerModelSelection({ models, modelKey, optionValues
     setOpenPicker(null);
     setFormMessage(null);
   }
-  return { selectModel, selectNb3Mode, clearNb3ModeOptions: () => modeOptions.current.clear() };
+  function updateOption(optionKey: string, value: unknown) {
+    const selection = happywanResolutionUpdate(modelKey, optionKey, value, optionModels);
+    if (selection) {
+      const next = happywanResolutionOptions(selection.target, optionValues, selection.resolution);
+      setModelKey(selection.modelKey);
+      setOptionValues(buildNormalizedStudioOptions(selection.target, next, null));
+      setValidation(null);
+      return;
+    }
+    setOptionValues((current) => {
+      const next = { ...current, [optionKey]: value };
+      if (optionKey === "output_format") {
+        next.studio_still_format = studioStillFormat({ ...current, output_format: requestOutputFormat });
+      }
+      return next;
+    });
+  }
+
+  return { selectModel, selectNb3Mode, updateOption, clearNb3ModeOptions: () => modeOptions.current.clear() };
 }
 
 function hasTooManyReferences(model: MediaModelSummary, attachments: AttachmentRecord[], source: MediaAsset | null) {

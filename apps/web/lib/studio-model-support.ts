@@ -1,6 +1,6 @@
 import type { MediaModelSummary } from "@/lib/types";
 import { isRecord } from "@/lib/utils";
-import { isSeedanceModel } from "@/lib/seedance-model";
+import { isFrameReferenceVideoModel } from "@/lib/seedance-model";
 
 export const HIDDEN_STUDIO_OPTION_KEYS = new Set<string>();
 
@@ -225,7 +225,7 @@ export function deriveStudioModelSupport(model: MediaModelSummary | null): Studi
     };
   }
 
-  if (patternSet.has("multimodal_reference") && !(isSeedanceModel(model.key) || supportsStillVideoReferences(model))) {
+  if (patternSet.has("multimodal_reference") && !(isFrameReferenceVideoModel(model.key) || supportsStillVideoReferences(model))) {
     const hiddenReason = "Studio only exposes multimodal reference contracts through the dedicated Seedance flow right now.";
     return {
       status: "unsupported",
@@ -252,7 +252,7 @@ export function deriveStudioModelSupport(model: MediaModelSummary | null): Studi
     (patternSet.has("single_image") || patternSet.has("image_edit"));
   const genericImageOnly = genericImageOnlyContract(patternSet, maxImageInputs, maxVideoInputs, maxAudioInputs);
   const supportedSeedance =
-    isSeedanceModel(model.key) &&
+    isFrameReferenceVideoModel(model.key) &&
     Array.from(patternSet).every((pattern) =>
       pattern === "prompt_only" ||
       pattern === "single_image" ||

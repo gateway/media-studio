@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import pytest
+
 from test_graph_studio import (
     _create_named_reference_image,
     _create_reference_video,
+    _graph_model_pricing_total,
     _run_graph_workflow,
 )
 
@@ -166,3 +169,23 @@ def test_graph_seedance_output_last_frame_wires_image_output_offline(client, app
     assert video_asset["generation_kind"] == "video"
     assert image_asset["generation_kind"] == "image"
     assert captured_request["request"].options["return_last_frame"] is True
+
+
+@pytest.mark.parametrize(
+    ("node_type", "resolution", "expected_credits"),
+    [
+        ("model.kie.happywan", "720P", 100),
+        ("model.kie.happywan_prime", "720P", 140),
+        ("model.kie.seedance_2_6", "720p", 332.5),
+    ],
+)
+def test_graph_new_video_models_estimate_five_seconds_without_video(
+    client, node_type, resolution, expected_credits
+) -> None:
+    total = _graph_model_pricing_total(
+        client,
+        node_type,
+        {"duration": 5, "resolution": resolution, "aspect_ratio": "16:9", "output_format": "mp4"},
+    )
+    assert total["estimated_credits"] == pytest.approx(expected_credits)
+    assert total["estimated_cost_usd"] == pytest.approx(expected_credits * 0.005)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from "react";
 
+import { happywanGraphFields } from "../utils/graph-happywan-fields";
 import type { StudioNode } from "../types";
 import { resolveGraphNodeDefinition } from "../utils/graph-effective-node-definition";
 import {
@@ -61,6 +62,7 @@ function currentNodeHeight(node: StudioNode, fallback: number) {
 }
 
 function nodeWithFields(node: StudioNode, fields: Record<string, unknown>) {
+  fields = happywanGraphFields(node.data.definition, node.data.fields, fields);
   const data = node.data as StudioNode["data"];
   const nextLayout = measuredLayout(node, fields, Boolean(data.advancedExpanded));
   const nextHeight = Math.min(

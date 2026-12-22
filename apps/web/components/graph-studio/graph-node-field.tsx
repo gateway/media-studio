@@ -1,4 +1,6 @@
 "use client";
+import { happywanGraphOptions } from "./utils/graph-happywan-fields";
+
 import { useGraphTextareaSelection } from "./hooks/use-graph-textarea-selection";
 import { OrderedTextList } from "@/components/studio/ordered-text-list";
 import { layerCountError } from "@/lib/studio-layers";
@@ -536,7 +538,7 @@ export function GraphNodeFieldControl({
         />
       );
     }
-    const options = field.type === "prompt_recipe_picker" ? graphPromptRecipeFilteredOptions(field, nodeFields) : fieldOverride?.options ?? field.options ?? [];
+    const options = happywanGraphOptions(definition, nodeFields, field.id, field.type === "prompt_recipe_picker" ? graphPromptRecipeFilteredOptions(field, nodeFields) : fieldOverride?.options ?? field.options ?? []);
     const emptyLabel = field.type === "prompt_recipe_picker" ? "Select recipe" : field.type === "preset_picker" ? "Select preset" : field.id === "project_id" ? "No group" : "Auto";
     const showEmptyOption = field.type === "prompt_recipe_picker" || field.type === "preset_picker" || (!field.required && (field.default === undefined || field.default === null || field.default === ""));
     const selectedValue = String(value ?? field.default ?? "");

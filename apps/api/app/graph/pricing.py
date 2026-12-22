@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 from .execution_policy import node_execution_mode as _node_execution_mode
 from .. import enhancement_provider, kie_adapter, store
 from ..pricing import summarize_estimated_cost
-from ..seedance import is_seedance_model
+from ..seedance import is_frame_reference_video_model
 from .executors.kie_model import _select_task_mode
 from .normalization import materialize_workflow_defaults
 from .preset_policy import preset_model_for_execution, preset_model_options
@@ -711,7 +711,7 @@ def _pricing_request_media(
     definitions: Dict[str, GraphNodeDefinition],
 ) -> Dict[str, List[Dict[str, Any]]]:
     model_key = str(definition.source.get("model_key") or node.type.replace("model.kie.", "").replace("_", "-"))
-    if not is_seedance_model(model_key):
+    if not is_frame_reference_video_model(model_key):
         return {
             "images": [
                 *_pricing_media_for_incoming_edges(workflow, node.id, definitions, expected_type="image", target_ports={"image_refs", "start_frame", "end_frame"} if model_key in {"nano-banana-3", "nano-banana-3-segment"} else None),
