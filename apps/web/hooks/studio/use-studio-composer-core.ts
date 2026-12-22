@@ -1,5 +1,4 @@
 import { isHappyWanModel } from "@/lib/seedance-model";
-import { happywanResolutionUpdate, happywanResolutionOptions } from "@/lib/studio-happywan";
 import { editorReferenceReplacement, editorModelSelection } from "@/lib/studio-edited-reference";
 import { studioLayerComposerAction } from "./use-studio-layer-composer";
 import { useStudioComposerModelSelection } from "@/hooks/studio/use-studio-composer-model-selection";
@@ -63,7 +62,6 @@ import {
 import { isPromptlessUpscale } from "@/lib/studio-upscale";
 import { insertStudioPromptSnippet } from "@/lib/studio-prompt-snippets";
 import { resolveStudioComposerInputRail, supportsStillVideoReferences } from "@/lib/studio-model-support";
-import { studioStillFormat } from "@/lib/studio-output";
 import { useStudioAttachments } from "@/hooks/studio/use-studio-attachments";
 import { useStudioComposerDraftEffects } from "@/hooks/studio/use-studio-composer-draft-effects";
 import { useStudioComposerGuardEffects } from "@/hooks/studio/use-studio-composer-guard-effects";
@@ -750,24 +748,6 @@ export function useStudioComposer({
     }, 4200);
   }, [busyState, formMessage, setFormMessage]);
 
-  function updateOption(optionKey: string, value: unknown) {
-    const selection = happywanResolutionUpdate(modelKey, optionKey, value, models);
-    if (selection) {
-      const next = happywanResolutionOptions(selection.target, optionValues, selection.resolution);
-      setModelKey(selection.modelKey);
-      setOptionValues(buildNormalizedStudioOptions(selection.target, next, null));
-      setValidation(null);
-      return;
-    }
-    setOptionValues((current) => {
-      const next = { ...current, [optionKey]: value };
-      if (optionKey === "output_format") {
-        next.studio_still_format = studioStillFormat({ ...current, output_format: requestOptions.output_format });
-      }
-      return next;
-    });
-  }
-
   function insertPromptSnippet(snippet: string) {
     insertStudioPromptSnippet({
       snippet,
@@ -856,8 +836,9 @@ export function useStudioComposer({
     setEnhanceError(null);
     setOpenPicker(null);
   }
-  const { selectModel, selectNb3Mode, clearNb3ModeOptions } = useStudioComposerModelSelection({
-    models: enabledModels, modelKey, optionValues, attachments, sourceAsset: currentSourceAsset,
+  const { selectModel, selectNb3Mode, clearNb3ModeOptions, updateOption } = useStudioComposerModelSelection({
+    models: enabledModels, optionModels: models, requestOutputFormat: requestOptions.output_format,
+    modelKey, optionValues, attachments, sourceAsset: currentSourceAsset,
     setModelKey, setOptionValues, setValidation, setFormMessage, setOpenPicker,
   });
   const layerComposerAction = studioLayerComposerAction({ models: enabledModels,
